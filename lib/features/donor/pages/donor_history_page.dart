@@ -114,11 +114,16 @@ class DonorHistoryDetailPage extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    StatusBadge(
-                      d.isFidyah ? 'Fidyah' : 'Donasi Makanan',
-                      tone: d.isFidyah ? BadgeTone.warning : BadgeTone.forest,
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusBadge(
+                          d.isFidyah ? 'Fidyah' : 'Donasi Makanan',
+                          tone: d.isFidyah ? BadgeTone.warning : BadgeTone.forest,
+                        ),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     donationBadge(d.status),
                   ],
                 ),

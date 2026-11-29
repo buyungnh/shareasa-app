@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -642,6 +644,9 @@ class FoodImage extends StatelessWidget {
         placeholder: (_, _) => Container(color: background),
         errorWidget: (_, _, _) => fallback,
       );
+    } else if (!source.startsWith('assets/')) {
+      // Foto dari galeri/kamera perangkat (image_picker).
+      img = Image.file(File(source), fit: fit, width: width, height: height, errorBuilder: (_, _, _) => fallback);
     } else if (source.endsWith('.svg')) {
       img = SvgPicture.asset(source, fit: fit, width: width, height: height);
     } else {

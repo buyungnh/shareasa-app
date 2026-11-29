@@ -22,6 +22,9 @@ import '../../features/donor/pages/donor_food_detail_page.dart';
 import '../../features/donor/pages/donor_history_page.dart';
 import '../../features/donor/pages/donor_home_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
+import '../../features/umkm/pages/umkm_distribution_pages.dart';
+import '../../features/umkm/pages/umkm_home_page.dart';
+import '../../features/umkm/pages/umkm_product_pages.dart';
 import '../../shared/models/models.dart';
 import '../widgets/widgets.dart';
 import 'role_shell.dart';
@@ -106,6 +109,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/donor/donation/:id/status', (s) => DonationStatusPage(donationId: s.pathParameters['id']!)),
       _page('/donor/donation/:id/track', (s) => DonationTrackingPage(donationId: s.pathParameters['id']!)),
       _page('/donor/donation/:id/proof', (s) => DonationProofPage(donationId: s.pathParameters['id']!)),
+      // ---- UMKM
+      _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
+      _page('/umkm/history', (_) => const UmkmHistoryPage()),
     ],
   );
 });
@@ -147,10 +153,18 @@ List<RouteBase> _roleShells() {
     StatefulShellRoute.indexedStack(
       builder: (_, _, shell) => RoleShell(role: AppRole.umkm, shell: shell),
       branches: [
-        tab('/umkm/home', const _Todo('Beranda UMKM')),
-        tab('/umkm/products', const _Todo('Produk')),
-        tab('/umkm/requests', const _Todo('Permintaan')),
-        tab('/umkm/distributions', const _Todo('Distribusi')),
+        tab('/umkm/home', const UmkmHomePage()),
+        tab('/umkm/products', const UmkmProductsPage(), [
+          _full('add', (_) => const UmkmProductFormPage()),
+          _full(':id', (s) => UmkmProductDetailPage(productId: s.pathParameters['id']!)),
+          _full(':id/edit', (s) => UmkmProductFormPage(productId: s.pathParameters['id']!)),
+        ]),
+        tab('/umkm/requests', const UmkmRequestsPage(), [
+          _full(':id', (s) => UmkmRequestDetailPage(requestId: s.pathParameters['id']!)),
+        ]),
+        tab('/umkm/distributions', const UmkmDistributionsPage(), [
+          _full(':id/status', (s) => UmkmStatusPage(itemId: s.pathParameters['id']!)),
+        ]),
         tab('/umkm/profile', const _Todo('Toko')),
       ],
     ),

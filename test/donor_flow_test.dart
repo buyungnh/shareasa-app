@@ -8,13 +8,6 @@ import 'package:shareasa_app/shared/state/app_store.dart';
 
 import 'helpers.dart';
 
-Future<ProviderContainer> loginAs(WidgetTester tester, AppRole role) async {
-  final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
-  c.read(authControllerProvider.notifier).loginDemo(role);
-  c.read(routerProvider).go(role.homeRoute);
-  await settle(tester);
-  return c;
-}
 
 void main() {
   testWidgets('Donatur: donasi sponsor UMKM sampai halaman status', (tester) async {

@@ -513,6 +513,26 @@ class AppStore extends Notifier<AppData> {
         ),
       ),
     );
+    state = state.copyWith(chats: [
+      for (final c in state.chats)
+        if (c.txId == d.id)
+          c.copyWith(
+            unreadForDonor: c.unreadForDonor + 1,
+            messages: [
+              ...c.messages,
+              ChatMessage(
+                id: 'msg-proof-${DateTime.now().microsecondsSinceEpoch}',
+                senderRole: AppRole.umkm,
+                senderName: d.umkmName,
+                text:
+                    'Foto bukti penyerahan untuk ${d.id} telah kami unggah! Paket diterima oleh $receivedBy. Terima kasih atas kebaikannya Kak!',
+                time: 'Baru saja',
+              ),
+            ],
+          )
+        else
+          c,
+    ]);
     state = state.copyWith(notifications: [
       _notif(
         role: AppRole.donor,

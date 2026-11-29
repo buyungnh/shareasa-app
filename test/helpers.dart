@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shareasa_app/app.dart';
+import 'package:shareasa_app/core/routing/app_router.dart';
 import 'package:shareasa_app/core/services/providers.dart';
+import 'package:shareasa_app/features/auth/state/auth_controller.dart';
+import 'package:shareasa_app/shared/models/models.dart';
 
 /// Menjalankan aplikasi lengkap di ukuran ponsel 390×844 (tanpa Supabase).
 Future<ProviderContainer> pumpShareasa(
@@ -62,5 +65,21 @@ Future<void> tapText(WidgetTester tester, String text) async {
   await tester.ensureVisible(finder.first);
   await settle(tester);
   await tester.tap(finder.first);
+  await settle(tester);
+}
+
+/// Masuk sebagai demo [role] lalu buka beranda peran tersebut.
+Future<ProviderContainer> loginAs(WidgetTester tester, AppRole role) async {
+  final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
+  c.read(authControllerProvider.notifier).loginDemo(role);
+  c.read(routerProvider).go(role.homeRoute);
+  await settle(tester);
+  return c;
+}
+
+/// Buka rute langsung (seperti deep link).
+Future<void> goTo(WidgetTester tester, ProviderContainer c, String location, {bool push = false}) async {
+  final r = c.read(routerProvider);
+  push ? r.push(location) : r.go(location);
   await settle(tester);
 }
