@@ -13,6 +13,7 @@ import '../../features/auth/state/auth_controller.dart';
 import '../../features/beneficiary/pages/beneficiary_catalog_pages.dart';
 import '../../features/beneficiary/pages/beneficiary_request_pages.dart';
 import '../../features/catalog/pages/umkm_detail_page.dart';
+import '../../features/chat/pages/chat_pages.dart';
 import '../../features/donation/pages/donation_confirm_page.dart';
 import '../../features/donation/pages/donation_form_page.dart';
 import '../../features/donation/pages/donation_summary_page.dart';
@@ -24,6 +25,9 @@ import '../../features/donor/pages/donor_food_detail_page.dart';
 import '../../features/donor/pages/donor_history_page.dart';
 import '../../features/donor/pages/donor_home_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
+import '../../features/info/pages/info_pages.dart';
+import '../../features/notification/pages/notification_pages.dart';
+import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
 import '../../features/umkm/pages/umkm_product_pages.dart';
@@ -127,9 +131,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/beneficiary/request/confirm/:id', (s) => RequestConfirmPage(requestId: s.pathParameters['id']!)),
       _page('/beneficiary/request/:id/status', (s) => RequestStatusPage(requestId: s.pathParameters['id']!)),
       _page('/beneficiary/request/:id/pickup', (s) => PickupInfoPage(requestId: s.pathParameters['id']!)),
+      // ---- Pengaturan per peran
+      for (final role in AppRole.values) _page('/${role.path}/settings', (_) => const SettingsPage()),
+      // ---- Bersama
+      _page('/notifications', (_) => const NotificationsPage()),
+      _page('/notifications/:id', (s) => NotificationDetailPage(notificationId: s.pathParameters['id']!)),
+      _page('/chat', (_) => const ChatInboxPage()),
+      _page('/chat/:id', (s) => ChatRoomPage(txId: s.pathParameters['id']!)),
+      _page('/help', (_) => const HelpPage()),
+      _page('/about', (_) => const AboutPage()),
+      _page('/terms', (_) => const TermsPage()),
+      _page('/privacy', (_) => const PrivacyPage()),
     ],
   );
 });
+
+GoRoute _editProfile(AppRole role) => _full('edit', (_) => EditProfilePage(role: role));
 
 /// Rute layar penuh di navigator root (menutupi bottom nav).
 GoRoute _page(String path, Widget Function(GoRouterState s) build) => GoRoute(
@@ -162,7 +179,7 @@ List<RouteBase> _roleShells() {
         tab('/donor/history', const DonorHistoryPage(), [
           _full(':id', (s) => DonorHistoryDetailPage(donationId: s.pathParameters['id']!)),
         ]),
-        tab('/donor/profile', const _Todo('Profil')),
+        tab('/donor/profile', const ProfilePage(role: AppRole.donor), [_editProfile(AppRole.donor)]),
       ],
     ),
     StatefulShellRoute.indexedStack(
@@ -180,7 +197,7 @@ List<RouteBase> _roleShells() {
         tab('/umkm/distributions', const UmkmDistributionsPage(), [
           _full(':id/status', (s) => UmkmStatusPage(itemId: s.pathParameters['id']!)),
         ]),
-        tab('/umkm/profile', const _Todo('Toko')),
+        tab('/umkm/profile', const ProfilePage(role: AppRole.umkm), [_editProfile(AppRole.umkm)]),
       ],
     ),
     StatefulShellRoute.indexedStack(
@@ -189,19 +206,9 @@ List<RouteBase> _roleShells() {
         tab('/beneficiary/home', const BeneficiaryHomePage()),
         tab('/beneficiary/catalog', const BeneficiaryCatalogPage()),
         tab('/beneficiary/history', const BeneficiaryHistoryPage()),
-        tab('/beneficiary/profile', const _Todo('Profil')),
+        tab('/beneficiary/profile', const ProfilePage(role: AppRole.beneficiary), [_editProfile(AppRole.beneficiary)]),
       ],
     ),
   ];
 }
 
-class _Todo extends StatelessWidget {
-  const _Todo(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: ShTopBar(title: title, back: false),
-        body: const SizedBox.shrink(),
-      );
-}

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/core/routing/app_router.dart';
-import 'package:shareasa_app/features/auth/state/auth_controller.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
 

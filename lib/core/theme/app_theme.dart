@@ -7,13 +7,8 @@ import 'app_text.dart';
 export 'app_colors.dart';
 export 'app_text.dart';
 
+/// ThemeData Shareasa — dibangun dari token di [AppColors] & [AppText].
 class AppTheme {
-  // Alias lama — masih dipakai halaman sebelum desain ulang.
-  static const Color primary = AppColors.forest700;
-  static const Color background = AppColors.cream100;
-  static const Color darkBrown = AppColors.brown900;
-  static const Color green = AppColors.sage500;
-
   static ThemeData get lightTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.forest700,
