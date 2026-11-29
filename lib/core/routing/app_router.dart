@@ -10,6 +10,8 @@ import '../../features/auth/pages/register_page.dart';
 import '../../features/auth/pages/role_select_page.dart';
 import '../../features/auth/pages/splash_page.dart';
 import '../../features/auth/state/auth_controller.dart';
+import '../../features/beneficiary/pages/beneficiary_catalog_pages.dart';
+import '../../features/beneficiary/pages/beneficiary_request_pages.dart';
 import '../../features/catalog/pages/umkm_detail_page.dart';
 import '../../features/donation/pages/donation_confirm_page.dart';
 import '../../features/donation/pages/donation_form_page.dart';
@@ -112,6 +114,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ---- UMKM
       _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
       _page('/umkm/history', (_) => const UmkmHistoryPage()),
+      // ---- Penerima
+      _page('/beneficiary/search', (_) => const BeneficiarySearchPage()),
+      _page('/beneficiary/filters', (_) => const BeneficiaryFiltersPage()),
+      _page('/beneficiary/food/:id', (s) => BeneficiaryFoodDetailPage(foodId: s.pathParameters['id']!)),
+      _page(
+        '/beneficiary/umkm/:id',
+        (s) => UmkmDetailPage(umkmId: s.pathParameters['id']!, viewer: AppRole.beneficiary),
+      ),
+      _page('/beneficiary/request/new', (_) => const RequestFormPage()),
+      _page('/beneficiary/request/summary', (_) => const RequestSummaryPage()),
+      _page('/beneficiary/request/confirm/:id', (s) => RequestConfirmPage(requestId: s.pathParameters['id']!)),
+      _page('/beneficiary/request/:id/status', (s) => RequestStatusPage(requestId: s.pathParameters['id']!)),
+      _page('/beneficiary/request/:id/pickup', (s) => PickupInfoPage(requestId: s.pathParameters['id']!)),
     ],
   );
 });
@@ -171,9 +186,9 @@ List<RouteBase> _roleShells() {
     StatefulShellRoute.indexedStack(
       builder: (_, _, shell) => RoleShell(role: AppRole.beneficiary, shell: shell),
       branches: [
-        tab('/beneficiary/home', const _Todo('Beranda Penerima')),
-        tab('/beneficiary/catalog', const _Todo('Makanan')),
-        tab('/beneficiary/history', const _Todo('Permintaan')),
+        tab('/beneficiary/home', const BeneficiaryHomePage()),
+        tab('/beneficiary/catalog', const BeneficiaryCatalogPage()),
+        tab('/beneficiary/history', const BeneficiaryHistoryPage()),
         tab('/beneficiary/profile', const _Todo('Profil')),
       ],
     ),

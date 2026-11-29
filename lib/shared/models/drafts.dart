@@ -140,12 +140,9 @@ class BeneficiaryFilters {
   final String sortBy;
   final List<String> recentSearches;
 
-  /// Jumlah filter aktif (badge di katalog).
+  /// Jumlah filter aktif (badge di katalog) — sama dengan prototipe (urutan tidak dihitung).
   int get activeCount =>
-      (category != 'Semua' ? 1 : 0) +
-      (dietary != 'Semua' ? 1 : 0) +
-      (maxDistance != 10 ? 1 : 0) +
-      (sortBy != 'nearest' ? 1 : 0);
+      (category != 'Semua' ? 1 : 0) + (dietary != 'Semua' ? 1 : 0) + (maxDistance < 10 ? 1 : 0);
 
   BeneficiaryFilters copyWith({
     String? query,
