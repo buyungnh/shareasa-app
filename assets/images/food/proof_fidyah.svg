@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none">
+  <rect width="360" height="220" fill="#FDF3E5"/>
+  <rect x="0" y="148" width="360" height="72" fill="#F2E4CE"/>
+  <circle cx="56" cy="46" r="44" fill="#78A889" fill-opacity="0.28"/>
+  <!-- Table with Fidyah Meal Packages -->
+  <rect x="44" y="114" width="272" height="16" rx="6" fill="#493A30"/>
+  <rect x="64" y="130" width="12" height="36" fill="#493A30"/>
+  <rect x="284" y="130" width="12" height="36" fill="#493A30"/>
+  <!-- 4 Meal boxes lined up -->
+  <rect x="62" y="72" width="54" height="42" rx="8" fill="#FFFFFF" stroke="#245B45" stroke-width="2.5"/>
+  <rect x="62" y="72" width="54" height="12" rx="5" fill="#245B45"/>
+  <rect x="124" y="72" width="54" height="42" rx="8" fill="#FFFFFF" stroke="#245B45" stroke-width="2.5"/>
+  <rect x="124" y="72" width="54" height="12" rx="5" fill="#E9A85B"/>
+  <rect x="186" y="72" width="54" height="42" rx="8" fill="#FFFFFF" stroke="#245B45" stroke-width="2.5"/>
+  <rect x="186" y="72" width="54" height="12" rx="5" fill="#245B45"/>
+  <rect x="248" y="72" width="54" height="42" rx="8" fill="#FFFFFF" stroke="#245B45" stroke-width="2.5"/>
+  <rect x="248" y="72" width="54" height="12" rx="5" fill="#41946F"/>
+  <!-- Badge -->
+  <rect x="108" y="24" width="144" height="28" rx="14" fill="#245B45"/>
+  <text x="180" y="42" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">PAKET FIDYAH SIAP SALUR</text>
+  <!-- Stamp -->
+  <rect x="16" y="170" width="328" height="36" rx="10" fill="rgba(22,59,44,0.88)"/>
+  <circle cx="34" cy="188" r="7" fill="#E9A85B"/>
+  <path d="M31 188L33 190L37 186" stroke="#163B2C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="185" font-family="sans-serif" font-size="10" font-weight="700" fill="#FFFFFF">DOKUMENTASI PENYALURAN FIDYAH · SHAREASA</text>
+  <text x="48" y="198" font-family="sans-serif" font-size="9" fill="#F5F1E7">Tersalurkan Penuh kepada Penerima Manfaat</text>
+</svg>

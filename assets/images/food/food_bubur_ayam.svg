@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <rect width="320" height="200" fill="#E9F4EE"/>
+  <circle cx="250" cy="44" r="56" fill="#E9A85B" fill-opacity="0.24"/>
+  <!-- Warm Porridge Bowl -->
+  <circle cx="160" cy="106" r="66" fill="#FFFFFF" stroke="#245B45" stroke-width="3"/>
+  <circle cx="160" cy="106" r="54" fill="#FAF4E8"/>
+  <!-- Chicken shreds, cakwe, scallions, egg -->
+  <ellipse cx="160" cy="106" rx="34" ry="26" fill="#F2DFBA"/>
+  <circle cx="144" cy="96" r="8" fill="#E9A85B"/>
+  <circle cx="176" cy="98" r="9" fill="#D28B37"/>
+  <circle cx="162" cy="120" r="10" fill="#FFFFFF" stroke="#E9A85B" stroke-width="3"/>
+  <circle cx="136" cy="116" r="4" fill="#245B45"/>
+  <circle cx="152" cy="86" r="4" fill="#245B45"/>
+  <circle cx="182" cy="118" r="4" fill="#41946F"/>
+  <!-- Steam -->
+  <path d="M138 30C134 22 142 18 138 10" stroke="#78A889" stroke-width="3" stroke-linecap="round"/>
+  <path d="M160 28C156 20 164 16 160 8" stroke="#245B45" stroke-width="3" stroke-linecap="round"/>
+  <path d="M182 30C178 22 186 18 182 10" stroke="#78A889" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,171 @@
+class Umkm {
+  const Umkm({
+    required this.id,
+    required this.name,
+    this.owner = '',
+    this.category = '',
+    this.address = '',
+    this.area = '',
+    this.distanceKm = 0,
+    this.rating = 0,
+    this.totalDistributed = 0,
+    this.openHours = '',
+    this.phone = '',
+    this.verified = false,
+    this.halal = false,
+    this.description = '',
+    this.image = '',
+  });
+
+  final String id;
+  final String name;
+  final String owner;
+  final String category;
+  final String address;
+  final String area;
+  final double distanceKm;
+  final double rating;
+  final int totalDistributed;
+  final String openHours;
+  final String phone;
+  final bool verified;
+  final bool halal;
+  final String description;
+
+  /// Path aset lokal (`assets/...`) atau URL gambar.
+  final String image;
+
+  Umkm copyWith({
+    String? name,
+    String? owner,
+    String? category,
+    String? address,
+    String? area,
+    String? openHours,
+    String? phone,
+    bool? halal,
+    String? description,
+    int? totalDistributed,
+  }) {
+    return Umkm(
+      id: id,
+      name: name ?? this.name,
+      owner: owner ?? this.owner,
+      category: category ?? this.category,
+      address: address ?? this.address,
+      area: area ?? this.area,
+      distanceKm: distanceKm,
+      rating: rating,
+      totalDistributed: totalDistributed ?? this.totalDistributed,
+      openHours: openHours ?? this.openHours,
+      phone: phone ?? this.phone,
+      verified: verified,
+      halal: halal ?? this.halal,
+      description: description ?? this.description,
+      image: image,
+    );
+  }
+}
+
+class FoodProduct {
+  const FoodProduct({
+    required this.id,
+    required this.umkmId,
+    required this.name,
+    this.category = 'Nasi Box',
+    this.dietary = 'Halal',
+    this.pricePerPortion = 0,
+    this.stockAvailable = 0,
+    this.dailyQuota = 0,
+    this.fundedPortions = 0,
+    this.targetPortions = 0,
+    this.isAvailable = true,
+    this.cookingTime = '',
+    this.expiryTime = '',
+    this.pickupWindow = '',
+    this.description = '',
+    this.image = 'assets/images/food/food_nasi_ayam.svg',
+  });
+
+  final String id;
+  final String umkmId;
+  final String name;
+  final String category;
+  final String dietary;
+  final int pricePerPortion;
+  final int stockAvailable;
+  final int dailyQuota;
+  final int fundedPortions;
+  final int targetPortions;
+  final bool isAvailable;
+  final String cookingTime;
+  final String expiryTime;
+  final String pickupWindow;
+  final String description;
+  final String image;
+
+  /// Progres pendanaan harian 0..1 (bar hijau di kartu donatur).
+  double get fundingProgress =>
+      targetPortions <= 0 ? 0 : (fundedPortions / targetPortions).clamp(0, 1).toDouble();
+
+  int get fundingPercent => (fundingProgress * 100).round();
+
+  bool get isClaimable => isAvailable && stockAvailable > 0;
+
+  FoodProduct copyWith({
+    String? name,
+    String? category,
+    String? dietary,
+    int? pricePerPortion,
+    int? stockAvailable,
+    int? dailyQuota,
+    int? fundedPortions,
+    int? targetPortions,
+    bool? isAvailable,
+    String? cookingTime,
+    String? expiryTime,
+    String? pickupWindow,
+    String? description,
+    String? image,
+  }) {
+    return FoodProduct(
+      id: id,
+      umkmId: umkmId,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      dietary: dietary ?? this.dietary,
+      pricePerPortion: pricePerPortion ?? this.pricePerPortion,
+      stockAvailable: stockAvailable ?? this.stockAvailable,
+      dailyQuota: dailyQuota ?? this.dailyQuota,
+      fundedPortions: fundedPortions ?? this.fundedPortions,
+      targetPortions: targetPortions ?? this.targetPortions,
+      isAvailable: isAvailable ?? this.isAvailable,
+      cookingTime: cookingTime ?? this.cookingTime,
+      expiryTime: expiryTime ?? this.expiryTime,
+      pickupWindow: pickupWindow ?? this.pickupWindow,
+      description: description ?? this.description,
+      image: image ?? this.image,
+    );
+  }
+}
+
+/// Kategori & opsi tetap dari prototipe.
+abstract final class CatalogOptions {
+  static const foodCategories = ['Nasi Box', 'Sayur & Lauk', 'Roti & Kue', 'Sarapan'];
+  static const dietary = ['Halal', 'Vegetarian'];
+  static const umkmCategories = [
+    'Masakan Rumahan',
+    'Nasi Box & Katering',
+    'Warteg & Sayur',
+    'Roti & Kue',
+    'Sarapan',
+  ];
+  static const foodImages = {
+    'assets/images/food/food_nasi_ayam.svg': 'Nasi Ayam',
+    'assets/images/food/food_nasi_kuning.svg': 'Nasi Kuning',
+    'assets/images/food/food_sayur_lodeh.svg': 'Sayur Lodeh',
+    'assets/images/food/food_bubur_ayam.svg': 'Bubur Ayam',
+    'assets/images/food/food_roti_kue.svg': 'Roti & Kue',
+    'assets/images/food/food_fidyah_box.svg': 'Paket Box',
+  };
+}

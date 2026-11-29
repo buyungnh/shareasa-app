@@ -1,0 +1,371 @@
+import 'package:flutter/material.dart';
+
+import '../../core/utils/formatters.dart';
+import '../../core/widgets/widgets.dart';
+import '../models/models.dart';
+import 'status.dart';
+
+/// `Cards.featuredFood` — kartu horizontal 224px dengan progress pendanaan.
+class FeaturedFoodCard extends StatelessWidget {
+  const FeaturedFoodCard({super.key, required this.food, this.umkm, required this.onTap});
+
+  final FoodProduct food;
+  final Umkm? umkm;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 224,
+      child: ShCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 112,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  FoodImage(food.image),
+                  Positioned(top: 8, left: 8, child: StatusBadge(food.category, tone: BadgeTone.white)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(food.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text(umkm?.name ?? '', style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 8),
+                  ShProgressBar(value: food.fundingProgress),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${food.fundedPortions}/${food.targetPortions} Porsi',
+                          style: AppText.micro.forest.num,
+                        ),
+                      ),
+                      Text(formatRupiah(food.pricePerPortion), style: AppText.micro.orange.num),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// `Cards.miniCatalogFood` — kartu 148px dengan footer hijau tua.
+class CatalogMiniCard extends StatelessWidget {
+  const CatalogMiniCard({super.key, required this.food, this.umkm, required this.onTap});
+
+  final FoodProduct food;
+  final Umkm? umkm;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 148,
+      child: ShCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+              child: Column(
+                children: [
+                  StatusBadge(food.category),
+                  const SizedBox(height: 6),
+                  FoodImage(food.image, height: 82, width: double.infinity, radius: AppRadius.sm),
+                ],
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              color: AppColors.forest700,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    food.name,
+                    style: AppText.caption.w700.white,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${food.stockAvailable} porsi · ${umkm != null ? '${umkm!.distanceKm} km' : ''}',
+                    style: AppText.micro.copyWith(color: const Color(0xD1FFFFFF)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum FoodListMode { donor, beneficiary, umkm }
+
+/// `Cards.foodListItem` — baris list dengan thumbnail 68px.
+class FoodListCard extends StatelessWidget {
+  const FoodListCard({
+    super.key,
+    required this.food,
+    this.umkm,
+    required this.onTap,
+    this.mode = FoodListMode.donor,
+  });
+
+  final FoodProduct food;
+  final Umkm? umkm;
+  final VoidCallback onTap;
+  final FoodListMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget meta = switch (mode) {
+      FoodListMode.donor => Text.rich(
+          TextSpan(
+            text: formatRupiah(food.pricePerPortion),
+            style: AppText.bodySm.w800.forest.num,
+            children: [TextSpan(text: '/porsi', style: AppText.caption)],
+          ),
+        ),
+      FoodListMode.beneficiary => StatusBadge(
+          '${food.stockAvailable} porsi',
+          tone: food.stockAvailable > 0 ? BadgeTone.success : BadgeTone.neutral,
+        ),
+      FoodListMode.umkm => StatusBadge(
+          food.isAvailable ? 'Aktif' : 'Nonaktif',
+          tone: food.isAvailable && food.stockAvailable > 0 ? BadgeTone.success : BadgeTone.neutral,
+        ),
+    };
+
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          FoodImage(food.image, width: 68, height: 68, radius: AppRadius.md),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(food.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    if (mode != FoodListMode.donor) ...[const SizedBox(width: 8), meta],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  umkm == null ? '' : '${umkm!.name} · ${umkm!.distanceKm} km',
+                  style: AppText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 12, color: AppColors.textMuted),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        food.pickupWindow,
+                        style: AppText.micro.muted,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (mode == FoodListMode.donor) meta else Text(food.dietary, style: AppText.micro.forest),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `Cards.donationRow` — riwayat donasi / fidyah.
+class DonationRow extends StatelessWidget {
+  const DonationRow({super.key, required this.donation, required this.onTap, this.showDonor = false});
+
+  final Donation donation;
+  final VoidCallback onTap;
+  final bool showDonor;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFidyah = donation.isFidyah;
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconBox(
+            icon: isFidyah ? Icons.calculate_outlined : Icons.card_giftcard_rounded,
+            bg: isFidyah ? AppColors.orange100 : AppColors.sage100,
+            fg: isFidyah ? AppColors.orange600 : AppColors.forest700,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        donation.foodName,
+                        style: AppText.bodySm.w700,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    donationBadge(donation.status),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${showDonor ? donation.donorName : donation.umkmName} · ${donation.portions} porsi',
+                  style: AppText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(child: Text(donation.createdAt, style: AppText.micro.muted)),
+                    Text(formatRupiah(donation.totalAmount), style: AppText.bodySm.w800.forest.num),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `Cards.requestRow` — permintaan makanan (Penerima & UMKM).
+class RequestRow extends StatelessWidget {
+  const RequestRow({super.key, required this.request, required this.onTap, this.showBeneficiary = false});
+
+  final FoodRequest request;
+  final VoidCallback onTap;
+  final bool showBeneficiary;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const IconBox(icon: Icons.restaurant_rounded, iconSize: 19),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        request.foodName,
+                        style: AppText.bodySm.w700,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    requestBadge(request.status),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${showBeneficiary ? request.beneficiaryName : request.umkmName} · ${request.portions} porsi',
+                  style: AppText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        request.pickupSlot,
+                        style: AppText.micro.muted,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text(request.pickupCode, style: AppText.micro.forest.num),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Pemberitahuan bahwa transaksi masih simulasi (belum ada payment gateway).
+class SimulationNotice extends StatelessWidget {
+  const SimulationNotice({super.key, this.message});
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.infoBg,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.info),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message ??
+                  'Pembayaran masih berupa simulasi — tidak ada dana yang ditarik. Integrasi payment gateway menyusul.',
+              style: AppText.caption.copyWith(color: AppColors.info),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

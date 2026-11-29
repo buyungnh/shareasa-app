@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none">
+  <rect width="360" height="220" fill="#E9F4EE"/>
+  <rect x="0" y="150" width="360" height="70" fill="#D4E8DC"/>
+  <circle cx="305" cy="42" r="46" fill="#E9A85B" fill-opacity="0.24"/>
+  <!-- Storefront awning background -->
+  <rect x="26" y="34" width="136" height="122" rx="14" fill="#FFFFFF" stroke="#245B45" stroke-width="2.5"/>
+  <path d="M22 44C22 36 28 30 36 30H152C160 30 166 36 166 44V58H22V44Z" fill="#245B45"/>
+  <rect x="44" y="72" width="100" height="52" rx="8" fill="#FAF8F3" stroke="#EAE5DC"/>
+  <text x="94" y="102" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#245B45">SHAREASA POSKO</text>
+  <!-- Volunteer / UMKM handing food boxes -->
+  <circle cx="198" cy="76" r="17" fill="#493A30"/>
+  <path d="M174 148C174 118 184 102 198 102C212 102 222 118 222 148" fill="#245B45"/>
+  <!-- Beneficiary receiving -->
+  <circle cx="288" cy="78" r="17" fill="#635246"/>
+  <path d="M264 148C264 118 274 104 288 104C302 104 312 118 312 148" fill="#41946F"/>
+  <!-- Stack of Food Boxes being handed over -->
+  <rect x="216" y="104" width="54" height="22" rx="5" fill="#E9A85B" stroke="#493A30" stroke-width="2"/>
+  <rect x="216" y="124" width="54" height="22" rx="5" fill="#F5F1E7" stroke="#245B45" stroke-width="2"/>
+  <circle cx="243" cy="135" r="5" fill="#245B45"/>
+  <!-- Verified Timestamp Stamp -->
+  <rect x="16" y="170" width="328" height="36" rx="10" fill="rgba(22,59,44,0.88)"/>
+  <circle cx="34" cy="188" r="7" fill="#41946F"/>
+  <path d="M31 188L33 190L37 186" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="185" font-family="sans-serif" font-size="10" font-weight="700" fill="#FFFFFF">BUKTI PENYERAHAN TERVERIFIKASI · SHAREASA</text>
+  <text x="48" y="198" font-family="sans-serif" font-size="9" fill="#C8E2D2">Lokasi GPS &amp; Waktu Tercatat Otomatis</text>
+</svg>
