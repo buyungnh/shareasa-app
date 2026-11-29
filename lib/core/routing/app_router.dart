@@ -10,6 +10,18 @@ import '../../features/auth/pages/register_page.dart';
 import '../../features/auth/pages/role_select_page.dart';
 import '../../features/auth/pages/splash_page.dart';
 import '../../features/auth/state/auth_controller.dart';
+import '../../features/catalog/pages/umkm_detail_page.dart';
+import '../../features/donation/pages/donation_confirm_page.dart';
+import '../../features/donation/pages/donation_form_page.dart';
+import '../../features/donation/pages/donation_summary_page.dart';
+import '../../features/donor/pages/donation_proof_page.dart';
+import '../../features/donor/pages/donation_status_page.dart';
+import '../../features/donor/pages/donation_tracking_page.dart';
+import '../../features/donor/pages/donor_discover_page.dart';
+import '../../features/donor/pages/donor_food_detail_page.dart';
+import '../../features/donor/pages/donor_history_page.dart';
+import '../../features/donor/pages/donor_home_page.dart';
+import '../../features/fidyah/pages/fidyah_pages.dart';
 import '../../shared/models/models.dart';
 import '../widgets/widgets.dart';
 import 'role_shell.dart';
@@ -85,9 +97,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/profile-setup', builder: (_, _) => const ProfileSetupPage()),
       GoRoute(path: '/home', redirect: (_, _) => '/login'),
       ..._roleShells(),
+      // ---- Donatur (layar penuh, tanpa bottom nav)
+      _page('/donor/food/:id', (s) => DonorFoodDetailPage(foodId: s.pathParameters['id']!)),
+      _page('/donor/umkm/:id', (s) => UmkmDetailPage(umkmId: s.pathParameters['id']!, viewer: AppRole.donor)),
+      _page('/donor/donate/new', (_) => const DonationFormPage()),
+      _page('/donor/donate/summary', (_) => const DonationSummaryPage()),
+      _page('/donor/donate/confirm', (_) => const DonationConfirmPage()),
+      _page('/donor/donation/:id/status', (s) => DonationStatusPage(donationId: s.pathParameters['id']!)),
+      _page('/donor/donation/:id/track', (s) => DonationTrackingPage(donationId: s.pathParameters['id']!)),
+      _page('/donor/donation/:id/proof', (s) => DonationProofPage(donationId: s.pathParameters['id']!)),
     ],
   );
 });
+
+/// Rute layar penuh di navigator root (menutupi bottom nav).
+GoRoute _page(String path, Widget Function(GoRouterState s) build) => GoRoute(
+      path: path,
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, s) => build(s),
+    );
+
+/// Sub-rute tab yang tampil layar penuh.
+GoRoute _full(String path, Widget Function(GoRouterState s) build) => _page(path, build);
 
 List<RouteBase> _roleShells() {
   StatefulShellBranch tab(String path, Widget page, [List<RouteBase> routes = const []]) =>
@@ -99,10 +130,17 @@ List<RouteBase> _roleShells() {
     StatefulShellRoute.indexedStack(
       builder: (_, _, shell) => RoleShell(role: AppRole.donor, shell: shell),
       branches: [
-        tab('/donor/home', const _Todo('Beranda Donatur')),
-        tab('/donor/discover', const _Todo('Donasi')),
-        tab('/donor/fidyah', const _Todo('Fidyah')),
-        tab('/donor/history', const _Todo('Riwayat')),
+        tab('/donor/home', const DonorHomePage()),
+        tab('/donor/discover', const DonorDiscoverPage()),
+        tab('/donor/fidyah', const FidyahInfoPage(), [
+          _full('calculator', (_) => const FidyahCalculatorPage()),
+          _full('pay', (_) => const FidyahPayPage()),
+          _full('summary', (_) => const FidyahSummaryPage()),
+          _full('status/:id', (s) => FidyahStatusPage(txId: s.pathParameters['id']!)),
+        ]),
+        tab('/donor/history', const DonorHistoryPage(), [
+          _full(':id', (s) => DonorHistoryDetailPage(donationId: s.pathParameters['id']!)),
+        ]),
         tab('/donor/profile', const _Todo('Profil')),
       ],
     ),

@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shareasa_app/core/routing/app_router.dart';
+import 'package:shareasa_app/features/auth/state/auth_controller.dart';
+import 'package:shareasa_app/shared/models/models.dart';
+import 'package:shareasa_app/shared/state/app_store.dart';
+
+import 'helpers.dart';
+
+Future<ProviderContainer> loginAs(WidgetTester tester, AppRole role) async {
+  final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
+  c.read(authControllerProvider.notifier).loginDemo(role);
+  c.read(routerProvider).go(role.homeRoute);
+  await settle(tester);
+  return c;
+}
+
+void main() {
+  testWidgets('Donatur: donasi sponsor UMKM sampai halaman status', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    expect(find.text('JEMBATANI KEBAIKAN & BERBAGI PANGAN'), findsOneWidget);
+    final before = c.read(appStoreProvider).donations.length;
+    final pointsBefore = c.read(appStoreProvider).profileOf(AppRole.donor).points;
+
+    await tapText(tester, 'Donasi Makanan');
+    expect(find.text('Buat Donasi Makanan'), findsOneWidget);
+    await tapText(tester, 'Lanjut ke Ringkasan (Rp 90.000)');
+    expect(find.text('Ringkasan Donasi'), findsOneWidget);
+    await tapText(tester, 'Lanjut Konfirmasi Donasi');
+    await tapText(tester, 'Bayar Sekarang (QRIS · Simulasi)');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+
+    final data = c.read(appStoreProvider);
+    expect(data.donations.length, before + 1);
+    expect(data.donations.first.isSimulated, isTrue);
+    expect(data.donations.first.totalAmount, 90000);
+    expect(data.profileOf(AppRole.donor).points, pointsBefore + 50);
+    expect(find.text('Status Donasi'), findsOneWidget);
+    expect(c.read(routerProvider).state.matchedLocation, startsWith('/donor/donation/'));
+  });
+
+  testWidgets('Donatur: kalkulator fidyah menghitung hari × orang × tarif', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    c.read(routerProvider).go('/donor/fidyah');
+    await settle(tester);
+    await tapText(tester, 'Mulai Hitung & Bayar Fidyah');
+    // Bawaan: 5 hari × 1 orang × Rp60.000
+    expect(find.text('Rp 300.000'), findsWidgets);
+
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
+    await settle(tester);
+    expect(c.read(appStoreProvider).fidyahDraft.days, 6);
+    expect(find.text('Rp 360.000'), findsWidgets);
+
+    await tapText(tester, 'Lanjut Pembayaran');
+    await tapText(tester, 'Tinjau Ringkasan Fidyah');
+    await tapText(tester, 'Konfirmasi & Tunaikan Fidyah');
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+
+    final tx = c.read(appStoreProvider).donations.first;
+    expect(tx.isFidyah, isTrue);
+    expect(tx.totalAmount, 360000);
+    expect(tx.portions, 18);
+    expect(find.text('Pembayaran Tercatat (Simulasi)'), findsOneWidget);
+  });
+
+  testWidgets('Donatur: riwayat, detail, pelacakan & update lokasi simulasi', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    c.read(routerProvider).go('/donor/history');
+    await settle(tester);
+    expect(find.text('Semua (3)'), findsOneWidget);
+    await tapText(tester, 'Fidyah');
+    expect(find.text('Penyaluran Fidyah (5 Hari)'), findsOneWidget);
+
+    c.read(routerProvider).push('/donor/donation/DON-2026-084/track');
+    await settle(tester);
+    expect(find.text('Live Tracking Donasi'), findsOneWidget);
+    await tapText(tester, 'Update Lokasi');
+    expect(c.read(appStoreProvider).donationById('DON-2026-084')!.status, DonationStatus.ready);
+  });
+
+  testWidgets('Peran lain tidak bisa membuka rute donatur', (tester) async {
+    final c = await loginAs(tester, AppRole.beneficiary);
+    c.read(routerProvider).go('/donor/home');
+    await settle(tester);
+    expect(c.read(routerProvider).state.matchedLocation, '/beneficiary/home');
+  });
+}

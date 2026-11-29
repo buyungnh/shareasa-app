@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/widgets/widgets.dart';
+import '../../../shared/models/models.dart';
+import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/not_found.dart';
+
+/// DON-04 & PEN-06 — Profil Mitra UMKM (dipakai Donatur & Penerima).
+class UmkmDetailPage extends ConsumerWidget {
+  const UmkmDetailPage({super.key, required this.umkmId, required this.viewer});
+
+  final String umkmId;
+  final AppRole viewer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(appStoreProvider);
+    final umkm = data.umkmById(umkmId);
+    if (umkm == null) {
+      return const NotFoundScaffold(
+        title: 'Profil UMKM',
+        heading: 'UMKM Tidak Ditemukan',
+        message: 'Data mitra UMKM tidak tersedia.',
+        icon: Icons.storefront_outlined,
+      );
+    }
+    final isBen = viewer == AppRole.beneficiary;
+    final foods = data.products.where((p) => p.umkmId == umkm.id && p.isAvailable).toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: const ShTopBar(title: 'Profil Mitra UMKM', dark: true),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          HeroForest(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Row(
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0x47FFFFFF), width: 2),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: FoodImage(umkm.image, background: AppColors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(umkm.name, style: AppText.title.white),
+                      Text(
+                        'Oleh ${umkm.owner} · ${umkm.category}',
+                        style: AppText.caption.copyWith(color: const Color(0xD1FFFFFF)),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white),
+                          if (umkm.halal || umkm.verified)
+                            const StatusBadge('Halal & Terverifikasi', tone: BadgeTone.success),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: KpiCard(label: 'Total Tersalurkan', value: '${umkm.totalDistributed} Porsi')),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: KpiCard(
+                        label: 'Jarak Lokasi',
+                        value: '${umkm.distanceKm} km',
+                        valueColor: AppColors.orange600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                ShCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Informasi UMKM', style: AppText.cardTitle),
+                      const SizedBox(height: 8),
+                      Text(umkm.description, style: AppText.bodySm.secondary),
+                      const SizedBox(height: 12),
+                      KvRow(label: 'Alamat', value: umkm.address),
+                      KvRow(label: 'Jam Operasional', value: umkm.openHours),
+                      KvRow(label: 'Kontak', value: umkm.phone, last: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Menu Tersedia (${foods.length})', style: AppText.section),
+                const SizedBox(height: 12),
+                if (foods.isEmpty)
+                  const StateBox(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'Belum Ada Menu Aktif',
+                    message: 'Mitra UMKM sedang memperbarui stok hari ini.',
+                  )
+                else
+                  for (final food in foods) ...[
+                    FoodListCard(
+                      food: food,
+                      umkm: umkm,
+                      mode: isBen ? FoodListMode.beneficiary : FoodListMode.donor,
+                      onTap: () => context.push(isBen ? '/beneficiary/food/${food.id}' : '/donor/food/${food.id}'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

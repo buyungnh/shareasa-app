@@ -114,7 +114,7 @@ class ShButton extends StatelessWidget {
                 padding: small
                     ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
                     : const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                child: Center(widthFactor: block ? null : 1, child: content),
+                child: Center(widthFactor: block ? null : 1, heightFactor: 1, child: content),
               ),
             ),
           ),

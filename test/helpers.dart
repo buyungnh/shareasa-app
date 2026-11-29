@@ -30,15 +30,37 @@ Future<ProviderContainer> pumpShareasa(
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const ShareasaApp()),
   );
-  await tester.pumpAndSettle();
+  await settle(tester);
   return container;
 }
 
-/// Ketuk widget pertama yang cocok lalu tunggu animasi selesai.
+/// Seperti `pumpAndSettle`, tapi tetap lanjut bila ada animasi berulang
+/// (mis. titik "LIVE" yang berdenyut di halaman pelacakan).
+Future<void> settle(WidgetTester tester) async {
+  try {
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 3));
+  } on FlutterError {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
+final _verticalScrollable = find.byWidgetPredicate(
+  (w) => w is Scrollable && (w.axisDirection == AxisDirection.down || w.axisDirection == AxisDirection.up),
+);
+
+/// Gulir (bila perlu) lalu ketuk widget teks pertama yang cocok.
 Future<void> tapText(WidgetTester tester, String text) async {
-  final finder = find.text(text).first;
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
-  await tester.tap(finder);
-  await tester.pumpAndSettle();
+  final finder = find.text(text);
+  final candidates = _verticalScrollable.evaluate().toList();
+  if (finder.evaluate().isEmpty && candidates.isNotEmpty) {
+    // Pilih area gulir terbesar (halaman), bukan Scrollable milik TextField multi-baris.
+    double heightOf(Element e) => (e.renderObject as RenderBox?)?.size.height ?? 0;
+    candidates.sort((a, b) => heightOf(b).compareTo(heightOf(a)));
+    await tester.scrollUntilVisible(finder, 250, scrollable: find.byWidget(candidates.first.widget));
+  }
+  await tester.ensureVisible(finder.first);
+  await settle(tester);
+  await tester.tap(finder.first);
+  await settle(tester);
 }
