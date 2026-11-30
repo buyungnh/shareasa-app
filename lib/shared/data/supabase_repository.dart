@@ -1,0 +1,288 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/models.dart';
+import 'supabase_mappers.dart';
+
+/// Hasil pemuatan data dari Supabase untuk satu pengguna (sudah difilter RLS).
+class RemoteSnapshot {
+  const RemoteSnapshot({
+    required this.umkms,
+    required this.products,
+    required this.donations,
+    required this.requests,
+    required this.chats,
+    required this.notifications,
+    required this.orderIdByCode,
+    required this.requestIdByCode,
+    this.myUmkmId,
+  });
+
+  final List<Umkm> umkms;
+  final List<FoodProduct> products;
+  final List<Donation> donations;
+  final List<FoodRequest> requests;
+  final List<ChatThread> chats;
+  final List<AppNotification> notifications;
+
+  /// Kode transaksi (`DON-…`) → UUID baris `orders`.
+  final Map<String, String> orderIdByCode;
+
+  /// Kode permintaan (`REQ-…`) → UUID baris `food_requests`.
+  final Map<String, String> requestIdByCode;
+  final String? myUmkmId;
+}
+
+/// Semua akses data Supabase (selain Auth). UI tidak memanggil kelas ini langsung —
+/// lewat [SyncService] yang dipicu oleh `AppStore`.
+class SupabaseRepository {
+  SupabaseRepository(this._c);
+
+  final SupabaseClient _c;
+  final Map<String, String> _orderIds = {};
+  final Map<String, String> _requestIds = {};
+
+  String get _uid => _c.auth.currentUser!.id;
+
+  /// UUID v4 untuk produk baru (id dibuat di aplikasi agar tampilan langsung konsisten).
+  static String newUuid() {
+    final r = Random.secure();
+    final b = List<int>.generate(16, (_) => r.nextInt(256));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  }
+
+  // ---------------------------------------------------------------- muat
+  Future<RemoteSnapshot> loadAll(AppRole role) async {
+    final umkmRows = await _c.from('umkm').select();
+    final umkms = [for (final r in umkmRows) DbMap.umkm(r)];
+    final umkmById = {for (final u in umkms) u.id: u};
+    String? myUmkmId;
+    if (role == AppRole.umkm) {
+      final mine = umkmRows.where((r) => r['owner_id'] == _uid).firstOrNull;
+      myUmkmId = mine?['id'] as String?;
+    }
+
+    final productRows = await _c.from('products').select().order('created_at', ascending: false);
+    final orderRows = await _c.from('orders').select().order('created_at', ascending: false);
+    final requestRows = await _c.from('food_requests').select().order('created_at', ascending: false);
+    final notifRows = await _c.from('notifications').select().order('created_at', ascending: false).limit(100);
+
+    _orderIds
+      ..clear()
+      ..addEntries(orderRows.where((r) => r['kode'] != null).map((r) => MapEntry('${r['kode']}', '${r['id']}')));
+    _requestIds
+      ..clear()
+      ..addEntries(requestRows.map((r) => MapEntry('${r['kode']}', '${r['id']}')));
+
+    final donations = [for (final r in orderRows) DbMap.donation(r, umkms: umkmById)];
+    final chats = <ChatThread>[];
+    if (role != AppRole.beneficiary && orderRows.isNotEmpty) {
+      final msgRows = await _c
+          .from('chat_messages')
+          .select()
+          .inFilter('order_id', [for (final r in orderRows) r['id']])
+          .order('created_at');
+      for (final d in donations) {
+        final orderId = _orderIds[d.id];
+        final rows = msgRows.where((m) => m['order_id'] == orderId).toList();
+        if (rows.isEmpty) continue;
+        final messages = [
+          for (final m in rows) DbMap.chatMessage(m, donorName: d.donorName, umkmName: d.umkmName),
+        ];
+        final mine = role == AppRole.umkm ? AppRole.umkm : AppRole.donor;
+        chats.add(ChatThread(
+          id: 'chat-${d.id}',
+          txId: d.id,
+          txType: d.isFidyah ? 'fidyah' : 'food',
+          umkmId: d.umkmId,
+          umkmName: d.umkmName,
+          donorName: d.donorName,
+          unreadForDonor: mine == AppRole.donor ? messages.where((m) => !m.read && m.senderRole != mine).length : 0,
+          unreadForUmkm: mine == AppRole.umkm ? messages.where((m) => !m.read && m.senderRole != mine).length : 0,
+          messages: messages,
+        ));
+      }
+    }
+
+    return RemoteSnapshot(
+      umkms: umkms,
+      products: [for (final r in productRows) DbMap.product(r)],
+      donations: donations,
+      requests: [for (final r in requestRows) DbMap.request(r, umkms: umkmById)],
+      chats: chats,
+      notifications: [for (final r in notifRows) DbMap.notification(r, role)],
+      orderIdByCode: Map.of(_orderIds),
+      requestIdByCode: Map.of(_requestIds),
+      myUmkmId: myUmkmId,
+    );
+  }
+
+  /// Pastikan akun UMKM punya baris toko (`umkm.owner_id = auth.uid()`).
+  Future<String> ensureMyUmkm(UserProfile p) async {
+    final existing = await _c.from('umkm').select('id').eq('owner_id', _uid).maybeSingle();
+    if (existing != null) return existing['id'] as String;
+    final row = await _c
+        .from('umkm')
+        .insert({
+          'owner_id': _uid,
+          'nama_umkm': p.storeName.isEmpty ? p.name : p.storeName,
+          'pemilik': p.name,
+          'kategori': p.category.isEmpty ? 'Masakan Rumahan' : p.category,
+          'alamat': p.address,
+          'area': p.city,
+          'jam_buka': p.openHours,
+          'no_hp': p.phone,
+          'deskripsi': p.bio,
+          'halal': p.halalCertified,
+        })
+        .select('id')
+        .single();
+    return row['id'] as String;
+  }
+
+  // ---------------------------------------------------------------- profil
+  Future<void> updateProfile(UserProfile p) async {
+    await _c.from('profiles').update({
+      'nama_lengkap': p.name,
+      'no_hp': p.phone,
+      'kota': p.city,
+      'alamat': p.address,
+      'bio': p.bio,
+      'jumlah_keluarga': p.householdSize,
+    }).eq('id', _uid);
+    if (p.role == AppRole.umkm && p.umkmId != null) {
+      await _c.from('umkm').update({
+        'nama_umkm': p.storeName,
+        'pemilik': p.name,
+        'kategori': p.category,
+        'alamat': p.address,
+        'area': p.city,
+        'jam_buka': p.openHours,
+        'no_hp': p.phone,
+        'deskripsi': p.bio,
+        'halal': p.halalCertified,
+      }).eq('id', p.umkmId!);
+    }
+  }
+
+  // ---------------------------------------------------------------- donasi & fidyah
+  Future<void> createFoodDonation(Donation d) async {
+    final row = await _c.rpc('create_food_donation', params: {
+      'p_kode': d.id,
+      'p_product_id': d.foodId,
+      'p_porsi': d.portions,
+      'p_jadwal': d.scheduledDate,
+      'p_metode': d.paymentMethod,
+      'p_catatan': d.note,
+    });
+    _orderIds[d.id] = '${(row as Map)['id']}';
+  }
+
+  Future<void> createFidyah(Donation d, String phone) async {
+    final row = await _c.rpc('create_fidyah', params: {
+      'p_kode': d.id,
+      'p_umkm_id': d.umkmId,
+      'p_hari': d.fidyahDays,
+      'p_orang': d.fidyahPeople,
+      'p_tarif': d.ratePerDay,
+      'p_nama': d.donorName,
+      'p_hp': phone,
+      'p_niat': d.niat,
+      'p_metode': d.paymentMethod,
+    });
+    _orderIds[d.id] = '${(row as Map)['id']}';
+  }
+
+  Future<void> updateOrderStatus(String code, DonationStatus s) => _c.rpc('update_order_status', params: {
+        'p_order': _orderIds[code],
+        'p_status': DbMap.donationStatusToDb(s),
+      });
+
+  Future<void> completeOrderWithProof(
+    String code, {
+    required String photo,
+    required String receivedBy,
+    required String location,
+    required String note,
+  }) async {
+    final url = await _uploadIfLocal(photo, bucket: 'proof-photos', name: code);
+    await _c.rpc('complete_order_with_proof', params: {
+      'p_order': _orderIds[code],
+      'p_foto_url': url,
+      'p_diterima_oleh': receivedBy,
+      'p_lokasi': location,
+      'p_catatan': note,
+    });
+  }
+
+  Future<void> rateOrder(String code, int rating, String review) => _c.rpc('rate_order', params: {
+        'p_order': _orderIds[code],
+        'p_rating': rating,
+        'p_ulasan': review,
+      });
+
+  // ---------------------------------------------------------------- produk
+  Future<void> upsertProduct(FoodProduct p) async {
+    final url = await _uploadIfLocal(p.image, bucket: 'product-images', name: p.id);
+    final row = DbMap.productToDb(p)..['foto_url'] = url;
+    await _c.from('products').upsert(row);
+  }
+
+  Future<void> deleteProduct(String id) => _c.from('products').delete().eq('id', id);
+
+  // ---------------------------------------------------------------- permintaan
+  Future<void> requestFood(FoodRequest r) async {
+    final row = await _c.rpc('request_food_portions', params: {
+      'p_kode': r.id,
+      'p_kode_ambil': r.pickupCode,
+      'p_product_id': r.foodId,
+      'p_porsi': r.portions,
+      'p_slot': r.pickupSlot,
+      'p_catatan': r.note,
+    });
+    _requestIds[r.id] = '${(row as Map)['id']}';
+  }
+
+  Future<void> updateRequestStatus(String code, RequestStatus s, {String? reason}) =>
+      _c.rpc('update_request_status', params: {
+        'p_request': _requestIds[code],
+        'p_status': DbMap.requestStatusToDb(s),
+        'p_alasan': reason,
+      });
+
+  // ---------------------------------------------------------------- notifikasi & chat
+  Future<void> markNotificationRead(String id) =>
+      _c.from('notifications').update({'dibaca': true}).eq('id', id);
+
+  Future<void> markAllNotificationsRead() =>
+      _c.from('notifications').update({'dibaca': true}).eq('user_id', _uid).eq('dibaca', false);
+
+  Future<void> sendChat(String code, AppRole sender, String text) => _c.from('chat_messages').insert({
+        'order_id': _orderIds[code],
+        'pengirim_id': _uid,
+        'peran_pengirim': sender == AppRole.umkm ? 'umkm' : 'donatur',
+        'isi': text,
+      });
+
+  Future<void> markChatRead(String code) => _c
+      .from('chat_messages')
+      .update({'dibaca': true})
+      .eq('order_id', _orderIds[code] ?? '')
+      .neq('pengirim_id', _uid);
+
+  // ---------------------------------------------------------------- storage
+  /// Unggah foto lokal (dari kamera/galeri) ke `<bucket>/<uid>/<name>.jpg`;
+  /// aset bawaan atau URL dibiarkan apa adanya.
+  Future<String?> _uploadIfLocal(String source, {required String bucket, required String name}) async {
+    if (source.startsWith('http')) return source;
+    if (source.startsWith('assets/') || source.isEmpty) return null;
+    final path = '$_uid/$name-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _c.storage.from(bucket).upload(path, File(source), fileOptions: const FileOptions(upsert: true));
+    return _c.storage.from(bucket).getPublicUrl(path);
+  }
+}

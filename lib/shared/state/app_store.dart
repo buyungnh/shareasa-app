@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
 import '../data/mock_seed.dart';
+import '../data/supabase_repository.dart';
+import '../data/sync_service.dart';
 import '../models/models.dart';
 
 /// Snapshot seluruh data aplikasi (setara `state` di `js/state.js`).
@@ -26,21 +28,21 @@ class AppData {
   });
 
   factory AppData.seed() => AppData(
-        profiles: MockSeed.profiles,
-        umkms: MockSeed.umkms,
-        products: MockSeed.products,
-        donations: MockSeed.donations,
-        requests: MockSeed.requests,
-        chats: MockSeed.chats,
-        notifications: MockSeed.notifications,
-        faqs: MockSeed.faqs,
-        donationDraft: DonationDraft(customPickupAddress: MockSeed.donorProfile.address),
-        fidyahDraft: FidyahDraft(
-          donorName: MockSeed.donorProfile.name,
-          donorPhone: MockSeed.donorProfile.phone,
-          niat: "Saya niat menunaikan fidyah untuk mengganti puasa Ramadhan karena Allah Ta'ala.",
-        ),
-      );
+    profiles: MockSeed.profiles,
+    umkms: MockSeed.umkms,
+    products: MockSeed.products,
+    donations: MockSeed.donations,
+    requests: MockSeed.requests,
+    chats: MockSeed.chats,
+    notifications: MockSeed.notifications,
+    faqs: MockSeed.faqs,
+    donationDraft: DonationDraft(customPickupAddress: MockSeed.donorProfile.address),
+    fidyahDraft: FidyahDraft(
+      donorName: MockSeed.donorProfile.name,
+      donorPhone: MockSeed.donorProfile.phone,
+      niat: "Saya niat menunaikan fidyah untuk mengganti puasa Ramadhan karena Allah Ta'ala.",
+    ),
+  );
 
   final Map<AppRole, UserProfile> profiles;
   final List<Umkm> umkms;
@@ -69,11 +71,9 @@ class AppData {
   ChatThread? chatByTx(String? txId) => _firstWhere(chats, (c) => c.txId == txId);
   AppNotification? notificationById(String? id) => _firstWhere(notifications, (n) => n.id == id);
 
-  List<FoodProduct> productsOfUmkm(String umkmId) =>
-      products.where((p) => p.umkmId == umkmId).toList();
+  List<FoodProduct> productsOfUmkm(String umkmId) => products.where((p) => p.umkmId == umkmId).toList();
 
-  int unreadNotifications(AppRole role) =>
-      notifications.where((n) => n.role == role && !n.read).length;
+  int unreadNotifications(AppRole role) => notifications.where((n) => n.role == role && !n.read).length;
 
   int unreadChats(AppRole role) {
     if (role == AppRole.beneficiary) return 0;
@@ -128,8 +128,9 @@ final appStoreProvider = NotifierProvider<AppStore, AppData>(AppStore.new);
 
 /// Semua mutasi data ada di sini (setara `State.update` di prototipe).
 ///
-/// Mode mock: perubahan hanya disimpan di memori. Fase 8 menambahkan
-/// sinkronisasi ke repository Supabase dengan API yang sama.
+/// Perubahan selalu diterapkan ke memori lebih dulu (UI langsung berubah).
+/// Untuk akun asli dengan `USE_MOCK_DATA=false`, [SyncService] lalu
+/// meneruskannya ke Supabase (RPC/tabel) dan memuat ulang data server.
 class AppStore extends Notifier<AppData> {
   final _rand = Random();
 
@@ -138,7 +139,39 @@ class AppStore extends Notifier<AppData> {
 
   void resetDemo() => state = AppData.seed();
 
+  SyncService get _syncer => ref.read(syncServiceProvider);
+
+  void _sync(String label, Future<void> Function(SupabaseRepository repo) op, {bool refresh = true}) =>
+      _syncer.push(label, op, refreshAfter: refresh);
+
+  /// Ganti data dengan hasil muat dari Supabase (draf & pengaturan dipertahankan).
+  void applyRemote(RemoteSnapshot s, AppRole role) {
+    var profiles = state.profiles;
+    if (role == AppRole.umkm && s.myUmkmId != null) {
+      profiles = {...profiles, AppRole.umkm: profiles[AppRole.umkm]!.copyWith(umkmId: s.myUmkmId)};
+    }
+    final firstFood = s.products.where((p) => p.isAvailable).firstOrNull;
+    state = state.copyWith(
+      profiles: profiles,
+      umkms: s.umkms,
+      products: s.products,
+      donations: s.donations,
+      requests: s.requests,
+      chats: s.chats,
+      notifications: s.notifications,
+      donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
+          ? null
+          : state.donationDraft.copyWith(foodId: firstFood.id),
+      fidyahDraft: s.umkms.any((u) => u.id == state.fidyahDraft.umkmId) || s.umkms.isEmpty
+          ? null
+          : state.fidyahDraft.copyWith(umkmId: s.umkms.first.id),
+    );
+  }
+
   String _randId(String prefix, int min, int span) => '$prefix${min + _rand.nextInt(span)}';
+
+  /// Kode transaksi `PREFIX-YYYY-NNNNNN` (dibuat di aplikasi, divalidasi database).
+  String _txCode(String prefix) => '$prefix-${DateTime.now().year}-${(100000 + _rand.nextInt(900000))}';
 
   AppNotification _notif({
     required AppRole role,
@@ -147,21 +180,22 @@ class AppStore extends Notifier<AppData> {
     required String body,
     required String category,
     String? target,
-  }) =>
-      AppNotification(
-        id: 'notif-${DateTime.now().microsecondsSinceEpoch}',
-        role: role,
-        title: title,
-        preview: preview,
-        body: body,
-        time: 'Baru saja',
-        category: category,
-        targetRoute: target,
-      );
+  }) => AppNotification(
+    id: 'notif-${DateTime.now().microsecondsSinceEpoch}',
+    role: role,
+    title: title,
+    preview: preview,
+    body: body,
+    time: 'Baru saja',
+    category: category,
+    targetRoute: target,
+  );
 
   // ---------------------------------------------------------------- Profil
-  void updateProfile(AppRole role, UserProfile Function(UserProfile p) change) {
+  /// [sync] `false` dipakai saat profil berasal dari server (tidak perlu ditulis balik).
+  void updateProfile(AppRole role, UserProfile Function(UserProfile p) change, {bool sync = true}) {
     final updated = change(state.profileOf(role));
+    if (sync) _sync('Profil', (r) => r.updateProfile(updated), refresh: false);
     var umkms = state.umkms;
     if (role == AppRole.umkm && updated.umkmId != null) {
       umkms = [
@@ -185,8 +219,7 @@ class AppStore extends Notifier<AppData> {
     state = state.copyWith(profiles: {...state.profiles, role: updated}, umkms: umkms);
   }
 
-  void toggleHideBalance() =>
-      updateProfile(AppRole.donor, (p) => p.copyWith(hideBalance: !p.hideBalance));
+  void toggleHideBalance() => updateProfile(AppRole.donor, (p) => p.copyWith(hideBalance: !p.hideBalance));
 
   void setDonorCity(String city) => updateProfile(AppRole.donor, (p) => p.copyWith(city: city));
 
@@ -225,7 +258,7 @@ class AppStore extends Notifier<AppData> {
     final food = isDirect ? null : state.foodById(d.foodId);
     final umkm = food == null ? null : state.umkmById(food.umkmId);
     final donor = state.profileOf(AppRole.donor);
-    final id = _randId('DON-2026-', 100, 899);
+    final id = _txCode('DON');
     final total = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
     final umkmName = isDirect ? 'Posko Shareasa Bandung' : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
@@ -266,9 +299,7 @@ class AppStore extends Notifier<AppData> {
         TimelineStep(
           key: 'pending',
           label: 'Donasi Diterima',
-          desc: isDirect
-              ? 'Jadwal penjemputan tercatat'
-              : 'Pembayaran ${d.paymentMethod} (simulasi) tercatat',
+          desc: isDirect ? 'Jadwal penjemputan tercatat' : 'Pembayaran ${d.paymentMethod} (simulasi) tercatat',
           time: 'Baru saja',
           done: true,
           current: true,
@@ -283,10 +314,7 @@ class AppStore extends Notifier<AppData> {
     final products = [
       for (final p in state.products)
         if (!isDirect && p.id == food?.id)
-          p.copyWith(
-            fundedPortions: p.fundedPortions + d.portions,
-            stockAvailable: p.stockAvailable + d.portions,
-          )
+          p.copyWith(fundedPortions: p.fundedPortions + d.portions, stockAvailable: p.stockAvailable + d.portions)
         else
           p,
     ];
@@ -321,13 +349,14 @@ class AppStore extends Notifier<AppData> {
         ...state.notifications,
       ],
     );
+    // Donasi langsung (tanpa UMKM) belum punya alur di server — tetap lokal.
+    if (!isDirect) _sync('Donasi', (r) => r.createFoodDonation(donation));
     return donation;
   }
 
   /// Menyiapkan draf untuk "Donasi Lagi" / tombol donasi di detail makanan.
-  void startSponsorDraft(String foodId, {int portions = 5}) => updateDonationDraft(
-        (d) => d.copyWith(mode: DonationMode.umkmSponsor, foodId: foodId, portions: portions),
-      );
+  void startSponsorDraft(String foodId, {int portions = 5}) =>
+      updateDonationDraft((d) => d.copyWith(mode: DonationMode.umkmSponsor, foodId: foodId, portions: portions));
 
   // ---------------------------------------------------------------- Fidyah (DON-15)
   Donation confirmFidyah() {
@@ -335,7 +364,7 @@ class AppStore extends Notifier<AppData> {
     final umkm = state.umkmById(f.umkmId) ?? state.umkms.first;
     final total = fidyahTotal(f);
     final portions = fidyahPortions(total);
-    final id = _randId('FID-2026-', 100, 899);
+    final id = _txCode('FID');
 
     final donation = Donation(
       id: id,
@@ -402,6 +431,7 @@ class AppStore extends Notifier<AppData> {
         ...state.notifications,
       ],
     );
+    _sync('Fidyah', (r) => r.createFidyah(donation, f.donorPhone));
     return donation;
   }
 
@@ -420,7 +450,8 @@ class AppStore extends Notifier<AppData> {
   };
 
   /// UMKM-10: ubah status donasi ke [next].
-  void setDonationStatus(String id, DonationStatus next) {
+  void setDonationStatus(String id, DonationStatus next, {bool sync = true}) {
+    if (sync) _sync('Status distribusi', (r) => r.updateOrderStatus(id, next));
     _updateDonation(id, (d) {
       final idx = d.timeline.indexWhere((t) => t.key == next.name);
       final timeline = [
@@ -456,15 +487,14 @@ class AppStore extends Notifier<AppData> {
       (s) => s.name == d.timeline[nextIdx].key,
       orElse: () => DonationStatus.preparing,
     );
-    setDonationStatus(id, next);
+    // Simulasi sisi donatur (mode demo) — tidak dikirim ke server.
+    setDonationStatus(id, next, sync: false);
     if (next == DonationStatus.completed && state.donationById(id)?.proof == null) {
       _updateDonation(
         id,
         (d) => d.copyWith(
           proof: DonationProof(
-            photo: d.isFidyah
-                ? 'assets/images/food/proof_fidyah.svg'
-                : 'assets/images/food/proof_handover.svg',
+            photo: d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg',
             receivedBy: 'Koordinator Posko Penerima Manfaat',
             deliveredAt: 'Baru saja',
             location: '${d.liveTracking?.destinationLabel ?? 'Posko Penerima Manfaat'}, Bandung',
@@ -487,13 +517,16 @@ class AppStore extends Notifier<AppData> {
   }) {
     final d = state.donationById(id);
     if (d == null) return;
+    _sync(
+      'Bukti penyerahan',
+      (r) => r.completeOrderWithProof(id, photo: photo, receivedBy: receivedBy, location: location, note: note),
+    );
     _updateDonation(
       id,
       (d) => d.copyWith(
         status: DonationStatus.completed,
         timeline: [
-          for (final t in d.timeline)
-            t.copyWith(done: true, current: false, time: t.time == '-' ? 'Baru saja' : null),
+          for (final t in d.timeline) t.copyWith(done: true, current: false, time: t.time == '-' ? 'Baru saja' : null),
         ],
         liveTracking: d.liveTracking?.copyWith(
           progressStep: 4,
@@ -513,54 +546,64 @@ class AppStore extends Notifier<AppData> {
         ),
       ),
     );
-    state = state.copyWith(chats: [
-      for (final c in state.chats)
-        if (c.txId == d.id)
-          c.copyWith(
-            unreadForDonor: c.unreadForDonor + 1,
-            messages: [
-              ...c.messages,
-              ChatMessage(
-                id: 'msg-proof-${DateTime.now().microsecondsSinceEpoch}',
-                senderRole: AppRole.umkm,
-                senderName: d.umkmName,
-                text:
-                    'Foto bukti penyerahan untuk ${d.id} telah kami unggah! Paket diterima oleh $receivedBy. Terima kasih atas kebaikannya Kak!',
-                time: 'Baru saja',
-              ),
-            ],
-          )
-        else
-          c,
-    ]);
-    state = state.copyWith(notifications: [
-      _notif(
-        role: AppRole.donor,
-        title: 'Bukti Penyerahan Donasi Diunggah!',
-        preview: '${d.umkmName} telah mengunggah foto bukti selesai untuk ${d.id}.',
-        body:
-            'Alhamdulillah, ${d.portions} porsi ${d.foodName} telah diterima oleh $receivedBy di $location. Silakan cek halaman Bukti Selesai untuk melihat dokumentasi lengkapnya.',
-        category: d.isFidyah ? 'Fidyah' : 'Donasi',
-        target: '/donor/donation/${d.id}/proof',
-      ),
-      ...state.notifications,
-    ]);
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.txId == d.id)
+            c.copyWith(
+              unreadForDonor: c.unreadForDonor + 1,
+              messages: [
+                ...c.messages,
+                ChatMessage(
+                  id: 'msg-proof-${DateTime.now().microsecondsSinceEpoch}',
+                  senderRole: AppRole.umkm,
+                  senderName: d.umkmName,
+                  text:
+                      'Foto bukti penyerahan untuk ${d.id} telah kami unggah! Paket diterima oleh $receivedBy. Terima kasih atas kebaikannya Kak!',
+                  time: 'Baru saja',
+                ),
+              ],
+            )
+          else
+            c,
+      ],
+    );
+    state = state.copyWith(
+      notifications: [
+        _notif(
+          role: AppRole.donor,
+          title: 'Bukti Penyerahan Donasi Diunggah!',
+          preview: '${d.umkmName} telah mengunggah foto bukti selesai untuk ${d.id}.',
+          body:
+              'Alhamdulillah, ${d.portions} porsi ${d.foodName} telah diterima oleh $receivedBy di $location. Silakan cek halaman Bukti Selesai untuk melihat dokumentasi lengkapnya.',
+          category: d.isFidyah ? 'Fidyah' : 'Donasi',
+          target: '/donor/donation/${d.id}/proof',
+        ),
+        ...state.notifications,
+      ],
+    );
   }
 
   /// DON-20: rating & ulasan donatur untuk UMKM.
   void rateDonation(String id, int rating, String review) {
-    _updateDonation(id, (d) => d.proof == null ? d : d.copyWith(proof: d.proof!.copyWith(rating: rating, review: review)));
+    _sync('Penilaian', (r) => r.rateOrder(id, rating, review), refresh: false);
+    _updateDonation(
+      id,
+      (d) => d.proof == null
+          ? d
+          : d.copyWith(
+              proof: d.proof!.copyWith(rating: rating, review: review),
+            ),
+    );
   }
 
   void _updateDonation(String id, Donation Function(Donation d) change) {
-    state = state.copyWith(donations: [
-      for (final d in state.donations) d.id == id ? change(d) : d,
-    ]);
+    state = state.copyWith(donations: [for (final d in state.donations) d.id == id ? change(d) : d]);
   }
 
   // ---------------------------------------------------------------- Produk UMKM
   FoodProduct addProduct(FoodProduct draft) {
-    final id = 'food-${DateTime.now().millisecondsSinceEpoch}';
+    final id = SupabaseRepository.newUuid();
     final target = max(20, draft.stockAvailable);
     final product = FoodProduct(
       id: id,
@@ -579,20 +622,22 @@ class AppStore extends Notifier<AppData> {
       image: draft.image,
     );
     state = state.copyWith(products: [product, ...state.products]);
+    _sync('Produk baru', (r) => r.upsertProduct(product));
     return product;
   }
 
-  void updateProduct(String id, FoodProduct Function(FoodProduct p) change) {
-    state = state.copyWith(products: [
-      for (final p in state.products) p.id == id ? change(p) : p,
-    ]);
+  void updateProduct(String id, FoodProduct Function(FoodProduct p) change, {bool sync = true}) {
+    state = state.copyWith(products: [for (final p in state.products) p.id == id ? change(p) : p]);
+    final updated = state.foodById(id);
+    if (sync && updated != null) _sync('Produk', (r) => r.upsertProduct(updated), refresh: false);
   }
 
-  void deleteProduct(String id) =>
-      state = state.copyWith(products: state.products.where((p) => p.id != id).toList());
+  void deleteProduct(String id) {
+    state = state.copyWith(products: state.products.where((p) => p.id != id).toList());
+    _sync('Hapus produk', (r) => r.deleteProduct(id), refresh: false);
+  }
 
-  void toggleAvailability(String id) =>
-      updateProduct(id, (p) => p.copyWith(isAvailable: !p.isAvailable));
+  void toggleAvailability(String id) => updateProduct(id, (p) => p.copyWith(isAvailable: !p.isAvailable));
 
   void adjustStock(String id, int delta) =>
       updateProduct(id, (p) => p.copyWith(stockAvailable: max(0, p.stockAvailable + delta)));
@@ -604,7 +649,7 @@ class AppStore extends Notifier<AppData> {
     final food = state.foodById(d.foodId)!;
     final umkm = state.umkmById(food.umkmId)!;
     final ben = state.profileOf(AppRole.beneficiary);
-    final id = _randId('REQ-2026-', 300, 699);
+    final id = _txCode('REQ');
     final code = _randId('SHR-', 1000, 8999);
 
     final req = FoodRequest(
@@ -642,83 +687,91 @@ class AppStore extends Notifier<AppData> {
         ...state.notifications,
       ],
     );
+    _sync('Permintaan makanan', (r) => r.requestFood(req));
     return req;
   }
 
   void approveRequest(String id) {
     final r = state.requestById(id);
     if (r == null) return;
+    _sync('Persetujuan', (repo) => repo.updateRequestStatus(id, RequestStatus.approved));
     _setRequest(id, (r) => r.copyWith(status: RequestStatus.approved));
-    state = state.copyWith(notifications: [
-      _notif(
-        role: AppRole.beneficiary,
-        title: 'Permintaan Makanan Disetujui!',
-        preview: '${r.umkmName} menyetujui ${r.portions} porsi ${r.foodName}.',
-        body:
-            'Permintaan ${r.id} telah disetujui. Silakan pantau status hingga siap diambil dengan kode ${r.pickupCode}.',
-        category: 'Pengambilan',
-        target: '/beneficiary/request/${r.id}/status',
-      ),
-      ...state.notifications,
-    ]);
+    state = state.copyWith(
+      notifications: [
+        _notif(
+          role: AppRole.beneficiary,
+          title: 'Permintaan Makanan Disetujui!',
+          preview: '${r.umkmName} menyetujui ${r.portions} porsi ${r.foodName}.',
+          body:
+              'Permintaan ${r.id} telah disetujui. Silakan pantau status hingga siap diambil dengan kode ${r.pickupCode}.',
+          category: 'Pengambilan',
+          target: '/beneficiary/request/${r.id}/status',
+        ),
+        ...state.notifications,
+      ],
+    );
   }
 
   void rejectRequest(String id, String reason) {
     final r = state.requestById(id);
     if (r == null) return;
+    _sync('Penolakan', (repo) => repo.updateRequestStatus(id, RequestStatus.rejected, reason: reason));
     _setRequest(id, (r) => r.copyWith(status: RequestStatus.rejected, rejectionReason: reason));
-    // Porsi dikembalikan ke stok karena permintaan batal.
-    updateProduct(r.foodId, (p) => p.copyWith(stockAvailable: p.stockAvailable + r.portions));
-    state = state.copyWith(notifications: [
-      _notif(
-        role: AppRole.beneficiary,
-        title: 'Permintaan Makanan Ditolak',
-        preview: '${r.umkmName} tidak dapat memenuhi permintaan ${r.id}.',
-        body: 'Mohon maaf, permintaan ${r.id} ditolak. Alasan: $reason',
-        category: 'Pengambilan',
-        target: '/beneficiary/request/${r.id}/status',
-      ),
-      ...state.notifications,
-    ]);
+    // Porsi dikembalikan ke stok (di server dilakukan oleh RPC `update_request_status`).
+    updateProduct(r.foodId, (p) => p.copyWith(stockAvailable: p.stockAvailable + r.portions), sync: false);
+    state = state.copyWith(
+      notifications: [
+        _notif(
+          role: AppRole.beneficiary,
+          title: 'Permintaan Makanan Ditolak',
+          preview: '${r.umkmName} tidak dapat memenuhi permintaan ${r.id}.',
+          body: 'Mohon maaf, permintaan ${r.id} ditolak. Alasan: $reason',
+          category: 'Pengambilan',
+          target: '/beneficiary/request/${r.id}/status',
+        ),
+        ...state.notifications,
+      ],
+    );
   }
 
   void setRequestStatus(String id, RequestStatus status) {
     final r = state.requestById(id);
     if (r == null) return;
+    _sync('Status permintaan', (repo) => repo.updateRequestStatus(id, status));
     _setRequest(id, (r) => r.copyWith(status: status));
     if (status == RequestStatus.ready) {
-      state = state.copyWith(notifications: [
-        _notif(
-          role: AppRole.beneficiary,
-          title: 'Makanan Siap Diambil!',
-          preview: '${r.foodName} (${r.portions} porsi) siap diambil di ${r.umkmName}.',
-          body:
-              'Permintaan Anda (${r.id}) siap diambil. Tunjukkan kode pengambilan ${r.pickupCode} kepada kasir ${r.umkmName}.',
-          category: 'Pengambilan',
-          target: '/beneficiary/request/${r.id}/pickup',
-        ),
-        ...state.notifications,
-      ]);
+      state = state.copyWith(
+        notifications: [
+          _notif(
+            role: AppRole.beneficiary,
+            title: 'Makanan Siap Diambil!',
+            preview: '${r.foodName} (${r.portions} porsi) siap diambil di ${r.umkmName}.',
+            body:
+                'Permintaan Anda (${r.id}) siap diambil. Tunjukkan kode pengambilan ${r.pickupCode} kepada kasir ${r.umkmName}.',
+            category: 'Pengambilan',
+            target: '/beneficiary/request/${r.id}/pickup',
+          ),
+          ...state.notifications,
+        ],
+      );
     }
   }
 
   void _setRequest(String id, FoodRequest Function(FoodRequest r) change) {
-    state = state.copyWith(requests: [
-      for (final r in state.requests) r.id == id ? change(r) : r,
-    ]);
+    state = state.copyWith(requests: [for (final r in state.requests) r.id == id ? change(r) : r]);
   }
 
   // ---------------------------------------------------------------- Notifikasi
   void markNotificationRead(String id) {
-    state = state.copyWith(notifications: [
-      for (final n in state.notifications) n.id == id ? n.markRead() : n,
-    ]);
+    if (state.notificationById(id)?.read == false) {
+      _sync('Notifikasi', (r) => r.markNotificationRead(id), refresh: false);
+    }
+    state = state.copyWith(notifications: [for (final n in state.notifications) n.id == id ? n.markRead() : n]);
   }
 
   void markAllNotificationsRead(AppRole role) {
-    state = state.copyWith(notifications: [
-      for (final n in state.notifications) n.role == role ? n.markRead() : n,
-    ]);
+    _sync('Notifikasi', (r) => r.markAllNotificationsRead(), refresh: false);
+    state = state.copyWith(notifications: [for (final n in state.notifications) n.role == role ? n.markRead() : n]);
   }
 
   // ---------------------------------------------------------------- Chat
@@ -734,16 +787,18 @@ class AppStore extends Notifier<AppData> {
       umkmId: d.umkmId,
       umkmName: d.umkmName,
       donorName: d.donorName,
+      // Sapaan otomatis hanya untuk data contoh; akun asli mulai dari percakapan kosong.
       messages: [
-        ChatMessage(
-          id: 'msg-init-${DateTime.now().millisecondsSinceEpoch}',
-          senderRole: AppRole.umkm,
-          senderName: d.umkmName,
-          text:
-              'Halo Kak ${d.donorName}, terima kasih atas transaksi $txId (${d.foodName}). Silakan chat di sini jika ada pesan khusus ya.',
-          time: 'Baru saja',
-          read: true,
-        ),
+        if (!_syncer.enabled)
+          ChatMessage(
+            id: 'msg-init-${DateTime.now().millisecondsSinceEpoch}',
+            senderRole: AppRole.umkm,
+            senderName: d.umkmName,
+            text:
+                'Halo Kak ${d.donorName}, terima kasih atas transaksi $txId (${d.foodName}). Silakan chat di sini jika ada pesan khusus ya.',
+            time: 'Baru saja',
+            read: true,
+          ),
       ],
     );
     state = state.copyWith(chats: [chat, ...state.chats]);
@@ -751,42 +806,50 @@ class AppStore extends Notifier<AppData> {
   }
 
   void markChatRead(String txId, AppRole viewer) {
-    state = state.copyWith(chats: [
-      for (final c in state.chats)
-        if (c.txId == txId)
-          c.copyWith(
-            unreadForDonor: viewer == AppRole.donor ? 0 : null,
-            unreadForUmkm: viewer == AppRole.umkm ? 0 : null,
-            messages: [for (final m in c.messages) m.senderRole != viewer ? m.markRead() : m],
-          )
-        else
-          c,
-    ]);
+    if ((state.chatByTx(txId)?.unreadFor(viewer) ?? 0) > 0) {
+      _sync('Chat', (r) => r.markChatRead(txId), refresh: false);
+    }
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.txId == txId)
+            c.copyWith(
+              unreadForDonor: viewer == AppRole.donor ? 0 : null,
+              unreadForUmkm: viewer == AppRole.umkm ? 0 : null,
+              messages: [for (final m in c.messages) m.senderRole != viewer ? m.markRead() : m],
+            )
+          else
+            c,
+      ],
+    );
   }
 
   void sendChatMessage(String txId, AppRole sender, String text, {bool autoReply = false}) {
+    if (!autoReply) _sync('Pesan chat', (r) => r.sendChat(txId, sender, text), refresh: false);
     final now = DateTime.now();
     final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} WIB';
-    state = state.copyWith(chats: [
-      for (final c in state.chats)
-        if (c.txId == txId)
-          c.copyWith(
-            messages: [
-              ...c.messages,
-              ChatMessage(
-                id: 'msg-${now.microsecondsSinceEpoch}',
-                senderRole: sender,
-                senderName: sender == AppRole.umkm ? c.umkmName : c.donorName,
-                text: text,
-                time: time,
-                read: autoReply,
-              ),
-            ],
-            unreadForDonor: sender == AppRole.umkm && !autoReply ? c.unreadForDonor + 1 : null,
-            unreadForUmkm: sender == AppRole.donor ? c.unreadForUmkm + 1 : null,
-          )
-        else
-          c,
-    ]);
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.txId == txId)
+            c.copyWith(
+              messages: [
+                ...c.messages,
+                ChatMessage(
+                  id: 'msg-${now.microsecondsSinceEpoch}',
+                  senderRole: sender,
+                  senderName: sender == AppRole.umkm ? c.umkmName : c.donorName,
+                  text: text,
+                  time: time,
+                  read: autoReply,
+                ),
+              ],
+              unreadForDonor: sender == AppRole.umkm && !autoReply ? c.unreadForDonor + 1 : null,
+              unreadForUmkm: sender == AppRole.donor ? c.unreadForUmkm + 1 : null,
+            )
+          else
+            c,
+      ],
+    );
   }
 }

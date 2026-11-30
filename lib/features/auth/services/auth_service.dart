@@ -17,12 +17,26 @@ class RemoteProfile {
     required this.role,
     this.name = '',
     this.phone = '',
+    this.city,
+    this.address,
+    this.bio,
+    this.points,
+    this.householdSize,
+    this.verified,
   });
   final String id;
   final String email;
   final AppRole role;
   final String name;
   final String phone;
+
+  // Kolom tambahan dari migrasi Fase 8 (null bila belum tersedia).
+  final String? city;
+  final String? address;
+  final String? bio;
+  final int? points;
+  final int? householdSize;
+  final bool? verified;
 }
 
 /// Semua akses Supabase Auth & `profiles` dipisah dari UI di sini.
@@ -44,11 +58,8 @@ class AuthService {
   Future<RemoteProfile> loadProfile(User user) async {
     Map<String, dynamic>? row;
     try {
-      row = await _client!
-          .from('profiles')
-          .select('nama_lengkap, no_hp, role')
-          .eq('id', user.id)
-          .maybeSingle();
+      // `*` agar tetap jalan sebelum maupun sesudah migrasi kolom baru.
+      row = await _client!.from('profiles').select().eq('id', user.id).maybeSingle();
     } catch (_) {
       // Tabel/kolom belum tersedia → pakai metadata saja.
     }
@@ -63,6 +74,12 @@ class AuthService {
       role: role,
       name: (row?['nama_lengkap'] as String?) ?? (meta['nama_lengkap'] as String?) ?? '',
       phone: (row?['no_hp'] as String?) ?? (meta['no_hp'] as String?) ?? '',
+      city: row?['kota'] as String?,
+      address: row?['alamat'] as String?,
+      bio: row?['bio'] as String?,
+      points: (row?['poin'] as num?)?.toInt(),
+      householdSize: (row?['jumlah_keluarga'] as num?)?.toInt(),
+      verified: row?['terverifikasi'] as bool?,
     );
   }
 

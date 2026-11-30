@@ -1,17 +1,143 @@
-# shareasa_app
+# Shareasa
 
-A new Flutter project.
+Aplikasi Flutter untuk berbagi makanan, donasi pangan, dan penyaluran Fidyah yang menghubungkan **Donatur**, **Mitra UMKM**, dan **Penerima Manfaat**. Tampilan dan alur mengikuti prototipe HTML `shareasa-prototype-new` (64 layar).
 
-## Getting Started
+## Menjalankan aplikasi
 
-This project is a starting point for a Flutter application.
+Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run                 # mode data contoh (default)
+flutter test                # 31 test widget & unit
+flutter analyze
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### Cara mencoba
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Di halaman **Login**, tekan salah satu tombol **Masuk Cepat Demo**: Donatur, UMKM, atau Penerima. Mode demo memakai data contoh di memori, tidak menyentuh database, dan data kembali seperti semula saat aplikasi ditutup.
+
+Akun demo yang sama juga bisa diketik manual dengan kata sandi `shareasa123`:
+
+| Peran | Email |
+|---|---|
+| Donatur | `nadia.kusuma@shareasa.id` |
+| Mitra UMKM | `warung.ibusari@shareasa.id` |
+| Penerima | `hendra.wijaya@shareasa.id` |
+
+Email lain diproses lewat **Supabase Auth** (daftar, masuk, lupa kata sandi).
+
+## Konfigurasi lingkungan
+
+Nilai bawaan ada di [lib/core/config/env.dart](lib/core/config/env.dart). Nilai tersebut bisa diganti tanpa mengubah kode:
+
+```bash
+flutter run --dart-define-from-file=env.json
+```
+
+Lihat [env.example.json](env.example.json) untuk contoh isinya.
+
+| Variabel | Bawaan | Arti |
+|---|---|---|
+| `SUPABASE_URL` | project Shareasa | URL project Supabase |
+| `SUPABASE_PUBLISHABLE_KEY` | publishable key Shareasa | Kunci klien (aman di aplikasi, dilindungi RLS) |
+| `USE_MOCK_DATA` | `true` | `false` = katalog dan transaksi dibaca/ditulis ke Supabase |
+
+**Jangan pernah** menaruh *service-role key* atau *secret key* di aplikasi.
+
+## Arsitektur
+
+```
+lib/
+├── main.dart / app.dart        inisialisasi Supabase, ProviderScope, MaterialApp.router
+├── core/
+│   ├── config/                 Env (dart-define)
+│   ├── theme/                  token warna & tipografi dari css/variables.css
+│   ├── routing/                GoRouter: guard login & peran, bottom nav per peran
+│   ├── utils/                  format Rupiah/tanggal, validator (js/validation.js)
+│   ├── services/               provider Supabase & SharedPreferences
+│   └── widgets/                ~20 komponen bersama (tombol, kartu, form, timeline, dialog…)
+├── shared/
+│   ├── models/                 Profile, Umkm, FoodProduct, Donation, FoodRequest, Chat, Notifikasi
+│   ├── data/                   data contoh, repository Supabase, pemetaan kolom, SyncService
+│   ├── state/app_store.dart    satu-satunya tempat data diubah (setara state.js)
+│   └── widgets/                kartu makanan/donasi/permintaan, badge status, tombol notifikasi
+└── features/
+    ├── auth/        AUTH-01..07   splash, onboarding, login, daftar, lupa sandi, pilih peran, setup profil
+    ├── donor/       DON-01..11,20 dasbor, jelajah, detail, status, pelacakan, bukti & e-struk, riwayat
+    ├── donation/    DON-05..07    form, ringkasan, konfirmasi donasi
+    ├── fidyah/      DON-12..16    info, kalkulator, form bayar, ringkasan, status
+    ├── umkm/        UMKM-01..11   dasbor, produk (CRUD), stok, distribusi, permintaan, status + bukti
+    ├── beneficiary/ PEN-01..12    dasbor, katalog, cari, filter, permintaan, QR pengambilan, riwayat
+    ├── catalog/     DON-04/PEN-06 profil UMKM (dipakai bersama)
+    ├── profile/     profil, edit profil, pengaturan, logout (semua peran)
+    ├── notification/ GEN-01..02   pusat & detail notifikasi
+    ├── chat/        CHAT-01..02   kotak chat & ruang chat per transaksi
+    └── info/        GEN-05..08    FAQ, tentang, syarat, privasi
+```
+
+- **State management:** Riverpod 3 (`Notifier`). `AppStore` memegang semua data. `AuthController` memegang sesi dan peran.
+- **Navigasi:** GoRouter. Setiap peran punya `StatefulShellRoute` sendiri. Layar detail tampil penuh di atas bottom nav, seperti di prototipe. Rute peran lain otomatis dialihkan ke beranda peran sendiri.
+- **Alur data:** UI memanggil `AppStore`, perubahan langsung tampil, lalu `SyncService` meneruskannya ke Supabase lewat RPC atau tabel (hanya untuk akun asli saat `USE_MOCK_DATA=false`). Kalau server menolak, muncul snackbar dan data dimuat ulang.
+
+## Supabase
+
+Skema yang dibutuhkan ada di [supabase/migrations/20261129120000_shareasa_prototype_schema.sql](supabase/migrations/20261129120000_shareasa_prototype_schema.sql). Migration ini hanya **menambah** (tidak ada data yang dihapus):
+
+- Memperluas `profiles` (peran `penerima`, kota, alamat, poin…), `umkm` (pemilik, jam buka, halal…), `products` (stok, kategori, ketersediaan…), dan `orders` (dipakai untuk donasi & fidyah: kode, linimasa, bukti, rating…).
+- Tabel baru: `food_requests`, `notifications`, `chat_messages`, semuanya dengan RLS.
+- RPC `SECURITY DEFINER` yang memvalidasi di server: `create_food_donation`, `create_fidyah`, `update_order_status`, `complete_order_with_proof`, `rate_order`, `request_food_portions` (mengunci stok agar tidak rebutan), dan `update_request_status`.
+- Notifikasi dibuat otomatis oleh server, bucket Storage (`product-images`, `proof-photos`, `avatars`), dan Realtime.
+- Perbaikan peringatan keamanan advisor pada `handle_new_user`.
+
+Langkah mengaktifkan data server:
+
+1. Terapkan migration (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`).
+2. Jalankan aplikasi dengan `--dart-define=USE_MOCK_DATA=false`.
+3. Daftar akun baru per peran. Akun UMKM otomatis dibuatkan baris toko di tabel `umkm`.
+
+## Status fitur
+
+| Area | Status |
+|---|---|
+| 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli |
+| Login / daftar / lupa sandi | ✅ Supabase Auth (+ login demo) |
+| Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Berfungsi dengan data contoh · 🟡 data server siap, menunggu migration diterapkan |
+| Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
+| Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
+| Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Storage aktif setelah migration |
+| Notifikasi push (FCM) | ❌ Belum (notifikasi masih di dalam aplikasi) |
+
+## Keputusan bisnis yang belum dikonfirmasi
+
+Nilai-nilai berikut diambil dari prototipe dan **ditandai di aplikasi** sebagai belum diverifikasi. Mohon dikonfirmasi kelompok sebelum dipakai untuk transaksi nyata:
+
+1. **Tarif fidyah**: Rp45.000 / 60.000 / 75.000 per hari, dan konversi 1 porsi = Rp20.000. Klaim "Standar BAZNAS" sudah dihapus dari aplikasi.
+2. **Payment gateway**: Midtrans atau Xendit (lewat Supabase Edge Function).
+3. **Poin donatur**: 10 poin per porsi. Kegunaan poin belum ditentukan.
+4. **Verifikasi UMKM & penerima**: siapa yang memverifikasi, dan apakah perlu peran admin.
+5. **Batas permintaan penerima**: sekarang maksimal 3 porsi per permintaan; batas harian belum ada.
+6. **Donasi makanan langsung** (dari donatur, tanpa UMKM): siapa yang menjemput. Saat ini dicatat secara lokal saja.
+7. **Kontak dukungan**: email dan WhatsApp di halaman FAQ masih contoh.
+
+## Keterbatasan yang diketahui
+
+- Data contoh hanya tersimpan di memori selama aplikasi berjalan.
+- Jarak UMKM pada data server bernilai 0 karena koordinat belum diisi; filter jarak penerima baru berguna setelah `umkm.lat/lng` diisi.
+- Balasan chat otomatis hanya ada di mode demo, dan diberi label simulasi.
+- Realtime sudah diaktifkan di database, tapi aplikasi masih memuat ulang data setelah setiap aksi; belum berlangganan perubahan secara langsung.
+
+## Pengujian
+
+```bash
+flutter test
+```
+
+| File | Cakupan |
+|---|---|
+| `test/widget_test.dart` | splash, onboarding, validasi login, login demo 3 peran, daftar → pilih peran |
+| `test/donor_flow_test.dart` | donasi sampai status, kalkulator & pembayaran fidyah, pelacakan, guard peran |
+| `test/umkm_flow_test.dart` | tambah produk + validasi, setujui/tolak permintaan, unggah bukti |
+| `test/beneficiary_flow_test.dart` | permintaan (maks. 3 porsi, kode SHR), konfirmasi terima, logika filter |
+| `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & logout, FAQ, semua tab utama |
+| `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |

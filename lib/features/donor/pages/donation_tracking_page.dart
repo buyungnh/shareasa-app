@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
@@ -78,10 +79,7 @@ class DonationTrackingPage extends ConsumerWidget {
                             children: [
                               LiveDot(active: !done),
                               const SizedBox(width: 6),
-                              Text(
-                                done ? 'Tiba di Lokasi' : 'LIVE (SIMULASI)',
-                                style: AppText.micro.w700.white,
-                              ),
+                              Text(done ? 'Tiba di Lokasi' : 'LIVE (SIMULASI)', style: AppText.micro.w700.white),
                             ],
                           ),
                         ),
@@ -154,6 +152,16 @@ class DonationTrackingPage extends ConsumerWidget {
                                     small: true,
                                     block: true,
                                     onPressed: () => context.push('/donor/donation/${d.id}/proof'),
+                                  )
+                                : ref.watch(syncEnabledProvider)
+                                // Akun asli: status diperbarui oleh UMKM, bukan disimulasikan donatur.
+                                ? ShButton(
+                                    label: 'Muat Ulang',
+                                    icon: Icons.refresh_rounded,
+                                    variant: ShButtonVariant.accent,
+                                    small: true,
+                                    block: true,
+                                    onPressed: () => ref.read(syncServiceProvider).refresh(),
                                   )
                                 : ShButton(
                                     label: 'Update Lokasi',

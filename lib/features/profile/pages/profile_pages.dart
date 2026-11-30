@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/nav_buttons.dart';
@@ -45,23 +46,23 @@ class ProfilePage extends ConsumerWidget {
 
     final (String l1, String v1, String l2, String v2) = switch (role) {
       AppRole.donor => (
-          'Total Berbagi',
-          formatRupiah(data.donations.fold<int>(0, (s, d) => s + d.totalAmount)),
-          'Porsi Tersalurkan',
-          '${data.donations.fold<int>(0, (s, d) => s + d.portions)} Porsi',
-        ),
+        'Total Berbagi',
+        formatRupiah(data.donations.fold<int>(0, (s, d) => s + d.totalAmount)),
+        'Porsi Tersalurkan',
+        '${data.donations.fold<int>(0, (s, d) => s + d.portions)} Porsi',
+      ),
       AppRole.umkm => (
-          'Menu Terdaftar',
-          '${data.productsOfUmkm(data.myUmkmId).length} Produk',
-          'Total Porsi Disalurkan',
-          '${(data.umkmById(data.myUmkmId)?.totalDistributed ?? 0) + data.requests.where((r) => r.umkmId == data.myUmkmId && r.status == RequestStatus.received).length} Porsi',
-        ),
+        'Menu Terdaftar',
+        '${data.productsOfUmkm(data.myUmkmId).length} Produk',
+        'Total Porsi Disalurkan',
+        '${(data.umkmById(data.myUmkmId)?.totalDistributed ?? 0) + data.requests.where((r) => r.umkmId == data.myUmkmId && r.status == RequestStatus.received).length} Porsi',
+      ),
       AppRole.beneficiary => (
-          'Makanan Diterima',
-          '${data.requests.where((r) => r.beneficiaryName == prof.name && r.status == RequestStatus.received).length} Paket',
-          'Anggota Keluarga',
-          '${prof.householdSize} Orang',
-        ),
+        'Makanan Diterima',
+        '${data.requests.where((r) => r.beneficiaryName == prof.name && r.status == RequestStatus.received).length} Paket',
+        'Anggota Keluarga',
+        '${prof.householdSize} Orang',
+      ),
     };
 
     final badge = switch (role) {
@@ -71,34 +72,34 @@ class ProfilePage extends ConsumerWidget {
     };
 
     Future<void> switchRole() => showShSheet<void>(
-          context,
-          title: 'Ganti Peran Demo',
-          builder: (ctx) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Pilih peran untuk menguji dasbor dan alur fitur masing-masing pengguna.', style: AppText.caption),
-              const SizedBox(height: 12),
-              for (final r in AppRole.values) ...[
-                ShButton(
-                  label: switch (r) {
-                    AppRole.donor => 'Donatur (Nadia Kusuma)',
-                    AppRole.umkm => 'Mitra UMKM (Warung Ibu Sari)',
-                    AppRole.beneficiary => 'Penerima (Bapak Hendra)',
-                  },
-                  variant: r == role ? ShButtonVariant.primary : ShButtonVariant.secondary,
-                  block: true,
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    ref.read(authControllerProvider.notifier).switchDemoRole(r);
-                    showShToast(context, 'Peran berhasil diganti.', ToastType.success);
-                    context.go(r.homeRoute);
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
-            ],
-          ),
-        );
+      context,
+      title: 'Ganti Peran Demo',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Pilih peran untuk menguji dasbor dan alur fitur masing-masing pengguna.', style: AppText.caption),
+          const SizedBox(height: 12),
+          for (final r in AppRole.values) ...[
+            ShButton(
+              label: switch (r) {
+                AppRole.donor => 'Donatur (Nadia Kusuma)',
+                AppRole.umkm => 'Mitra UMKM (Warung Ibu Sari)',
+                AppRole.beneficiary => 'Penerima (Bapak Hendra)',
+              },
+              variant: r == role ? ShButtonVariant.primary : ShButtonVariant.secondary,
+              block: true,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                ref.read(authControllerProvider.notifier).switchDemoRole(r);
+                showShToast(context, 'Peran berhasil diganti.', ToastType.success);
+                context.go(r.homeRoute);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -132,10 +133,7 @@ class ProfilePage extends ConsumerWidget {
                         width: 60,
                         height: 60,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.orange500,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+                        decoration: BoxDecoration(color: AppColors.orange500, borderRadius: BorderRadius.circular(20)),
                         child: Text(
                           initialsOf(isUmkm && prof.storeName.isNotEmpty ? prof.storeName : prof.name),
                           style: AppText.title.w800.copyWith(color: AppColors.brown900),
@@ -168,9 +166,13 @@ class ProfilePage extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: KpiCard(label: l1, value: v1)),
+                      Expanded(
+                        child: KpiCard(label: l1, value: v1),
+                      ),
                       const SizedBox(width: 10),
-                      Expanded(child: KpiCard(label: l2, value: v2, valueColor: AppColors.orange600)),
+                      Expanded(
+                        child: KpiCard(label: l2, value: v2, valueColor: AppColors.orange600),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -269,7 +271,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late final _hours = TextEditingController(text: _p.openHours);
   late final _household = TextEditingController(text: '${_p.householdSize}');
   late final _bio = TextEditingController(text: _p.bio);
-  late String _category = CatalogOptions.umkmCategories.contains(_p.category) ? _p.category : CatalogOptions.umkmCategories.first;
+  late String _category = CatalogOptions.umkmCategories.contains(_p.category)
+      ? _p.category
+      : CatalogOptions.umkmCategories.first;
   bool _saving = false;
 
   bool get _isUmkm => widget.role == AppRole.umkm;
@@ -321,7 +325,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             if (_isUmkm) ...[
-              ShTextField(label: 'Nama Usaha UMKM', controller: _store, required: true, validator: Validators.required()),
+              ShTextField(
+                label: 'Nama Usaha UMKM',
+                controller: _store,
+                required: true,
+                validator: Validators.required(),
+              ),
               gap,
             ],
             ShTextField(
@@ -361,7 +370,12 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             ),
             if (_isUmkm) ...[
               gap,
-              ShTextField(label: 'Jam Operasional', controller: _hours, required: true, validator: Validators.required()),
+              ShTextField(
+                label: 'Jam Operasional',
+                controller: _hours,
+                required: true,
+                validator: Validators.required(),
+              ),
               gap,
               ShDropdown<String>(
                 label: 'Kategori Kuliner',
@@ -402,34 +416,36 @@ class SettingsPage extends ConsumerWidget {
     final store = ref.read(appStoreProvider.notifier);
 
     Widget toggleRow(String title, String sub, bool value, AppSettings Function(AppSettings) flip) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Text(title, style: AppText.bodySm.w700), Text(sub, style: AppText.caption)],
-                ),
-              ),
-              ShToggle(
-                value: value,
-                onChanged: (_) {
-                  store.updateSettings(flip);
-                  showShToast(context, 'Pengaturan diperbarui.');
-                },
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.bodySm.w700),
+                Text(sub, style: AppText.caption),
+              ],
+            ),
           ),
-        );
+          ShToggle(
+            value: value,
+            onChanged: (_) {
+              store.updateSettings(flip);
+              showShToast(context, 'Pengaturan diperbarui.');
+            },
+          ),
+        ],
+      ),
+    );
 
-    Widget link(String title, String route) => MenuRow(
-          icon: Icons.chevron_right_rounded,
-          title: title,
-          onTap: () => context.push(route),
-        );
+    Widget link(String title, String route) =>
+        MenuRow(icon: Icons.chevron_right_rounded, title: title, onTap: () => context.push(route));
 
-    Widget label(String t) =>
-        Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t, style: AppText.caption.w700));
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(t, style: AppText.caption.w700),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -440,12 +456,24 @@ class SettingsPage extends ConsumerWidget {
           label('PREFERENSI NOTIFIKASI'),
           MenuList(
             children: [
-              toggleRow('Notifikasi Push', 'Terima info donasi & permintaan baru', s.pushNotifications,
-                  (s) => s.copyWith(pushNotifications: !s.pushNotifications)),
-              toggleRow('Status Penyaluran', 'Pembaruan real-time proses makanan', s.donationUpdates,
-                  (s) => s.copyWith(donationUpdates: !s.donationUpdates)),
-              toggleRow('Info Makanan Terdekat', 'Pemberitahuan kuota baru dari UMKM sekitar', s.nearbyFoodAlerts,
-                  (s) => s.copyWith(nearbyFoodAlerts: !s.nearbyFoodAlerts)),
+              toggleRow(
+                'Notifikasi Push',
+                'Terima info donasi & permintaan baru',
+                s.pushNotifications,
+                (s) => s.copyWith(pushNotifications: !s.pushNotifications),
+              ),
+              toggleRow(
+                'Status Penyaluran',
+                'Pembaruan real-time proses makanan',
+                s.donationUpdates,
+                (s) => s.copyWith(donationUpdates: !s.donationUpdates),
+              ),
+              toggleRow(
+                'Info Makanan Terdekat',
+                'Pemberitahuan kuota baru dari UMKM sekitar',
+                s.nearbyFoodAlerts,
+                (s) => s.copyWith(nearbyFoodAlerts: !s.nearbyFoodAlerts),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -458,40 +486,43 @@ class SettingsPage extends ConsumerWidget {
               link('Kebijakan Privasi', '/privacy'),
             ],
           ),
-          const SizedBox(height: 16),
-          ShCard(
-            soft: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Data Contoh', style: AppText.bodySm.w700),
-                const SizedBox(height: 4),
-                Text(
-                  'Kembalikan seluruh data contoh (donasi, produk UMKM, permintaan) ke kondisi awal.',
-                  style: AppText.caption,
-                ),
-                const SizedBox(height: 12),
-                ShButton(
-                  label: 'Reset Data Demo',
-                  variant: ShButtonVariant.outline,
-                  small: true,
-                  onPressed: () async {
-                    final ok = await showShConfirm(
-                      context,
-                      title: 'Reset Data Contoh?',
-                      message: 'Seluruh perubahan lokal akan dikembalikan ke data awal Shareasa.',
-                      confirmLabel: 'Reset Sekarang',
-                      danger: true,
-                    );
-                    if (!ok || !context.mounted) return;
-                    store.resetDemo();
-                    showShToast(context, 'Data contoh berhasil direset.', ToastType.success);
-                    context.go('/home');
-                  },
-                ),
-              ],
+          // Reset hanya untuk data contoh — tidak tampil saat data server aktif.
+          if (!ref.watch(syncEnabledProvider)) ...[
+            const SizedBox(height: 16),
+            ShCard(
+              soft: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Data Contoh', style: AppText.bodySm.w700),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Kembalikan seluruh data contoh (donasi, produk UMKM, permintaan) ke kondisi awal.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 12),
+                  ShButton(
+                    label: 'Reset Data Demo',
+                    variant: ShButtonVariant.outline,
+                    small: true,
+                    onPressed: () async {
+                      final ok = await showShConfirm(
+                        context,
+                        title: 'Reset Data Contoh?',
+                        message: 'Seluruh perubahan lokal akan dikembalikan ke data awal Shareasa.',
+                        confirmLabel: 'Reset Sekarang',
+                        danger: true,
+                      );
+                      if (!ok || !context.mounted) return;
+                      store.resetDemo();
+                      showShToast(context, 'Data contoh berhasil direset.', ToastType.success);
+                      context.go('/home');
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/providers.dart';
 import '../../../shared/data/mock_seed.dart';
 import '../../../shared/models/models.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/state/app_store.dart';
 import '../services/auth_service.dart';
 
@@ -99,9 +100,18 @@ class AuthController extends Notifier<AuthState> {
             name: p.name.isEmpty ? null : p.name,
             email: p.email,
             phone: p.phone.isEmpty ? null : p.phone,
+            city: p.city,
+            address: p.address,
+            bio: p.bio,
+            points: p.points,
+            householdSize: p.householdSize,
+            verified: p.verified,
           ),
+          sync: false,
         );
     state = state.copyWith(isLoggedIn: true, isDemo: false, role: p.role, userId: p.id);
+    // Muat data dari Supabase bila mode data server aktif (USE_MOCK_DATA=false).
+    ref.read(syncServiceProvider).refresh();
   }
 
   Future<void> completeOnboarding() async {
@@ -180,14 +190,16 @@ class AuthController extends Notifier<AuthState> {
         state = state.copyWith(clearPending: true);
         return false;
       }
-      store.updateProfile(role, (_) => filled);
       state = state.copyWith(
         isLoggedIn: true,
         isDemo: false,
         userId: res.userId,
         clearPending: true,
       );
+      // Setelah sesi aktif: simpan kota/alamat/dll. lalu muat data server (bila aktif).
+      store.updateProfile(role, (_) => filled);
       await completeOnboarding();
+      ref.read(syncServiceProvider).refresh();
       return true;
     } on AuthException catch (e) {
       throw AuthFailure(_translate(e.message));
@@ -208,10 +220,11 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  /// Simpan perubahan nama & HP ke Supabase untuk akun sungguhan.
+  /// Simpan nama & HP ke Supabase untuk akun asli saat mode data contoh aktif.
+  /// (Bila sinkronisasi penuh aktif, `AppStore.updateProfile` sudah menyimpannya.)
   Future<void> syncProfile(UserProfile p) async {
     final id = state.userId;
-    if (state.isDemo || id == null) return;
+    if (state.isDemo || id == null || ref.read(syncEnabledProvider)) return;
     try {
       await ref.read(authServiceProvider).updateProfile(id: id, name: p.name, phone: p.phone);
     } catch (_) {/* profil lokal tetap tersimpan */}

@@ -1,0 +1,89 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/config/env.dart';
+import '../../core/services/providers.dart';
+import '../../features/auth/state/auth_controller.dart';
+import '../models/models.dart';
+import '../state/app_store.dart';
+import 'supabase_repository.dart';
+
+final supabaseRepositoryProvider = Provider<SupabaseRepository?>((ref) {
+  final c = ref.watch(supabaseClientProvider);
+  return c == null ? null : SupabaseRepository(c);
+});
+
+/// `true` bila data dibaca/ditulis ke Supabase (akun asli + `USE_MOCK_DATA=false`).
+final syncEnabledProvider = Provider<bool>((ref) {
+  if (Env.useMockData) return false;
+  final auth = ref.watch(authControllerProvider);
+  return auth.isLoggedIn && !auth.isDemo && ref.watch(supabaseRepositoryProvider) != null;
+});
+
+/// Pesan galat sinkronisasi terakhir (ditampilkan sebagai snackbar global).
+final syncErrorProvider = NotifierProvider<SyncErrorNotifier, String?>(SyncErrorNotifier.new);
+
+class SyncErrorNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void report(String message) => state = message;
+  void clear() => state = null;
+}
+
+final syncServiceProvider = Provider<SyncService>(SyncService.new);
+
+/// Antrean operasi tulis ke Supabase. Perubahan sudah tampil di aplikasi lebih dulu
+/// (optimistic); bila server menolak, pesan galat ditampilkan & data dimuat ulang.
+class SyncService {
+  SyncService(this._ref);
+
+  final Ref _ref;
+  Future<void> _queue = Future.value();
+
+  bool get enabled => _ref.read(syncEnabledProvider);
+  SupabaseRepository? get _repo => _ref.read(supabaseRepositoryProvider);
+
+  void push(String label, Future<void> Function(SupabaseRepository repo) op, {bool refreshAfter = true}) {
+    final repo = _repo;
+    if (!enabled || repo == null) return;
+    _queue = _queue.then((_) async {
+      try {
+        await op(repo);
+        if (refreshAfter) await _load(repo);
+      } catch (e) {
+        _ref.read(syncErrorProvider.notifier).report('$label gagal disimpan: ${_message(e)}');
+        try {
+          await _load(repo);
+        } catch (_) {}
+      }
+    });
+  }
+
+  /// Muat ulang seluruh data pengguna dari server.
+  Future<void> refresh() async {
+    final repo = _repo;
+    if (!enabled || repo == null) return;
+    try {
+      final auth = _ref.read(authControllerProvider);
+      if (auth.role == AppRole.umkm) {
+        await repo.ensureMyUmkm(_ref.read(appStoreProvider).profileOf(AppRole.umkm));
+      }
+      await _load(repo);
+    } catch (e) {
+      _ref.read(syncErrorProvider.notifier).report('Gagal memuat data: ${_message(e)}');
+    }
+  }
+
+  Future<void> _load(SupabaseRepository repo) async {
+    final role = _ref.read(authControllerProvider).role;
+    final snap = await repo.loadAll(role);
+    _ref.read(appStoreProvider.notifier).applyRemote(snap, role);
+  }
+
+  static String _message(Object e) => switch (e) {
+        PostgrestException(:final message) => message,
+        StorageException(:final message) => message,
+        AuthException(:final message) => message,
+        _ => 'periksa koneksi internet.',
+      };
+}
