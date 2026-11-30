@@ -67,7 +67,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if auth.uid() is not null and auth.uid() = new.id then
+  -- Hanya update langsung dari aplikasi (peran `authenticated`) yang dibatasi;
+  -- RPC SECURITY DEFINER (mis. penambahan poin donasi) berjalan sebagai pemilik fungsi.
+  if current_user = 'authenticated' then
     new.poin := old.poin;
     new.terverifikasi := old.terverifikasi;
     new.role := old.role;
