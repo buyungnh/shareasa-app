@@ -63,8 +63,16 @@ class DonorHomePage extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Flexible(child: LocationPill(label: prof.city, onTap: pickCity)),
-                        const Spacer(),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 215),
+                              child: LocationPill(label: prof.city, onTap: pickCity),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         ShIconButton(
                           icon: Icons.search_rounded,
                           style: ShIconButtonStyle.glass,

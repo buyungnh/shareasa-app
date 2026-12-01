@@ -65,6 +65,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       child: Scaffold(
         backgroundColor: AppColors.forest900,
         body: Container(
+          width: double.infinity,
+          height: double.infinity,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment(-0.3, -1),
