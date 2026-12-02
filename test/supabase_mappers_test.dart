@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shareasa_app/shared/data/supabase_mappers.dart';
 import 'package:shareasa_app/shared/data/supabase_repository.dart';
 import 'package:shareasa_app/shared/models/models.dart';
+import 'package:shareasa_app/shared/state/app_store.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('id_ID'));
@@ -89,5 +91,39 @@ void main() {
     final b = SupabaseRepository.newUuid();
     expect(a, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     expect(a, isNot(b));
+  });
+
+  test('Akun UMKM asli memakai data toko dari server, bukan data contoh', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final store = DbMap.umkm({
+      'id': 'toko-1',
+      'nama_umkm': 'Warung Uji',
+      'jam_buka': '08:00 - 20:00',
+      'area': 'Bandung',
+      'alamat': 'Jl. Uji 1',
+      'kategori': 'Masakan Rumahan',
+      'halal': true,
+    });
+    container.read(appStoreProvider.notifier).applyRemote(
+          RemoteSnapshot(
+            umkms: [store],
+            products: const [],
+            donations: const [],
+            requests: const [],
+            chats: const [],
+            notifications: const [],
+            orderIdByCode: const {},
+            requestIdByCode: const {},
+            myUmkmId: 'toko-1',
+          ),
+          AppRole.umkm,
+        );
+    final p = container.read(appStoreProvider).profileOf(AppRole.umkm);
+    expect(p.storeName, 'Warung Uji');
+    expect(p.openHours, '08:00 - 20:00');
+    expect(p.city, 'Bandung');
+    expect(p.umkmId, 'toko-1');
+    expect(p.halalCertified, isTrue);
   });
 }

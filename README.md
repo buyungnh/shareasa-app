@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 31 test widget & unit
+flutter test                # 32 test widget & unit
 flutter analyze
 ```
 
@@ -102,10 +102,10 @@ Langkah mengaktifkan data server:
 |---|---|
 | 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli |
 | Login / daftar / lupa sandi | ✅ Supabase Auth (+ login demo) |
-| Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Berfungsi dengan data contoh · 🟡 data server siap, menunggu migration diterapkan |
+| Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
-| Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Storage aktif setelah migration |
+| Upload foto produk & bukti | ✅ Kamera/galeri, diunggah ke Supabase Storage |
 | Notifikasi push (FCM) | ❌ Belum (notifikasi masih di dalam aplikasi) |
 
 ## Keputusan bisnis yang belum dikonfirmasi

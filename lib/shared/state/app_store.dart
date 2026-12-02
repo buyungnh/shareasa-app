@@ -148,7 +148,24 @@ class AppStore extends Notifier<AppData> {
   void applyRemote(RemoteSnapshot s, AppRole role) {
     var profiles = state.profiles;
     if (role == AppRole.umkm && s.myUmkmId != null) {
-      profiles = {...profiles, AppRole.umkm: profiles[AppRole.umkm]!.copyWith(umkmId: s.myUmkmId)};
+      // Data toko diambil dari baris `umkm` milik akun ini, bukan dari data contoh.
+      final store = s.umkms.where((u) => u.id == s.myUmkmId).firstOrNull;
+      final old = profiles[AppRole.umkm]!;
+      profiles = {
+        ...profiles,
+        AppRole.umkm: store == null
+            ? old.copyWith(umkmId: s.myUmkmId)
+            : old.copyWith(
+                umkmId: s.myUmkmId,
+                storeName: store.name,
+                openHours: store.openHours,
+                halalCertified: store.halal,
+                category: store.category,
+                verified: store.verified,
+                address: store.address.isEmpty ? old.address : store.address,
+                city: store.area.isEmpty ? old.city : store.area,
+              ),
+      };
     }
     final firstFood = s.products.where((p) => p.isAvailable).firstOrNull;
     state = state.copyWith(
