@@ -105,7 +105,7 @@ Langkah mengaktifkan data server:
 | Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
-| Upload foto produk & bukti | ✅ Kamera/galeri, diunggah ke Supabase Storage |
+| Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Supabase Storage sudah disiapkan, belum diuji manual |
 | Notifikasi push (FCM) | ❌ Belum (notifikasi masih di dalam aplikasi) |
 
 ## Keputusan bisnis yang belum dikonfirmasi
