@@ -644,6 +644,9 @@ class FoodImage extends StatelessWidget {
         placeholder: (_, _) => Container(color: background),
         errorWidget: (_, _, _) => fallback,
       );
+    } else if (source.startsWith('blob:') || source.startsWith('data:')) {
+      // Foto dari image_picker di web (Chrome) berupa URL blob.
+      img = Image.network(source, fit: fit, width: width, height: height, errorBuilder: (_, _, _) => fallback);
     } else if (!source.startsWith('assets/')) {
       // Foto dari galeri/kamera perangkat (image_picker).
       img = Image.file(File(source), fit: fit, width: width, height: height, errorBuilder: (_, _, _) => fallback);

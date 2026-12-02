@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'dart:math';
 
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
@@ -282,7 +282,13 @@ class SupabaseRepository {
     if (source.startsWith('http')) return source;
     if (source.startsWith('assets/') || source.isEmpty) return null;
     final path = '$_uid/$name-${DateTime.now().millisecondsSinceEpoch}.jpg';
-    await _c.storage.from(bucket).upload(path, File(source), fileOptions: const FileOptions(upsert: true));
+    // XFile membaca file lokal (Android) maupun URL blob (web) dengan cara yang sama.
+    final bytes = await XFile(source).readAsBytes();
+    await _c.storage.from(bucket).uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        );
     return _c.storage.from(bucket).getPublicUrl(path);
   }
 }
