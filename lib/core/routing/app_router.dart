@@ -27,6 +27,7 @@ import '../../features/donor/pages/donor_home_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
 import '../../features/info/pages/info_pages.dart';
 import '../../features/notification/pages/notification_pages.dart';
+import '../../features/directory/pages/directory_pages.dart';
 import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
@@ -138,6 +139,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/notifications/:id', (s) => NotificationDetailPage(notificationId: s.pathParameters['id']!)),
       _page('/chat', (_) => const ChatInboxPage()),
       _page('/chat/:id', (s) => ChatRoomPage(txId: s.pathParameters['id']!)),
+      _page(
+        '/directory',
+        (s) => DirectoryPage(initialTab: s.uri.queryParameters['tab'] == 'vendors' ? 1 : 0),
+      ),
+      _page('/directory/recipients/:id', (s) => RecipientDetailPage(recipientId: s.pathParameters['id']!)),
+      _page('/directory/vendors/:id', (s) => VendorDetailPage(vendorId: s.pathParameters['id']!)),
       _page('/help', (_) => const HelpPage()),
       _page('/about', (_) => const AboutPage()),
       _page('/terms', (_) => const TermsPage()),

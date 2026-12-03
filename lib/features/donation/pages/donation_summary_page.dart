@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
@@ -42,6 +43,8 @@ class DonationSummaryPage extends ConsumerWidget {
                 const Divider(height: 24),
                 KvRow(label: 'Jumlah Porsi', value: '${d.portions} Porsi'),
                 KvRow(label: 'Jadwal Penyaluran', value: d.scheduledDate, last: isDirect ? false : false),
+                if (SurabayaDirectory.recipientById(d.targetRecipientId) case final target?)
+                  KvRow(label: 'Lembaga Tujuan', value: target.name),
                 if (isDirect) ...[
                   KvRow(label: 'Kategori', value: d.customDietary),
                   KvRow(label: 'Masak / Kedaluwarsa', value: '${d.customCookingTime} – ${d.customExpiryTime}', last: true),

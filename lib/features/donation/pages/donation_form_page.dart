@@ -8,6 +8,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../directory/pages/directory_pages.dart';
 
 const scheduleOptions = ['Hari Ini, 12.00 WIB', 'Hari Ini, 16.00 WIB', 'Besok, 11.30 WIB', 'Jumat Berkah, 11.00 WIB'];
 const donationPaymentMethods = ['QRIS', 'BCA Virtual Account', 'GoPay', 'Mandiri Virtual Account'];
@@ -216,6 +217,11 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                 validator: Validators.all([Validators.required(), Validators.minLength(6)]),
               ),
             ],
+            gap,
+            RecipientTargetField(
+              selectedId: draft.targetRecipientId,
+              onChanged: (id) => store.updateDonationDraft((d) => d.copyWith(targetRecipientId: id)),
+            ),
             gap,
             ShDropdown<String>(
               label: 'Jadwal Penyaluran',

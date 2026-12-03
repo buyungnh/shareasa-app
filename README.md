@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 32 test widget & unit
+flutter test                # 39 test widget & unit
 flutter analyze
 ```
 
@@ -73,7 +73,8 @@ lib/
     ├── profile/     profil, edit profil, pengaturan, logout (semua peran)
     ├── notification/ GEN-01..02   pusat & detail notifikasi
     ├── chat/        CHAT-01..02   kotak chat & ruang chat per transaksi
-    └── info/        GEN-05..08    FAQ, tentang, syarat, privasi
+    ├── info/        GEN-05..08    FAQ, tentang, syarat, privasi
+    └── directory/   DIR-01..03    direktori Surabaya: 57 lembaga penerima & 47 vendor UMKM
 ```
 
 - **State management:** Riverpod 3 (`Notifier`). `AppStore` memegang semua data. `AuthController` memegang sesi dan peran.
@@ -108,11 +109,23 @@ Langkah mengaktifkan data server:
 | Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Supabase Storage sudah disiapkan, belum diuji manual |
 | Notifikasi push (FCM) | ❌ Belum (notifikasi masih di dalam aplikasi) |
 
+## Direktori Surabaya (data contoh)
+
+Diambil dari dokumen tim "Vendor UMKM & Penerima Donasi Shareasa Surabaya" (lokasi: Google Maps), disimpan statis di [lib/shared/data/surabaya_directory.dart](lib/shared/data/surabaya_directory.dart):
+
+- **57 lembaga penerima**: 36 panti asuhan, 6 panti werdha, 15 rusunawa (alamat, telepon, koordinat, bantuan yang cocok).
+- **47 vendor UMKM** dalam 5 kategori: katering (10), beras & sembako (16), kurma (5), alat tulis (6), konveksi & seragam (10).
+- **Vendor terdekat** per lembaga per kategori, dengan perkiraan jarak jalan dari dokumen.
+
+Dibuka lewat kartu "Lembaga Penerima Surabaya" di beranda donatur atau menu **Direktori Surabaya** di profil semua peran. Donatur bisa memilih lembaga sebagai **tujuan donasi atau fidyah**. Untuk donasi makanan, tujuan ikut tersimpan di server (baris terakhir `orders.catatan`). Untuk fidyah, tujuan baru tersimpan di aplikasi, karena RPC `create_fidyah` belum menerima parameter tujuan.
+
+Lembaga dan vendor ditandai **belum terverifikasi / belum bergabung**. Vendor belum punya akun dan produk di aplikasi, jadi belum bisa menerima pesanan.
+
 ## Keputusan bisnis yang belum dikonfirmasi
 
 Nilai-nilai berikut diambil dari prototipe dan **ditandai di aplikasi** sebagai belum diverifikasi. Mohon dikonfirmasi kelompok sebelum dipakai untuk transaksi nyata:
 
-1. **Tarif fidyah**: Rp45.000 / 60.000 / 75.000 per hari, dan konversi 1 porsi = Rp20.000. Klaim "Standar BAZNAS" sudah dihapus dari aplikasi.
+1. **Tarif fidyah**: kalkulator masih memakai Rp45.000 / 60.000 / 75.000 per hari (prototipe) dan konversi 1 porsi = Rp20.000. Dokumen vendor tim menyebut Rp65.000 per hari per orang (acuan BAZNAS 2026); nilai itu baru ditampilkan di direktori, belum dipakai menghitung.
 2. **Payment gateway**: Midtrans atau Xendit (lewat Supabase Edge Function).
 3. **Poin donatur**: 10 poin per porsi. Kegunaan poin belum ditentukan.
 4. **Verifikasi UMKM & penerima**: siapa yang memverifikasi, dan apakah perlu peran admin.
@@ -141,3 +154,4 @@ flutter test
 | `test/beneficiary_flow_test.dart` | permintaan (maks. 3 porsi, kode SHR), konfirmasi terima, logika filter |
 | `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & logout, FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
+| `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |

@@ -14,6 +14,7 @@ class DonationDraft {
     this.scheduledDate = 'Hari Ini, 12.00 WIB',
     this.paymentMethod = 'QRIS',
     this.note = '',
+    this.targetRecipientId = '',
   });
 
   final DonationMode mode;
@@ -28,6 +29,9 @@ class DonationDraft {
   final String paymentMethod;
   final String note;
 
+  /// Lembaga tujuan dari direktori Surabaya; `''` = tidak dipilih.
+  final String targetRecipientId;
+
   DonationDraft copyWith({
     DonationMode? mode,
     String? foodId,
@@ -40,6 +44,7 @@ class DonationDraft {
     String? scheduledDate,
     String? paymentMethod,
     String? note,
+    String? targetRecipientId,
   }) =>
       DonationDraft(
         mode: mode ?? this.mode,
@@ -53,6 +58,7 @@ class DonationDraft {
         scheduledDate: scheduledDate ?? this.scheduledDate,
         paymentMethod: paymentMethod ?? this.paymentMethod,
         note: note ?? this.note,
+        targetRecipientId: targetRecipientId ?? this.targetRecipientId,
       );
 }
 
@@ -66,6 +72,7 @@ class FidyahDraft {
     this.niat = '',
     this.paymentMethod = 'QRIS',
     this.umkmId = 'umkm-03',
+    this.targetRecipientId = '',
   });
 
   final int days;
@@ -77,6 +84,9 @@ class FidyahDraft {
   final String paymentMethod;
   final String umkmId;
 
+  /// Lembaga tujuan dari direktori Surabaya; `''` = tidak dipilih.
+  final String targetRecipientId;
+
   FidyahDraft copyWith({
     int? days,
     int? people,
@@ -86,6 +96,7 @@ class FidyahDraft {
     String? niat,
     String? paymentMethod,
     String? umkmId,
+    String? targetRecipientId,
   }) =>
       FidyahDraft(
         days: days ?? this.days,
@@ -96,6 +107,7 @@ class FidyahDraft {
         niat: niat ?? this.niat,
         paymentMethod: paymentMethod ?? this.paymentMethod,
         umkmId: umkmId ?? this.umkmId,
+        targetRecipientId: targetRecipientId ?? this.targetRecipientId,
       );
 }
 

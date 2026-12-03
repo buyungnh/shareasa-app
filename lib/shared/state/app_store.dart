@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/formatters.dart';
 import '../data/mock_seed.dart';
 import '../data/supabase_repository.dart';
+import '../data/surabaya_directory.dart';
 import '../data/sync_service.dart';
 import '../models/models.dart';
 
@@ -279,6 +280,7 @@ class AppStore extends Notifier<AppData> {
     final total = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
     final umkmName = isDirect ? 'Posko Shareasa Bandung' : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
+    final target = SurabayaDirectory.recipientById(d.targetRecipientId);
 
     final donation = Donation(
       id: id,
@@ -302,11 +304,12 @@ class AppStore extends Notifier<AppData> {
       customExpiryTime: isDirect ? d.customExpiryTime : '',
       customPickupAddress: isDirect ? d.customPickupAddress : '',
       isSimulated: !isDirect,
+      targetRecipientId: target?.id ?? '',
       liveTracking: LiveTracking(
         courierName: 'Kang Rizal (Relawan Shareasa)',
         courierPhone: '0813-7745-2210',
         originLabel: isDirect ? 'Lokasi Donatur' : umkmName,
-        destinationLabel: 'Posko Penyaluran Sekitar',
+        destinationLabel: target?.name ?? 'Posko Penyaluran Sekitar',
         currentLocation: '${isDirect ? 'Lokasi Donatur' : umkmName} (Menunggu Konfirmasi)',
         coords: '-6.9568, 107.6382',
         eta: 'Estimasi 40 menit',
@@ -382,6 +385,7 @@ class AppStore extends Notifier<AppData> {
     final total = fidyahTotal(f);
     final portions = fidyahPortions(total);
     final id = _txCode('FID');
+    final target = SurabayaDirectory.recipientById(f.targetRecipientId);
 
     final donation = Donation(
       id: id,
@@ -402,11 +406,12 @@ class AppStore extends Notifier<AppData> {
       scheduledDate: 'Penyaluran dalam 24 jam',
       note: 'Konversi Fidyah ±$portions porsi makanan bergizi.',
       isSimulated: true,
+      targetRecipientId: target?.id ?? '',
       liveTracking: LiveTracking(
         courierName: 'Tim Penyalur ${umkm.name}',
         courierPhone: umkm.phone,
         originLabel: umkm.name,
-        destinationLabel: 'Penerima Manfaat ${umkm.area}',
+        destinationLabel: target?.name ?? 'Penerima Manfaat ${umkm.area}',
         currentLocation: '${umkm.name} (Dialokasikan ke Dapur)',
         coords: '-6.9681, 107.6312',
         eta: 'Estimasi 35 menit',

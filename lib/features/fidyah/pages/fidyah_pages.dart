@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../directory/pages/directory_pages.dart';
 import '../../donation/pages/donation_confirm_page.dart';
 
 class FidyahTier {
@@ -381,6 +383,11 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
               onChanged: (id) => store.updateFidyahDraft((d) => d.copyWith(umkmId: id)),
             ),
             gap,
+            RecipientTargetField(
+              selectedId: f.targetRecipientId,
+              onChanged: (id) => store.updateFidyahDraft((d) => d.copyWith(targetRecipientId: id)),
+            ),
+            gap,
             ShTextField(
               label: 'Niat Fidyah',
               controller: _niat,
@@ -462,6 +469,8 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                       KvRow(label: 'Tarif per Hari', value: formatRupiah(f.ratePerDay)),
                       KvRow(label: 'Konversi Makanan', value: '±$portions Porsi Bergizi'),
                       KvRow(label: 'Mitra Penyalur', value: umkm.name),
+                      if (SurabayaDirectory.recipientById(f.targetRecipientId) case final target?)
+                        KvRow(label: 'Lembaga Tujuan', value: target.name),
                       KvRow(label: 'Metode Bayar', value: f.paymentMethod),
                       KvRow(
                         label: 'Total Pembayaran',

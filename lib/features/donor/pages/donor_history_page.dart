@@ -9,6 +9,7 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
+import '../../directory/pages/directory_pages.dart';
 
 /// DON-10 — Riwayat Donasi & Fidyah (tab Semua / Makanan / Fidyah).
 class DonorHistoryPage extends ConsumerStatefulWidget {
@@ -134,6 +135,7 @@ class DonorHistoryDetailPage extends ConsumerWidget {
                 const Divider(height: 24),
                 KvRow(label: 'ID Transaksi', value: d.id),
                 KvRow(label: 'Mitra UMKM', value: d.umkmName),
+                ?targetRecipientKv(context, d.targetRecipientId),
                 KvRow(label: 'Jumlah Porsi', value: '${d.portions} Porsi'),
                 if (d.fidyahDays > 0)
                   KvRow(label: 'Hari Fidyah', value: '${d.fidyahDays} Hari × ${d.fidyahPeople > 0 ? d.fidyahPeople : 1} Orang'),

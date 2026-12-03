@@ -66,7 +66,7 @@ class ProfilePage extends ConsumerWidget {
     };
 
     final badge = switch (role) {
-      AppRole.umkm => 'Mitra UMKM Terverifikasi',
+      AppRole.umkm => prof.verified ? 'Mitra UMKM Terverifikasi' : 'Mitra UMKM · Belum Terverifikasi',
       AppRole.beneficiary => prof.verified ? 'Penerima Terverifikasi' : 'Penerima Manfaat',
       AppRole.donor => prof.tier,
     };
@@ -220,6 +220,12 @@ class ProfilePage extends ConsumerWidget {
                           subtitle: 'Coba tampilan Donatur, UMKM, atau Penerima',
                           onTap: switchRole,
                         ),
+                      MenuRow(
+                        icon: Icons.volunteer_activism_outlined,
+                        title: 'Direktori Surabaya',
+                        subtitle: 'Lembaga penerima & vendor UMKM terdekat',
+                        onTap: () => context.push('/directory'),
+                      ),
                       MenuRow(
                         icon: Icons.help_outline_rounded,
                         title: 'Bantuan & FAQ',

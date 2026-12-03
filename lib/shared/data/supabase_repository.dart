@@ -178,7 +178,7 @@ class SupabaseRepository {
       'p_porsi': d.portions,
       'p_jadwal': d.scheduledDate,
       'p_metode': d.paymentMethod,
-      'p_catatan': d.note,
+      'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
     });
     _orderIds[d.id] = '${(row as Map)['id']}';
   }

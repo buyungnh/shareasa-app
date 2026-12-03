@@ -1,5 +1,6 @@
 import '../../core/utils/formatters.dart';
 import '../models/models.dart';
+import 'surabaya_directory.dart';
 
 /// Pemetaan baris tabel Supabase ↔ model aplikasi.
 ///
@@ -126,12 +127,34 @@ abstract final class DbMap {
       };
 
   // ------------------------------------------------------------ donasi / fidyah
+  /// Lembaga tujuan disimpan di baris terakhir `orders.catatan` (tanpa kolom baru).
+  static const targetPrefix = 'Tujuan penyaluran: ';
+
+  static String joinTarget(String note, String targetRecipientId) {
+    final target = SurabayaDirectory.recipientById(targetRecipientId);
+    if (target == null) return note;
+    final line = '$targetPrefix${target.name}';
+    return note.trim().isEmpty ? line : '${note.trim()}\n$line';
+  }
+
+  /// Kebalikan [joinTarget]: memisahkan catatan donatur dan id lembaga tujuan.
+  static (String note, String targetId) splitTarget(String raw) {
+    final lines = raw.split('\n');
+    if (lines.isNotEmpty && lines.last.startsWith(targetPrefix)) {
+      final target = SurabayaDirectory.recipientByName(lines.last.substring(targetPrefix.length).trim());
+      if (target != null) return (lines.sublist(0, lines.length - 1).join('\n').trim(), target.id);
+    }
+    return (raw, '');
+  }
+
   static Donation donation(Map<String, dynamic> r, {Map<String, Umkm> umkms = const {}}) {
     final umkm = umkms[_s(r['umkm_id'])];
     final status = donationStatusFromDb(_s(r['status']));
     final steps = (r['linimasa'] as List?) ?? const [];
     final hasProof = _s(r['diterima_oleh']).isNotEmpty;
     final fidyah = r['jenis'] == 'fidyah';
+    final (note, targetId) = splitTarget(_s(r['catatan']));
+    final target = SurabayaDirectory.recipientById(targetId);
     return Donation(
       id: _s(r['kode'], _s(r['id'])),
       type: fidyah ? DonationType.fidyah : DonationType.food,
@@ -148,7 +171,8 @@ abstract final class DbMap {
       status: status,
       createdAt: _when(r['created_at']),
       scheduledDate: _s(r['jadwal'], '-'),
-      note: _s(r['catatan']),
+      note: note,
+      targetRecipientId: targetId,
       fidyahDays: _i(r['fidyah_hari']),
       fidyahPeople: _i(r['fidyah_orang']),
       ratePerDay: _i(r['tarif_per_hari']),
@@ -169,7 +193,7 @@ abstract final class DbMap {
         courierName: 'Relawan ${umkm?.name ?? 'Shareasa'}',
         courierPhone: umkm?.phone ?? '-',
         originLabel: umkm?.name ?? '-',
-        destinationLabel: 'Posko Penerima Manfaat',
+        destinationLabel: target?.name ?? 'Posko Penerima Manfaat',
         currentLocation: _s(r['lokasi_terkini'], '-'),
         eta: _s(r['eta'], '-'),
         progressStep: _i(r['progres_lokasi']).clamp(0, 4),

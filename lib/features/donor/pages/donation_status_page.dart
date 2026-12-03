@@ -9,6 +9,7 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
+import '../../directory/pages/directory_pages.dart';
 
 /// DON-08 — Status Donasi.
 class DonationStatusPage extends ConsumerWidget {
@@ -75,6 +76,7 @@ class DonationStatusPage extends ConsumerWidget {
                 Text('Ringkasan Penyaluran', style: AppText.cardTitle),
                 const SizedBox(height: 8),
                 KvRow(label: 'Mitra UMKM', value: d.umkmName),
+                ?targetRecipientKv(context, d.targetRecipientId),
                 KvRow(label: 'Jumlah Porsi', value: '${d.portions} Porsi'),
                 KvRow(
                   label: 'Total Donasi',

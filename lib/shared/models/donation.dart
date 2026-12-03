@@ -139,6 +139,7 @@ class Donation {
     this.proof,
     this.timeline = const [],
     this.isSimulated = false,
+    this.targetRecipientId = '',
   });
 
   final String id;
@@ -176,6 +177,9 @@ class Donation {
 
   /// `true` bila transaksi dibuat lewat pembayaran simulasi (belum ada payment gateway).
   final bool isSimulated;
+
+  /// Lembaga penerima tujuan dari direktori Surabaya (kosong = tidak dipilih).
+  final String targetRecipientId;
 
   bool get isFidyah => type == DonationType.fidyah;
   bool get isDirect => mode == DonationMode.directFood;
@@ -217,6 +221,7 @@ class Donation {
       proof: proof ?? this.proof,
       timeline: timeline ?? this.timeline,
       isSimulated: isSimulated,
+      targetRecipientId: targetRecipientId,
     );
   }
 }

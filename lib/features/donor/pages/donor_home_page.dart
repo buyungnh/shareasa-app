@@ -10,6 +10,7 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/status.dart';
+import '../../directory/pages/directory_pages.dart';
 
 const donorCities = ['Buahbatu, Bandung', 'Lengkong, Bandung', 'Bojongsoang, Bandung', 'Dago, Bandung'];
 
@@ -172,6 +173,8 @@ class DonorHomePage extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    const DirectoryEntryCard(),
                     if (active != null) ...[
                       const SizedBox(height: 20),
                       ShCard(

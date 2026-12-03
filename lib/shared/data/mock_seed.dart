@@ -22,6 +22,7 @@ abstract final class MockSeed {
     id: 'usr-umkm-01',
     role: AppRole.umkm,
     umkmId: 'umkm-01',
+    verified: true,
     name: 'Ibu Sari Rahmawati',
     storeName: 'Warung Nasi Ibu Sari',
     email: 'warung.ibusari@shareasa.id',

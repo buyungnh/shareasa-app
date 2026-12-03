@@ -5,3 +5,4 @@ export 'drafts.dart';
 export 'food_request.dart';
 export 'messaging.dart';
 export 'profile.dart';
+export 'directory.dart';

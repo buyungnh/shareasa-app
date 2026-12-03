@@ -60,7 +60,22 @@ Future<void> tapText(WidgetTester tester, String text) async {
     // Pilih area gulir terbesar (halaman), bukan Scrollable milik TextField multi-baris.
     double heightOf(Element e) => (e.renderObject as RenderBox?)?.size.height ?? 0;
     candidates.sort((a, b) => heightOf(b).compareTo(heightOf(a)));
-    await tester.scrollUntilVisible(finder, 250, scrollable: find.byWidget(candidates.first.widget));
+    // Geser posisi gulir langsung, bukan lewat gestur seret: seretan di tengah layar bisa
+    // tertangkap TextField multi-baris sehingga halaman tidak ikut bergulir.
+    final position = ((candidates.first as StatefulElement).state as ScrollableState).position;
+    Future<void> scan() async {
+      while (finder.evaluate().isEmpty && position.pixels < position.maxScrollExtent) {
+        position.jumpTo((position.pixels + 250).clamp(0, position.maxScrollExtent));
+        await tester.pump();
+      }
+    }
+
+    await scan();
+    if (finder.evaluate().isEmpty) {
+      position.jumpTo(0);
+      await tester.pump();
+      await scan();
+    }
   }
   await tester.ensureVisible(finder.first);
   await settle(tester);
