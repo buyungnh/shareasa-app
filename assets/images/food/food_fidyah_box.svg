@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <rect width="320" height="200" fill="#163B2C"/>
+  <circle cx="268" cy="36" r="68" fill="#78A889" fill-opacity="0.2"/>
+  <circle cx="54" cy="168" r="60" fill="#E9A85B" fill-opacity="0.18"/>
+  <!-- Care Parcel Box -->
+  <rect x="86" y="66" width="148" height="96" rx="18" fill="#F5F1E7"/>
+  <rect x="78" y="54" width="164" height="28" rx="10" fill="#E9A85B"/>
+  <rect x="148" y="54" width="24" height="108" fill="#245B45"/>
+  <!-- Heart emblem -->
+  <circle cx="160" cy="112" r="22" fill="#FFFFFF"/>
+  <path d="M160 123C160 123 148 115.5 148 108C148 104 151 101 154.5 101C156.8 101 158.8 102.3 160 104C161.2 102.3 163.2 101 165.5 101C169 101 172 104 172 108C172 115.5 160 123 160 123Z" fill="#E9A85B"/>
+</svg>

@@ -1,0 +1,799 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/widgets.dart';
+import '../../../shared/models/models.dart';
+import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/status.dart';
+
+Widget _groupLabel(String text) => Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Text(text, style: AppText.caption.w700),
+    );
+
+/// UMKM-07 — Manajemen Distribusi (tab Aktif / Selesai).
+class UmkmDistributionsPage extends ConsumerStatefulWidget {
+  const UmkmDistributionsPage({super.key});
+
+  @override
+  ConsumerState<UmkmDistributionsPage> createState() => _UmkmDistributionsPageState();
+}
+
+class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(appStoreProvider);
+    final myId = data.myUmkmId;
+    final dons = data.donations.where((d) => d.umkmId == myId).toList();
+    final reqs = data.requests
+        .where((r) => r.umkmId == myId && r.status != RequestStatus.submitted && r.status != RequestStatus.rejected)
+        .toList();
+    final activeDons = dons.where((d) => d.isActive).toList();
+    final activeReqs = reqs.where((r) => r.status != RequestStatus.received).toList();
+    final doneDons = dons.where((d) => d.status == DonationStatus.completed).toList();
+    final doneReqs = reqs.where((r) => r.status == RequestStatus.received).toList();
+    final showDons = _tab == 0 ? activeDons : doneDons;
+    final showReqs = _tab == 0 ? activeReqs : doneReqs;
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: ShTopBar(
+        title: 'Manajemen Distribusi',
+        back: false,
+        actions: [
+          ShButton(
+            label: 'Riwayat',
+            variant: ShButtonVariant.secondary,
+            small: true,
+            onPressed: () => context.push('/umkm/history'),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          ShUnderlineTabs(
+            labels: [
+              'Aktif (${activeDons.length + activeReqs.length})',
+              'Selesai (${doneDons.length + doneReqs.length})',
+            ],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                if (showDons.isEmpty && showReqs.isEmpty)
+                  _tab == 0
+                      ? const StateBox(
+                          icon: Icons.local_shipping_outlined,
+                          title: 'Tidak Ada Distribusi Aktif',
+                          message: 'Semua paket makanan yang disetujui telah selesai disalurkan.',
+                        )
+                      : const StateBox(
+                          icon: Icons.check_circle_outline_rounded,
+                          title: 'Belum Ada yang Selesai',
+                          message: 'Distribusi selesai akan tampil di sini.',
+                        ),
+                if (showDons.isNotEmpty && _tab == 0) _groupLabel('PESANAN SPONSOR DONATUR'),
+                for (final d in showDons) ...[
+                  DonationRow(
+                    donation: d,
+                    showDonor: true,
+                    onTap: () => context.push('/umkm/distributions/${d.id}/status'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (showReqs.isNotEmpty && _tab == 0) _groupLabel('PENGAMBILAN PENERIMA'),
+                for (final r in showReqs) ...[
+                  RequestRow(
+                    request: r,
+                    showBeneficiary: true,
+                    onTap: () => context.push('/umkm/distributions/${r.id}/status'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// UMKM-08 — Permintaan Masuk (Menunggu / Diproses / Selesai).
+class UmkmRequestsPage extends ConsumerStatefulWidget {
+  const UmkmRequestsPage({super.key});
+
+  @override
+  ConsumerState<UmkmRequestsPage> createState() => _UmkmRequestsPageState();
+}
+
+class _UmkmRequestsPageState extends ConsumerState<UmkmRequestsPage> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(appStoreProvider);
+    final all = data.requests.where((r) => r.umkmId == data.myUmkmId).toList();
+    final waiting = all.where((r) => r.status == RequestStatus.submitted).toList();
+    final list = switch (_tab) {
+      0 => waiting,
+      1 => all.where((r) => r.status == RequestStatus.approved || r.status == RequestStatus.ready).toList(),
+      _ => all.where((r) => r.status == RequestStatus.received || r.status == RequestStatus.rejected).toList(),
+    };
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: const ShTopBar(title: 'Permintaan Masuk', back: false),
+      body: Column(
+        children: [
+          ShUnderlineTabs(
+            labels: ['Menunggu (${waiting.length})', 'Diproses', 'Selesai'],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? const SingleChildScrollView(
+                    child: StateBox(
+                      icon: Icons.inbox_outlined,
+                      title: 'Tidak Ada Permintaan',
+                      message: 'Permintaan makanan dari penerima manfaat akan tampil di sini.',
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) => RequestRow(
+                      request: list[i],
+                      showBeneficiary: true,
+                      onTap: () => context.push('/umkm/requests/${list[i].id}'),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// UMKM-09 — Detail Permintaan (Setujui / Tolak dengan alasan).
+class UmkmRequestDetailPage extends ConsumerWidget {
+  const UmkmRequestDetailPage({super.key, required this.requestId});
+  final String requestId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(appStoreProvider.select((s) => s.requestById(requestId)));
+    if (r == null) {
+      return const NotFoundScaffold(
+        title: 'Detail Permintaan',
+        heading: 'Permintaan Tidak Ditemukan',
+        message: 'Data tidak tersedia.',
+        icon: Icons.inbox_outlined,
+      );
+    }
+    final store = ref.read(appStoreProvider.notifier);
+
+    Future<void> reject() async {
+      final reason = await showShModal<String>(
+        context,
+        title: 'Tolak Permintaan',
+        body: const _RejectReasonForm(),
+      );
+      if (reason == null || !context.mounted) return;
+      store.rejectRequest(r.id, reason.isEmpty ? 'Stok harian telah habis.' : reason);
+      showShToast(context, 'Permintaan telah ditolak.');
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: const ShTopBar(title: 'Detail Permintaan'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(r.id, style: AppText.caption.num)),
+                    requestBadge(r.status),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(r.foodName, style: AppText.title),
+                const Divider(height: 24),
+                KvRow(label: 'Penerima', value: r.beneficiaryName),
+                KvRow(label: 'Kontak', value: r.beneficiaryPhone),
+                KvRow(label: 'Jumlah Porsi', value: '${r.portions} Porsi'),
+                KvRow(label: 'Slot Pengambilan', value: r.pickupSlot),
+                KvRow(label: 'Kode Ambil', value: r.pickupCode, valueStyle: AppText.bodySm.w700.forest.num, last: true),
+                if (r.note.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ShCard(
+                    soft: true,
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Catatan Penerima', style: AppText.micro.muted),
+                          const SizedBox(height: 4),
+                          Text(r.note, style: AppText.caption),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                if (r.rejectionReason.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ShCard(
+                    color: AppColors.errorBg,
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Alasan Penolakan', style: AppText.micro.error),
+                          const SizedBox(height: 4),
+                          Text(r.rejectionReason, style: AppText.caption),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (r.status == RequestStatus.submitted)
+            Row(
+              children: [
+                Expanded(
+                  child: ShButton(label: 'Tolak', variant: ShButtonVariant.danger, block: true, onPressed: reject),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ShButton(
+                    label: 'Setujui Permintaan',
+                    block: true,
+                    onPressed: () {
+                      store.approveRequest(r.id);
+                      showShToast(context, 'Permintaan disetujui! Lanjut kelola status.', ToastType.success);
+                      context.push('/umkm/distributions/${r.id}/status');
+                    },
+                  ),
+                ),
+              ],
+            )
+          else if (r.status != RequestStatus.rejected)
+            ShButton(
+              label: 'Kelola Status Penyaluran',
+              block: true,
+              onPressed: () => context.push('/umkm/distributions/${r.id}/status'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Isi dialog tolak — memiliki controller sendiri agar aman saat dialog beranimasi tutup.
+class _RejectReasonForm extends StatefulWidget {
+  const _RejectReasonForm();
+
+  @override
+  State<_RejectReasonForm> createState() => _RejectReasonFormState();
+}
+
+class _RejectReasonFormState extends State<_RejectReasonForm> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Berikan alasan singkat penolakan untuk penerima manfaat.', style: AppText.caption),
+        const SizedBox(height: 12),
+        ShTextField(
+          label: 'Alasan Penolakan',
+          controller: _reason,
+          hint: 'Contoh: Stok porsi harian sudah habis.',
+          maxLines: 3,
+          minLines: 3,
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: ShButton(
+                label: 'Batal',
+                variant: ShButtonVariant.ghost,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ShButton(
+                label: 'Tolak Permintaan',
+                variant: ShButtonVariant.danger,
+                onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// UMKM-10 — Kelola Status Distribusi (donasi DON-/FID- atau permintaan REQ-).
+class UmkmStatusPage extends ConsumerWidget {
+  const UmkmStatusPage({super.key, required this.itemId});
+  final String itemId;
+
+  static const _donationSteps = [
+    (DonationStatus.pending, 'Donasi Masuk'),
+    (DonationStatus.accepted, 'Diterima UMKM'),
+    (DonationStatus.preparing, 'Sedang Disiapkan'),
+    (DonationStatus.ready, 'Siap Disalurkan'),
+    (DonationStatus.completed, 'Selesai Tersalurkan'),
+  ];
+
+  static const _requestSteps = [
+    (RequestStatus.submitted, 'Diajukan'),
+    (RequestStatus.approved, 'Disetujui UMKM'),
+    (RequestStatus.ready, 'Siap Diambil'),
+    (RequestStatus.received, 'Sudah Diambil Penerima'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final donation = ref.watch(appStoreProvider.select((s) => s.donationById(itemId)));
+    final request = ref.watch(appStoreProvider.select((s) => s.requestById(itemId)));
+    if (donation == null && request == null) {
+      return const NotFoundScaffold(
+        title: 'Kelola Status',
+        heading: 'Data Tidak Ditemukan',
+        message: 'Transaksi tidak tersedia.',
+      );
+    }
+    final store = ref.read(appStoreProvider.notifier);
+    final isDon = donation != null;
+    final labels = isDon ? [for (final s in _donationSteps) s.$2] : [for (final s in _requestSteps) s.$2];
+    final current = isDon
+        ? _donationSteps.indexWhere((s) => s.$1 == donation.status)
+        : _requestSteps.indexWhere((s) => s.$1 == request!.status);
+
+    void setStep(int i) {
+      if (isDon) {
+        final next = _donationSteps[i].$1;
+        if (next == DonationStatus.completed && donation.proof == null) {
+          _uploadProof(context, ref, donation);
+          return;
+        }
+        store.setDonationStatus(donation.id, next);
+      } else {
+        if (request!.status == RequestStatus.rejected) return;
+        store.setRequestStatus(request.id, _requestSteps[i].$1);
+      }
+      showShToast(context, 'Status distribusi & lokasi live diperbarui!', ToastType.success);
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: ShTopBar(
+        title: 'Kelola Status Distribusi',
+        actions: [
+          if (isDon)
+            ShIconButton(
+              icon: Icons.chat_bubble_outline_rounded,
+              style: ShIconButtonStyle.soft,
+              iconSize: 18,
+              tooltip: 'Chat Donatur',
+              onTap: () => context.push('/chat/${donation.id}'),
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: StatusBadge(
+                          isDon ? (donation.isFidyah ? 'Amanah Fidyah' : 'Sponsor Donatur') : 'Pengambilan Penerima',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (isDon) donationBadge(donation.status) else requestBadge(request!.status),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(isDon ? donation.foodName : request!.foodName, style: AppText.title),
+                const SizedBox(height: 4),
+                Text(
+                  isDon
+                      ? 'Donatur: ${donation.donorName} · ${donation.portions} porsi'
+                      : 'Penerima: ${request!.beneficiaryName} · ${request.portions} porsi',
+                  style: AppText.caption,
+                ),
+                const SizedBox(height: 12),
+                if (!isDon)
+                  ShCard(
+                    soft: true,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('Kode Verifikasi Ambil', style: AppText.caption)),
+                        Text(request!.pickupCode, style: AppText.section.forest.num),
+                      ],
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ShButton(
+                          label: 'Chat Donatur',
+                          icon: Icons.chat_bubble_outline_rounded,
+                          variant: ShButtonVariant.secondary,
+                          small: true,
+                          block: true,
+                          onPressed: () => context.push('/chat/${donation.id}'),
+                        ),
+                      ),
+                      if (donation.proof != null) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ShButton(
+                            label: 'Lihat Bukti',
+                            icon: Icons.photo_camera_outlined,
+                            variant: ShButtonVariant.outline,
+                            small: true,
+                            block: true,
+                            onPressed: () => context.push('/donor/donation/${donation.id}/proof'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Perbarui Tahap & Lokasi Live', style: AppText.cardTitle),
+                const SizedBox(height: 12),
+                for (var i = 0; i < labels.length; i++) ...[
+                  _StepOption(
+                    index: i,
+                    label: labels[i],
+                    done: i <= current,
+                    isCurrent: i == current,
+                    onTap: () => setStep(i),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+          if (isDon) ...[
+            const SizedBox(height: 16),
+            ShCard(
+              soft: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.photo_camera_outlined, size: 18, color: AppColors.forest700),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Bukti Selesai Penyerahan', style: AppText.cardTitle)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Unggah foto penyerahan & nama penerima agar Donatur melihat bukti resmi.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 12),
+                  ShButton(
+                    label: donation.proof != null ? 'Perbarui Foto Bukti Penyerahan' : 'Unggah Bukti & Tandai Selesai',
+                    block: true,
+                    onPressed: () => _uploadProof(context, ref, donation),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _uploadProof(BuildContext context, WidgetRef ref, Donation d) async {
+    final saved = await showShSheet<bool>(
+      context,
+      title: 'Unggah Bukti Penyerahan',
+      builder: (ctx) => _ProofForm(donation: d),
+    );
+    if (saved == true && context.mounted) {
+      showShToast(context, 'Bukti penyerahan tersimpan! Transaksi selesai.', ToastType.success);
+    }
+  }
+}
+
+class _StepOption extends StatelessWidget {
+  const _StepOption({
+    required this.index,
+    required this.label,
+    required this.done,
+    required this.isCurrent,
+    required this.onTap,
+  });
+
+  final int index;
+  final String label;
+  final bool done;
+  final bool isCurrent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: done ? AppColors.sage50 : AppColors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: done ? AppColors.forest700 : AppColors.border, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: done ? AppColors.forest700 : AppColors.sage100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: done
+                    ? const Icon(Icons.check_rounded, size: 15, color: AppColors.white)
+                    : Text('${index + 1}', style: AppText.caption.w700.forest),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(label, style: AppText.bodySm.w700)),
+              if (isCurrent) const StatusBadge('Saat Ini'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProofForm extends ConsumerStatefulWidget {
+  const _ProofForm({required this.donation});
+  final Donation donation;
+
+  @override
+  ConsumerState<_ProofForm> createState() => _ProofFormState();
+}
+
+class _ProofFormState extends ConsumerState<_ProofForm> {
+  final _formKey = GlobalKey<FormState>();
+  late String _photo;
+  late final TextEditingController _by, _loc, _note;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.donation;
+    final p = d.proof;
+    _photo = p?.photo ??
+        (d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg');
+    _by = TextEditingController(text: p?.receivedBy ?? '');
+    _loc = TextEditingController(text: p?.location ?? '');
+    _note = TextEditingController(
+      text: p?.note ?? 'Alhamdulillah ${d.portions} porsi ${d.foodName} telah diserahkan dan diterima dengan baik.',
+    );
+  }
+
+  @override
+  void dispose() {
+    _by.dispose();
+    _loc.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+      if (file != null) setState(() => _photo = file.path);
+    } catch (_) {
+      if (mounted) showShToast(context, 'Tidak dapat membuka kamera/galeri.', ToastType.error);
+    }
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    ref.read(appStoreProvider.notifier).completeDonationWithProof(
+          widget.donation.id,
+          photo: _photo,
+          receivedBy: _by.text.trim(),
+          location: _loc.text.trim(),
+          note: _note.text.trim().isEmpty ? 'Penyaluran selesai dengan baik.' : _note.text.trim(),
+        );
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: FoodImage(_photo, height: 140, background: AppColors.cream50),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ShChip(
+                label: 'Foto Serah Terima',
+                active: _photo == 'assets/images/food/proof_handover.svg',
+                onTap: () => setState(() => _photo = 'assets/images/food/proof_handover.svg'),
+              ),
+              ShChip(
+                label: 'Foto Paket Fidyah',
+                active: _photo == 'assets/images/food/proof_fidyah.svg',
+                onTap: () => setState(() => _photo = 'assets/images/food/proof_fidyah.svg'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ShButton(
+                  label: 'Kamera',
+                  icon: Icons.photo_camera_outlined,
+                  variant: ShButtonVariant.secondary,
+                  small: true,
+                  block: true,
+                  onPressed: () => _pick(ImageSource.camera),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ShButton(
+                  label: 'Galeri',
+                  icon: Icons.photo_library_outlined,
+                  variant: ShButtonVariant.secondary,
+                  small: true,
+                  block: true,
+                  onPressed: () => _pick(ImageSource.gallery),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ShTextField(
+            label: 'Nama Penerima / Koordinator',
+            controller: _by,
+            hint: 'Contoh: Koordinator Posko Buahbatu (Bpk. Darto)',
+            required: true,
+            validator: Validators.required(),
+          ),
+          const SizedBox(height: 12),
+          ShTextField(
+            label: 'Lokasi Penyerahan',
+            controller: _loc,
+            hint: 'Contoh: Posko Berbagi Buahbatu, Bandung',
+            required: true,
+            validator: Validators.required(),
+          ),
+          const SizedBox(height: 12),
+          ShTextField(label: 'Catatan Dokumentasi', controller: _note, maxLines: 3, minLines: 3),
+          const SizedBox(height: 20),
+          ShButton(label: 'Simpan & Selesaikan', block: true, onPressed: _save),
+        ],
+      ),
+    );
+  }
+}
+
+/// UMKM-11 — Riwayat Donasi UMKM.
+class UmkmHistoryPage extends ConsumerWidget {
+  const UmkmHistoryPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(appStoreProvider);
+    final myId = data.myUmkmId;
+    final dons = data.donations.where((d) => d.umkmId == myId).toList();
+    final reqs = data.requests
+        .where((r) => r.umkmId == myId && (r.status == RequestStatus.received || r.status == RequestStatus.rejected))
+        .toList();
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: const ShTopBar(title: 'Riwayat Donasi UMKM'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          _groupLabel('DONASI TERCATAT (${dons.length})'),
+          for (final d in dons) ...[
+            DonationRow(
+              donation: d,
+              showDonor: true,
+              onTap: () => context.push('/umkm/distributions/${d.id}/status'),
+            ),
+            const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 8),
+          _groupLabel('PENGAMBILAN SELESAI (${reqs.length})'),
+          if (reqs.isEmpty)
+            const StateBox(
+              icon: Icons.schedule_rounded,
+              title: 'Belum Ada Riwayat Pengambilan',
+              message: 'Riwayat pengambilan penerima manfaat akan tampil di sini.',
+            ),
+          for (final r in reqs) ...[
+            RequestRow(
+              request: r,
+              showBeneficiary: true,
+              onTap: () => context.push('/umkm/requests/${r.id}'),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}

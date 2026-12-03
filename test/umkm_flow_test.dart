@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shareasa_app/shared/models/models.dart';
+import 'package:shareasa_app/shared/state/app_store.dart';
+
+import 'helpers.dart';
+
+void main() {
+  testWidgets('UMKM: dasbor menampilkan KPI & permintaan yang perlu dikonfirmasi', (tester) async {
+    await loginAs(tester, AppRole.umkm);
+    expect(find.text('Warung Nasi Ibu Sari'), findsOneWidget);
+    expect(find.text('Perlu Konfirmasi (1)'), findsOneWidget);
+    expect(find.text('1 Baru'), findsOneWidget);
+  });
+
+  testWidgets('UMKM: tambah produk baru dengan validasi harga minimal', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    await goTo(tester, c, '/umkm/products');
+    await tapText(tester, 'Tambah');
+    expect(find.text('Tambah Produk Baru'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Paket Nasi Rendang');
+    await tester.enterText(fields.at(1), '4000');
+    await tester.enterText(fields.at(6), 'Nasi, rendang sapi, sayur daun singkong.');
+    await tapText(tester, 'Simpan Produk Baru');
+    expect(find.text('Harga minimal Rp 5.000.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(1), '22000');
+    await tapText(tester, 'Simpan Produk Baru');
+    final added = c.read(appStoreProvider).products.first;
+    expect(added.name, 'Paket Nasi Rendang');
+    expect(added.pricePerPortion, 22000);
+    expect(added.umkmId, 'umkm-01');
+  });
+
+  testWidgets('UMKM: setujui permintaan → penerima dapat notifikasi', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    await goTo(tester, c, '/umkm/requests/REQ-2026-206', push: true);
+    await tapText(tester, 'Setujui Permintaan');
+    final data = c.read(appStoreProvider);
+    expect(data.requestById('REQ-2026-206')!.status, RequestStatus.approved);
+    expect(data.notifications.first.role, AppRole.beneficiary);
+    expect(find.text('Kelola Status Distribusi'), findsOneWidget);
+  });
+
+  testWidgets('UMKM: tolak permintaan dengan alasan & stok dikembalikan', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    final stockBefore = c.read(appStoreProvider).foodById('food-05')!.stockAvailable;
+    await goTo(tester, c, '/umkm/requests/REQ-2026-206', push: true);
+    await tapText(tester, 'Tolak');
+    await tester.enterText(find.byType(TextFormField).last, 'Bubur sudah habis hari ini.');
+    await tester.tap(find.text('Tolak Permintaan').last);
+    await settle(tester);
+    final r = c.read(appStoreProvider).requestById('REQ-2026-206')!;
+    expect(r.status, RequestStatus.rejected);
+    expect(r.rejectionReason, 'Bubur sudah habis hari ini.');
+    expect(c.read(appStoreProvider).foodById('food-05')!.stockAvailable, stockBefore + 2);
+  });
+
+  testWidgets('UMKM: unggah bukti menyelesaikan donasi & memberi tahu donatur', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    await goTo(tester, c, '/umkm/distributions/DON-2026-084/status', push: true);
+    await tapText(tester, 'Unggah Bukti & Tandai Selesai');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Bpk. Darto');
+    await tester.enterText(fields.at(1), 'Posko Buahbatu');
+    await tapText(tester, 'Simpan & Selesaikan');
+
+    final data = c.read(appStoreProvider);
+    final d = data.donationById('DON-2026-084')!;
+    expect(d.status, DonationStatus.completed);
+    expect(d.proof!.receivedBy, 'Bpk. Darto');
+    expect(data.notifications.first.title, 'Bukti Penyerahan Donasi Diunggah!');
+    expect(data.chatByTx('DON-2026-084')!.unreadForDonor, 2);
+  });
+}

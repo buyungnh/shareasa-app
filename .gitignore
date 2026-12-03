@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Claude Code (pengaturan lokal)
+.claude/settings.local.json
+
+# Konfigurasi lokal (lihat env.example.json)
+env.json

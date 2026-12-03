@@ -1,34 +1,28 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/theme/app_theme.dart';
-import 'features/auth/pages/login_page.dart';
-import 'features/home/pages/home_page.dart';
+import 'app.dart';
+import 'core/config/env.dart';
+import 'core/services/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID');
 
   await Supabase.initialize(
-    url: 'https://obthnjnaaftzzrsywtqk.supabase.co',
-    publishableKey: 'sb_publishable_SnCHTjSVwjS3VCo_38w0aw_ov6kfhau',
+    url: Env.supabaseUrl,
+    publishableKey: Env.supabasePublishableKey,
   );
 
-  runApp(const ShareasaApp());
-}
+  final prefs = await SharedPreferences.getInstance();
 
-class ShareasaApp extends StatelessWidget {
-  const ShareasaApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final currentSession = Supabase.instance.client.auth.currentSession;
-
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Shareasa',
-      theme: AppTheme.lightTheme,
-      home: currentSession != null ? const HomePage() : const LoginPage(),
-    );
-  }
+  runApp(
+    ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: const ShareasaApp(),
+    ),
+  );
 }
