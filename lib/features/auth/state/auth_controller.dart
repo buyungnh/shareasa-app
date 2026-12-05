@@ -161,6 +161,19 @@ class AuthController extends Notifier<AuthState> {
     state = state.copyWith(isLoggedIn: true, isDemo: false, role: p.role, userId: p.id);
     // Muat data dari Supabase bila mode data server aktif (USE_MOCK_DATA=false).
     ref.read(syncServiceProvider).refresh();
+    // Akun lama ikut terisi Display name & Phone di Supabase Auth saat masuk.
+    _syncIdentity(p.name, p.phone);
+  }
+
+  /// Salin nama & no HP ke Display name & Phone Supabase Auth. Tidak memblokir alur;
+  /// kegagalan diabaikan (profil di tabel `profiles` tetap jadi sumber utama).
+  Future<String?> _syncIdentity(String name, String phone) async {
+    if (name.trim().isEmpty && phone.trim().isEmpty) return null;
+    try {
+      return await ref.read(authServiceProvider).syncAuthIdentity(name: name, phone: phone);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> completeOnboarding() async {
@@ -306,6 +319,8 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       profileSaved = false; // sesi tetap aktif; profil bisa dilengkapi dari menu Profil
     }
+    // Display name & Phone di Supabase Auth (dashboard → Users).
+    await _syncIdentity(form.name, form.phone);
 
     // Profil lokal dibuat baru dari form (tanpa sisa data contoh), id lokal dipertahankan.
     final store = ref.read(appStoreProvider.notifier);
@@ -347,14 +362,18 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  /// Simpan nama & HP ke Supabase untuk akun asli saat mode data contoh aktif.
-  /// (Bila sinkronisasi penuh aktif, `AppStore.updateProfile` sudah menyimpannya.)
+  /// Setelah profil diubah (akun asli): simpan nama & HP ke `profiles` saat mode data
+  /// contoh aktif (bila sinkronisasi penuh aktif, `AppStore.updateProfile` sudah
+  /// menyimpannya), lalu perbarui Display name & Phone di Supabase Auth.
   Future<void> syncProfile(UserProfile p) async {
     final id = state.userId;
-    if (state.isDemo || id == null || ref.read(syncEnabledProvider)) return;
-    try {
-      await ref.read(authServiceProvider).updateProfile(id: id, name: p.name, phone: p.phone);
-    } catch (_) {/* profil lokal tetap tersimpan */}
+    if (state.isDemo || id == null) return;
+    if (!ref.read(syncEnabledProvider)) {
+      try {
+        await ref.read(authServiceProvider).updateProfile(id: id, name: p.name, phone: p.phone);
+      } catch (_) {/* profil lokal tetap tersimpan */}
+    }
+    await _syncIdentity(p.name, p.phone);
   }
 
   /// Ganti peran (hanya untuk sesi demo — sesuai tombol "Ganti Peran Demo").

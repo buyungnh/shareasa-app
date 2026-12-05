@@ -37,6 +37,7 @@ class _FakeAuthService extends AuthService {
   final created = <String, Map<String, dynamic>>{};
   final saved = <String, Map<String, Object?>>{};
   int signOuts = 0;
+  final identity = <(String, String)>[];
   String? _sessionEmail;
 
   /// `false` = migration `email_terdaftar` belum diterapkan.
@@ -113,6 +114,12 @@ class _FakeAuthService extends AuthService {
     int? householdSize,
   }) async {
     saved[id] = {'nama_lengkap': name, 'no_hp': phone, 'kota': city, 'alamat': address, 'jumlah_keluarga': householdSize};
+  }
+
+  @override
+  Future<String?> syncAuthIdentity({required String name, required String phone}) async {
+    identity.add((name, phone));
+    return 'ok';
   }
 
   @override
@@ -237,6 +244,7 @@ void main() {
     expect(_loc(c), AppRole.beneficiary.homeRoute);
     expect(find.text('Pendaftaran berhasil. Selamat datang, Budi Santoso!'), findsOneWidget);
     expect(fake.accounts['budi@contoh.id']!.password, 'rahasia123');
+    expect(fake.identity, [('Budi Santoso', '081298765432')], reason: 'Display name & Phone Supabase Auth terisi');
     expect(fake.saved[fake.accounts['budi@contoh.id']!.id], {
       'nama_lengkap': 'Budi Santoso',
       'no_hp': '081298765432',
@@ -257,6 +265,7 @@ void main() {
     expect(c.read(authControllerProvider).isLoggedIn, isTrue);
     expect(c.read(authControllerProvider).role, AppRole.beneficiary);
     expect(fake.sent, hasLength(2), reason: 'masuk tidak mengirim kode OTP');
+    expect(fake.identity, hasLength(2), reason: 'saat masuk, identitas Supabase Auth ikut disinkronkan');
 
     // Setelah keluar, layar pembuka mengarah ke Masuk, bukan form daftar.
     await c.read(authControllerProvider.notifier).logout();

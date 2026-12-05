@@ -121,6 +121,24 @@ class AuthService {
     );
   }
 
+  /// Isi kolom **Display name** & **Phone** di Supabase Auth (dashboard → Users) dari
+  /// nama & no HP profil, untuk akun yang sedang login. Lewat RPC `sinkron_identitas_auth`
+  /// (migration 20261206090000); bila RPC belum diterapkan, hanya Display name yang
+  /// diisi lewat metadata. Mengembalikan hasil RPC ('ok', 'hp_dipakai', …) atau `null`.
+  Future<String?> syncAuthIdentity({required String name, required String phone}) async {
+    if (_client?.auth.currentSession == null) return null;
+    try {
+      final res = await _client!.rpc('sinkron_identitas_auth', params: {'p_nama': name, 'p_no_hp': phone});
+      return res as String?;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow; // fungsi belum ada → cadangan
+      if (name.trim().isNotEmpty) {
+        await _client!.auth.updateUser(UserAttributes(data: {'display_name': name.trim(), 'full_name': name.trim()}));
+      }
+      return null;
+    }
+  }
+
   /// Lengkapi profil setelah daftar lewat OTP. Peran tidak ikut diubah: kolom `role`
   /// dikunci trigger `protect_profile_fields` dan diisi dari metadata saat akun dibuat.
   Future<void> saveProfileDetails(

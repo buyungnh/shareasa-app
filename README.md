@@ -93,7 +93,7 @@ Skema yang dibutuhkan ada di [supabase/migrations/20261129120000_shareasa_protot
 
 Langkah mengaktifkan data server:
 
-1. Terapkan kedua migration berurutan (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`): skema utama di atas, lalu [20261205130000_email_terdaftar_akun_selesai.sql](supabase/migrations/20261205130000_email_terdaftar_akun_selesai.sql) yang hanya menambah/mengganti fungsi `email_terdaftar`. Versi sebelumnya (`20261205120000_cek_email_terdaftar.sql`) boleh dilewati karena digantikan file ini.
+1. Terapkan kedua migration berurutan (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`): skema utama di atas, lalu [20261205130000_email_terdaftar_akun_selesai.sql](supabase/migrations/20261205130000_email_terdaftar_akun_selesai.sql) yang hanya menambah/mengganti fungsi `email_terdaftar`. Versi sebelumnya (`20261205120000_cek_email_terdaftar.sql`) boleh dilewati karena digantikan file ini. Lalu [20261206090000_sinkron_identitas_auth.sql](supabase/migrations/20261206090000_sinkron_identitas_auth.sql) agar kolom **Display name** & **Phone** di Authentication → Users terisi dari profil (nama & no HP; nomor HP tidak diverifikasi SMS).
 2. Jalankan aplikasi dengan `--dart-define=USE_MOCK_DATA=false`.
 3. Daftar akun baru per peran. Akun UMKM otomatis dibuatkan baris toko di tabel `umkm`.
 
