@@ -55,6 +55,20 @@ class AuthService {
     return loadProfile(user);
   }
 
+  /// Kirim kode OTP masuk ke email. `shouldCreateUser: false` → hanya akun yang
+  /// sudah terdaftar (akun baru tetap lewat halaman Daftar agar peran terpilih).
+  /// Isi email memakai template "Magic Link" Supabase, yang harus memuat `{{ .Token }}`.
+  Future<void> sendEmailOtp(String email) =>
+      _client!.auth.signInWithOtp(email: email, shouldCreateUser: false);
+
+  /// Cocokkan kode OTP email → sesi Supabase aktif → profil.
+  Future<RemoteProfile> verifyEmailOtp(String email, String token) async {
+    final res = await _client!.auth.verifyOTP(type: OtpType.email, email: email, token: token);
+    final user = res.user;
+    if (user == null) throw const AuthException('Token has expired or is invalid', code: 'otp_expired');
+    return loadProfile(user);
+  }
+
   Future<RemoteProfile> loadProfile(User user) async {
     Map<String, dynamic>? row;
     try {

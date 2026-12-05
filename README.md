@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 39 test widget & unit
+flutter test                # 41 test widget & unit
 flutter analyze
 ```
 
@@ -25,7 +25,7 @@ Akun demo yang sama juga bisa diketik manual dengan kata sandi `shareasa123`:
 | Mitra UMKM | `warung.ibusari@shareasa.id` |
 | Penerima | `hendra.wijaya@shareasa.id` |
 
-Email lain diproses lewat **Supabase Auth** (daftar, masuk, lupa kata sandi).
+Email lain diproses lewat **Supabase Auth**: daftar, masuk dengan kata sandi atau **kode OTP email** (tombol "Masuk dengan Kode OTP Email"), dan lupa kata sandi.
 
 ## Konfigurasi lingkungan
 
@@ -97,12 +97,23 @@ Langkah mengaktifkan data server:
 2. Jalankan aplikasi dengan `--dart-define=USE_MOCK_DATA=false`.
 3. Daftar akun baru per peran. Akun UMKM otomatis dibuatkan baris toko di tabel `umkm`.
 
+### Masuk dengan kode OTP email
+
+Tombol **Masuk dengan Kode OTP Email** di halaman Login mengirim kode sekali pakai ke email akun yang **sudah terdaftar** (`signInWithOtp`, `shouldCreateUser: false`), lalu kode dicocokkan dengan `verifyOTP`. Akun baru tetap dibuat lewat **Daftar Sekarang** supaya perannya dipilih. Akun demo `@shareasa.id` tidak memakai OTP.
+
+Pengaturan sekali di Supabase Dashboard:
+
+1. **Authentication → Emails → Templates → Magic Link**: ganti subjek menjadi `Kode Masuk Shareasa` dan isinya dengan [supabase/templates/magic_link_otp.html](supabase/templates/magic_link_otp.html). Isi template wajib memuat `{{ .Token }}`. Template bawaan hanya berisi tautan, sehingga email tidak memuat kode.
+2. Layanan email bawaan Supabase **hanya mengirim ke email anggota tim organisasi** proyek dan batas kirimnya kecil (beberapa email per jam). Untuk pengguna umum, pasang SMTP sendiri di **Authentication → Emails → SMTP Settings**.
+3. Satu email hanya bisa meminta kode baru setiap 60 detik (aplikasi menampilkan hitung mundur). Panjang kode mengikuti pengaturan proyek (bawaan 6 digit); aplikasi menerima 6–10 digit.
+
 ## Status fitur
 
 | Area | Status |
 |---|---|
 | 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli |
 | Login / daftar / lupa sandi | ✅ Supabase Auth (+ login demo) |
+| Masuk dengan kode OTP email | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
 | Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
@@ -155,3 +166,4 @@ flutter test
 | `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & logout, FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
+| `test/otp_login_test.dart` | masuk dengan OTP email: kirim, validasi, kode salah, jeda kirim ulang, email belum terdaftar, akun demo |

@@ -142,6 +142,42 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// Langkah 1 masuk OTP: kirim kode ke email akun Supabase yang sudah terdaftar.
+  Future<void> sendLoginOtp(String email) async {
+    if (_isDemoEmail(email)) {
+      throw const AuthFailure('Akun demo tidak memakai kode OTP. Gunakan tombol Masuk Cepat Demo.');
+    }
+    final service = ref.read(authServiceProvider);
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+    }
+    try {
+      await service.sendEmailOtp(email.trim());
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+  }
+
+  /// Langkah 2 masuk OTP: cocokkan kode dari email lalu buka sesi sesuai peran akun.
+  Future<AppRole> verifyLoginOtp(String email, String code) async {
+    final service = ref.read(authServiceProvider);
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+    }
+    try {
+      final profile = await service.verifyEmailOtp(email.trim(), code.trim());
+      _applyRemoteProfile(profile);
+      await completeOnboarding();
+      return profile.role;
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+  }
+
   void loginDemo(AppRole role) {
     state = state.copyWith(isLoggedIn: true, isDemo: true, role: role, onboardingSeen: true);
     ref.read(sharedPreferencesProvider).setBool(_onboardingKey, true);
@@ -154,6 +190,8 @@ class AuthController extends Notifier<AuthState> {
     }
     return null;
   }
+
+  bool _isDemoEmail(String email) => _demoRoleFor(email, MockSeed.demoPassword) != null;
 
   void savePendingUser(PendingUser user) => state = state.copyWith(pendingUser: user);
 
@@ -242,8 +280,26 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState(onboardingSeen: state.onboardingSeen);
   }
 
-  static String _translate(String msg) {
+  static String _translate(String msg, [String? code]) {
     final m = msg.toLowerCase();
+    // --- OTP email (kode galat: supabase.com/docs/guides/auth/debugging/error-codes)
+    if (code == 'otp_disabled' || m.contains('signups not allowed for otp')) {
+      return 'Email ini belum terdaftar di Shareasa. Daftar dulu lewat "Daftar Sekarang".';
+    }
+    if (code == 'otp_expired' || m.contains('expired or is invalid')) {
+      return 'Kode OTP salah atau sudah kedaluwarsa. Periksa lagi atau minta kode baru.';
+    }
+    if (code == 'email_address_not_authorized' || m.contains('address not authorized')) {
+      return 'Layanan email bawaan Supabase hanya mengirim ke email anggota tim proyek. '
+          'Pakai email anggota tim atau pasang SMTP sendiri.';
+    }
+    final wait = RegExp(r'after (\d+) seconds?').firstMatch(m);
+    if (wait != null) return 'Tunggu ${wait.group(1)} detik sebelum meminta kode baru.';
+    if (code == 'over_email_send_rate_limit' || m.contains('email rate limit')) {
+      return 'Batas pengiriman email tercapai. Coba lagi nanti.';
+    }
+    if (m.contains('error sending')) return 'Email gagal dikirim. Coba lagi beberapa saat.';
+    // --- Kata sandi & pendaftaran
     if (m.contains('invalid login')) return 'Email atau kata sandi salah.';
     if (m.contains('email not confirmed')) return 'Email belum diverifikasi. Cek kotak masuk Anda.';
     if (m.contains('already registered')) return 'Email sudah terdaftar. Silakan masuk.';

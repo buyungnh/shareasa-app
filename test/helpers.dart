@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ import 'package:shareasa_app/shared/models/models.dart';
 Future<ProviderContainer> pumpShareasa(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
+  List<Override> overrides = const [],
 }) async {
   await initializeDateFormatting('id_ID');
   SharedPreferences.setMockInitialValues(prefs);
@@ -26,6 +28,7 @@ Future<ProviderContainer> pumpShareasa(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(sp),
       supabaseClientProvider.overrideWithValue(null),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);

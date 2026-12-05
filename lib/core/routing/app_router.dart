@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/pages/forgot_password_page.dart';
 import '../../features/auth/pages/login_page.dart';
 import '../../features/auth/pages/onboarding_page.dart';
+import '../../features/auth/pages/otp_login_page.dart';
 import '../../features/auth/pages/profile_setup_page.dart';
 import '../../features/auth/pages/register_page.dart';
 import '../../features/auth/pages/role_select_page.dart';
@@ -43,6 +44,7 @@ const _publicRoutes = {
   '/splash',
   '/onboarding',
   '/login',
+  '/login/otp',
   '/register',
   '/forgot-password',
   '/role-select',
@@ -101,6 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(
+        path: '/login/otp',
+        builder: (_, s) => OtpLoginPage(initialEmail: s.extra is String ? s.extra! as String : ''),
+      ),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordPage()),
       GoRoute(path: '/role-select', builder: (_, _) => const RoleSelectPage()),

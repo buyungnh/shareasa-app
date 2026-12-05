@@ -8,7 +8,8 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../state/auth_controller.dart';
 
-/// AUTH-03 — Login (gaya hijau tua). Email sungguhan → Supabase Auth;
+/// AUTH-03 — Login (gaya hijau tua). Email sungguhan → Supabase Auth
+/// (kata sandi, atau kode OTP email di `/login/otp`);
 /// tombol "Masuk Cepat Demo" → sesi demo lokal per peran.
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -139,6 +140,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         block: true,
                         loading: _loading,
                         onPressed: _submit,
+                      ),
+                      const SizedBox(height: 10),
+                      ShButton(
+                        label: 'Masuk dengan Kode OTP Email',
+                        variant: ShButtonVariant.glass,
+                        icon: Icons.mark_email_unread_outlined,
+                        block: true,
+                        onPressed: () => context.push('/login/otp', extra: _email.text.trim()),
                       ),
                       const SizedBox(height: 20),
                       Container(
