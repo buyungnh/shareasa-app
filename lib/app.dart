@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'shared/data/notification_realtime.dart';
 import 'shared/data/sync_service.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -13,6 +14,9 @@ class ShareasaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Notifikasi baru dari Supabase (Realtime) → muat ulang data + notifikasi sistem.
+    ref.watch(notificationRealtimeProvider);
+
     // Galat sinkronisasi Supabase → snackbar global.
     ref.listen(syncErrorProvider, (_, message) {
       if (message == null) return;

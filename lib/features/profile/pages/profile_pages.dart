@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/services/system_notifications.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
@@ -429,7 +430,13 @@ class SettingsPage extends ConsumerWidget {
     final s = ref.watch(appStoreProvider.select((d) => d.settings));
     final store = ref.read(appStoreProvider.notifier);
 
-    Widget toggleRow(String title, String sub, bool value, AppSettings Function(AppSettings) flip) => Padding(
+    Widget toggleRow(
+      String title,
+      String sub,
+      bool value,
+      AppSettings Function(AppSettings) flip, {
+      VoidCallback? onTurnedOn,
+    }) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -447,6 +454,7 @@ class SettingsPage extends ConsumerWidget {
             onChanged: (_) {
               store.updateSettings(flip);
               showShToast(context, 'Pengaturan diperbarui.');
+              if (!value) onTurnedOn?.call();
             },
           ),
         ],
@@ -475,6 +483,8 @@ class SettingsPage extends ConsumerWidget {
                 'Terima info donasi & permintaan baru',
                 s.pushNotifications,
                 (s) => s.copyWith(pushNotifications: !s.pushNotifications),
+                // Menyalakan juga meminta izin notifikasi perangkat (browser/Android).
+                onTurnedOn: () => ref.read(systemNotificationsProvider).requestPermission(),
               ),
               toggleRow(
                 'Status Penyaluran',

@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 48 test widget & unit
+flutter test                # 49 test widget & unit
 flutter analyze
 ```
 
@@ -114,7 +114,8 @@ Aturan:
 
 Pengaturan sekali di Supabase Dashboard:
 
-1. **Authentication → Emails → Templates → Magic Link**: ganti subjek menjadi `Kode Verifikasi Pendaftaran Shareasa` dan isinya dengan [supabase/templates/magic_link_otp.html](supabase/templates/magic_link_otp.html). Isi template wajib memuat `{{ .Token }}`. Template bawaan hanya berisi tautan, sehingga email tidak memuat kode.
+1. **Authentication → Emails → Templates → Magic Link**: ganti subjek menjadi `Kode Verifikasi Pendaftaran Shareasa` dan isinya dengan [supabase/templates/magic_link_otp.html](supabase/templates/magic_link_otp.html). Isi template wajib memuat `{{ .Token }}`. Template bawaan hanya berisi tautan, sehingga email tidak memuat kode. Custom SMTP (mis. Gmail) harus aktif dulu agar template bisa diubah.
+1. **Authentication → Emails → Templates → Reset Password**: subjek `Kode Pemulihan Kata Sandi Shareasa`, isi dengan [supabase/templates/reset_password_otp.html](supabase/templates/reset_password_otp.html). Dipakai **Lupa Kata Sandi**: email → kode angka → kata sandi baru (`resetPasswordForEmail` → `verifyOTP(type: recovery)` → `updateUser`), lalu masuk lagi dengan kata sandi baru.
 2. Layanan email bawaan Supabase **hanya mengirim ke email anggota tim organisasi** proyek dan batas kirimnya kecil (beberapa email per jam). Untuk pengguna umum, pasang SMTP sendiri di **Authentication → Emails → SMTP Settings**.
 3. Satu email hanya bisa meminta kode baru setiap 60 detik (aplikasi menampilkan hitung mundur). Panjang kode mengikuti pengaturan proyek (bawaan 6 digit); aplikasi menerima 6–10 digit.
 
@@ -124,12 +125,13 @@ Pengaturan sekali di Supabase Dashboard:
 |---|---|
 | 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli. AUTH-06 (Pilih Peran) dan AUTH-07 (Profil Awal) kini digabung ke form Daftar + OTP |
 | Daftar 2 langkah (form → kode OTP email) | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
-| Masuk (email + kata sandi) / lupa sandi / keluar | ✅ Supabase Auth (+ login demo) |
+| Masuk (email + kata sandi) / keluar | ✅ Supabase Auth (+ login demo) |
+| Lupa kata sandi (kode angka) | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 perlu template Reset Password berisi `{{ .Token }}` |
 | Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
 | Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Supabase Storage sudah disiapkan, belum diuji manual |
-| Notifikasi push (FCM) | ❌ Belum (notifikasi masih di dalam aplikasi) |
+| Notifikasi sistem | 🟡 Realtime tanpa Firebase: notifikasi baru di tabel `notifications` langsung memuat ulang data dan muncul sebagai notifikasi Chrome/Android selama aplikasi terbuka atau di latar belakang (izin lewat tombol **Aktifkan** di halaman Notifikasi atau sakelar Notifikasi Push di Pengaturan). Push saat aplikasi tertutup total (FCM) belum. |
 
 ## Direktori Surabaya (data contoh)
 
@@ -184,5 +186,5 @@ flutter test
 | `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & keluar (tombol bawah Profil, ikon di kepala Profil, Pengaturan), FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
-| `test/signup_otp_test.dart` | daftar 2 langkah: form → halaman verifikasi, kode salah, peran terkunci, kata sandi tersimpan lalu masuk dengan sandi, email terdaftar ditolak (dengan & tanpa RPC), pendaftaran tertunda bisa diulang, akun demo |
+| `test/signup_otp_test.dart` | daftar 2 langkah: form → halaman verifikasi, kode salah, peran terkunci, kata sandi tersimpan lalu masuk dengan sandi, email terdaftar ditolak (dengan & tanpa RPC), pendaftaran tertunda bisa diulang, akun demo, lupa kata sandi dengan kode |
 | `test/local_area_test.dart` | kunci kota, tautan Google Maps, filter UMKM per kota & arahan Direktori |

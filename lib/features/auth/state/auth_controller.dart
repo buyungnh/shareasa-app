@@ -351,14 +351,37 @@ class AuthController extends Notifier<AuthState> {
     return (role: role, profileSaved: profileSaved);
   }
 
+  /// Lupa kata sandi langkah 1 (AUTH-05): kirim kode pemulihan ke email.
   Future<void> resetPassword(String email) async {
-    if (_demoRoleFor(email, MockSeed.demoPassword) != null) return; // akun demo: simulasi
+    if (_isDemoEmail(email)) {
+      throw const AuthFailure('Akun demo memakai kata sandi tetap (shareasa123), tidak perlu direset.');
+    }
     final service = ref.read(authServiceProvider);
-    if (!service.isAvailable) return;
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Coba lagi nanti.');
+    }
     try {
-      await service.sendPasswordReset(email);
+      await service.sendPasswordReset(email.trim());
     } on AuthException catch (e) {
-      throw AuthFailure(_translate(e.message));
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+  }
+
+  /// Lupa kata sandi langkah 2: cocokkan kode, simpan kata sandi baru. Setelah ini
+  /// pengguna masuk lagi dengan email + kata sandi baru.
+  Future<void> confirmPasswordReset(String email, String code, String newPassword) async {
+    final service = ref.read(authServiceProvider);
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Coba lagi nanti.');
+    }
+    try {
+      await service.resetPasswordWithCode(email: email.trim(), code: code.trim(), newPassword: newPassword);
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
   }
 
@@ -411,6 +434,9 @@ class AuthController extends Notifier<AuthState> {
     if (m.contains('invalid login')) return 'Email atau kata sandi salah.';
     if (m.contains('email not confirmed')) return 'Email belum diverifikasi. Cek kotak masuk Anda.';
     if (m.contains('already registered')) return 'Email sudah terdaftar. Silakan masuk.';
+    if (code == 'same_password' || m.contains('different from the old password')) {
+      return 'Kata sandi baru harus berbeda dari kata sandi lama.';
+    }
     if (m.contains('password')) return 'Kata sandi tidak memenuhi syarat (minimal 6 karakter).';
     if (m.contains('rate limit')) return 'Terlalu banyak percobaan. Coba lagi beberapa saat.';
     return msg;

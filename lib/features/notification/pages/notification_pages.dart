@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/system_notification_banner.dart';
 import '../../auth/state/auth_controller.dart';
 
 /// GEN-01 — Pusat Notifikasi (Semua / Belum Dibaca), disaring per peran.
@@ -48,6 +49,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             index: _tab,
             onChanged: (i) => setState(() => _tab = i),
           ),
+          const SystemNotificationBanner(),
           Expanded(
             child: items.isEmpty
                 ? SingleChildScrollView(

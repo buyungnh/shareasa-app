@@ -166,8 +166,25 @@ class AuthService {
     await _client!.from('profiles').update({'nama_lengkap': name, 'no_hp': phone}).eq('id', id);
   }
 
+  /// Lupa kata sandi langkah 1: kirim kode pemulihan. Isi email memakai template
+  /// "Reset Password" Supabase, yang harus memuat `{{ .Token }}`.
   Future<void> sendPasswordReset(String email) =>
       _client!.auth.resetPasswordForEmail(email);
+
+  /// Lupa kata sandi langkah 2: cocokkan kode pemulihan → sesi sementara → simpan
+  /// kata sandi baru → tutup sesi (pengguna masuk lagi dengan kata sandi baru).
+  Future<void> resetPasswordWithCode({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _client!.auth.verifyOTP(type: OtpType.recovery, email: email, token: code);
+    try {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    } finally {
+      await signOut();
+    }
+  }
 
   Future<void> signOut() async {
     if (_client?.auth.currentSession != null) await _client!.auth.signOut();

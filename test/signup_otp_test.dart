@@ -38,6 +38,7 @@ class _FakeAuthService extends AuthService {
   final saved = <String, Map<String, Object?>>{};
   int signOuts = 0;
   final identity = <(String, String)>[];
+  final resetSent = <String>[];
   String? _sessionEmail;
 
   /// `false` = migration `email_terdaftar` belum diterapkan.
@@ -114,6 +115,21 @@ class _FakeAuthService extends AuthService {
     int? householdSize,
   }) async {
     saved[id] = {'nama_lengkap': name, 'no_hp': phone, 'kota': city, 'alamat': address, 'jumlah_keluarga': householdSize};
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resetSent.add(email);
+
+  @override
+  Future<void> resetPasswordWithCode({required String email, required String code, required String newPassword}) async {
+    final a = accounts[email];
+    if (code != '123456' || a == null) {
+      throw const AuthException('Token has expired or is invalid', statusCode: '403', code: 'otp_expired');
+    }
+    if (a.password == newPassword) {
+      throw const AuthException('New password should be different from the old password.', code: 'same_password');
+    }
+    a.password = newPassword;
   }
 
   @override
@@ -340,5 +356,38 @@ void main() {
     expect(c.read(authControllerProvider).role, AppRole.beneficiary);
     expect(fake.accounts['tertunda@contoh.id']!.password, 'rahasia123');
     expect(fake.accounts['tertunda@contoh.id']!.completed, isTrue);
+  });
+
+  testWidgets('Lupa kata sandi: kode angka → kata sandi baru → masuk dengan kata sandi baru', (tester) async {
+    final (c, fake) = await _start(tester);
+    await goTo(tester, c, '/login');
+    await tapText(tester, 'Lupa kata sandi?');
+    expect(find.text('Lupa Kata Sandi'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'akun.lama@contoh.id');
+    await tapText(tester, 'Kirim Kode Pemulihan');
+    expect(fake.resetSent, ['akun.lama@contoh.id']);
+    expect(find.text('Kirim ulang kode dalam 60 detik'), findsOneWidget);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '000000');
+    await tester.enterText(fields.at(1), 'sandiBaru9');
+    await tester.enterText(fields.at(2), 'sandiBaru9');
+    await tapText(tester, 'Simpan Kata Sandi Baru');
+    expect(find.textContaining('Kode OTP salah atau sudah kedaluwarsa'), findsOneWidget);
+    expect(fake.accounts['akun.lama@contoh.id']!.password, 'sandiLama1');
+    await _dismissToasts(tester);
+
+    await tester.enterText(fields.at(0), '123456');
+    await tapText(tester, 'Simpan Kata Sandi Baru');
+    expect(fake.accounts['akun.lama@contoh.id']!.password, 'sandiBaru9');
+    expect(_loc(c), '/login');
+    expect(c.read(authControllerProvider).isLoggedIn, isFalse);
+
+    await tester.enterText(find.byType(TextField).at(0), 'akun.lama@contoh.id');
+    await tester.enterText(find.byType(TextField).at(1), 'sandiBaru9');
+    await tapText(tester, 'Masuk');
+    expect(c.read(authControllerProvider).isLoggedIn, isTrue);
+    expect(c.read(authControllerProvider).role, AppRole.umkm);
   });
 }
