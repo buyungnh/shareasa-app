@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 44 test widget & unit
+flutter test                # 45 test widget & unit
 flutter analyze
 ```
 
@@ -109,6 +109,7 @@ Aturan:
 - **Satu email = satu akun.** Bila RPC belum diterapkan, email lama tetap ditolak setelah kode cocok (akun tanpa `pendaftaran_id` yang sama dianggap akun lain, sesinya ditutup, kata sandi & profilnya tidak diubah).
 - Pendaftaran yang kodenya tidak pernah dimasukkan tidak mengunci email: pemilik email bisa mengisi form lagi dan menyelesaikannya.
 - Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`.
+- **Yang sudah punya akun tidak mengisi form lagi.** Setelah berhasil masuk atau mendaftar, perangkat mengingatnya (`shareasa_has_account`), sehingga **Mulai Sekarang** dan layar setelah keluar mengarah ke **Masuk**. Form Daftar hanya untuk yang belum pernah punya akun (lewat "Belum punya akun? Daftar").
 - **Masuk** (`/login`) memakai email + kata sandi, tanpa OTP. Akun demo `@shareasa.id` tidak memakai OTP.
 
 Pengaturan sekali di Supabase Dashboard:

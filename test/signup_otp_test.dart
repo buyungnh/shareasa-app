@@ -246,6 +246,13 @@ void main() {
     expect(c.read(authControllerProvider).isLoggedIn, isTrue);
     expect(c.read(authControllerProvider).role, AppRole.beneficiary);
     expect(fake.sent, hasLength(2), reason: 'masuk tidak mengirim kode OTP');
+
+    // Perangkat ingat sudah punya akun: setelah keluar, layar pembuka mengarah ke Masuk.
+    expect(c.read(authControllerProvider).hasAccount, isTrue);
+    await c.read(authControllerProvider.notifier).logout();
+    await goTo(tester, c, '/splash');
+    await tapText(tester, 'Mulai Sekarang');
+    expect(_loc(c), '/login', reason: 'sudah punya akun tidak diarahkan ke form daftar');
   });
 
   testWidgets('Daftar: email yang sudah terdaftar ditolak sebelum kode dikirim', (tester) async {

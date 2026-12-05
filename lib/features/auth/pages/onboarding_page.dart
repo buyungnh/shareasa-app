@@ -54,7 +54,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
   Future<void> _finish() async {
     await ref.read(authControllerProvider.notifier).completeOnboarding();
-    if (mounted) context.go('/register'); // langsung ke form daftar + OTP
+    if (!mounted) return;
+    // Sudah punya akun di perangkat ini → Masuk; belum → form Daftar + OTP.
+    context.go(ref.read(authControllerProvider).hasAccount ? '/login' : '/register');
   }
 
   void _goTo(int i) => _controller.animateToPage(
