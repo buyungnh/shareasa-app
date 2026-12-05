@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/providers.dart';
@@ -155,6 +156,7 @@ class AuthController extends Notifier<AuthState> {
             points: p.points,
             householdSize: p.householdSize,
             verified: p.verified,
+            avatarUrl: p.avatarUrl,
           ),
           sync: false,
         );
@@ -338,6 +340,7 @@ class AuthController extends Notifier<AuthState> {
         bio: remote.bio ?? '',
         points: remote.points ?? 0,
         verified: remote.verified ?? false,
+        avatarUrl: remote.avatarUrl,
         householdSize: household ?? remote.householdSize ?? 1,
         // Dipakai `ensureMyUmkm` saat baris toko dibuat (SyncService.refresh).
         storeName: sameRole && role == AppRole.umkm ? form.storeName : '',
@@ -397,6 +400,40 @@ class AuthController extends Notifier<AuthState> {
       } catch (_) {/* profil lokal tetap tersimpan */}
     }
     await _syncIdentity(p.name, p.phone);
+  }
+
+  /// Ganti foto profil. Akun asli → diunggah ke Supabase Storage (`avatars`) dan
+  /// `profiles.avatar_url`; akun demo → hanya pratinjau lokal (tidak ke server).
+  Future<void> changeAvatar(XFile file) async {
+    final role = state.role;
+    final store = ref.read(appStoreProvider.notifier);
+    final service = ref.read(authServiceProvider);
+    if (state.isDemo || !service.isAvailable) {
+      store.updateProfile(role, (p) => p.copyWith(avatarUrl: file.path), sync: false);
+      return;
+    }
+    try {
+      final url = await service.uploadAvatar(file);
+      store.updateProfile(role, (p) => p.copyWith(avatarUrl: url), sync: false);
+    } on StorageException catch (e) {
+      throw AuthFailure('Foto gagal diunggah: ${e.message}');
+    } catch (_) {
+      throw const AuthFailure('Foto gagal diunggah. Periksa koneksi internet Anda.');
+    }
+  }
+
+  /// Hapus foto profil (kembali ke inisial nama).
+  Future<void> removeAvatar() async {
+    final role = state.role;
+    final service = ref.read(authServiceProvider);
+    if (!state.isDemo && service.isAvailable) {
+      try {
+        await service.removeAvatar();
+      } catch (_) {
+        throw const AuthFailure('Foto gagal dihapus. Periksa koneksi internet Anda.');
+      }
+    }
+    ref.read(appStoreProvider.notifier).updateProfile(role, (p) => p.copyWith(clearAvatar: true), sync: false);
   }
 
   /// Ganti peran (hanya untuk sesi demo — sesuai tombol "Ganti Peran Demo").

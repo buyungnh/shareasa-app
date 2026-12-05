@@ -1,3 +1,4 @@
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/models/models.dart';
@@ -18,6 +19,7 @@ class RemoteProfile {
     this.verified,
     this.signupId,
     this.signupDone = false,
+    this.avatarUrl,
   });
   final String id;
   final String email;
@@ -38,6 +40,9 @@ class RemoteProfile {
 
   /// `pendaftaran_selesai`: kode sudah cocok & kata sandi tersimpan.
   final bool signupDone;
+
+  /// `profiles.avatar_url` (foto profil di bucket `avatars`).
+  final String? avatarUrl;
 }
 
 /// Semua akses Supabase Auth & `profiles` dipisah dari UI di sini.
@@ -110,6 +115,7 @@ class AuthService {
       verified: row?['terverifikasi'] as bool?,
       signupId: meta['pendaftaran_id'] as String?,
       signupDone: meta['pendaftaran_selesai'] == true,
+      avatarUrl: row?['avatar_url'] as String?,
     );
   }
 
@@ -184,6 +190,31 @@ class AuthService {
     } finally {
       await signOut();
     }
+  }
+
+  /// Unggah foto profil ke bucket `avatars` di folder akun sendiri (aturan Storage:
+  /// folder pertama = auth.uid()), simpan URL publiknya ke `profiles.avatar_url`.
+  /// Nama file unik per unggahan agar foto lama tidak tertahan cache.
+  Future<String> uploadAvatar(XFile file) async {
+    final uid = _client!.auth.currentUser!.id;
+    final bytes = await file.readAsBytes();
+    final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+    final path = '$uid/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final storage = _client.storage.from('avatars');
+    await storage.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(upsert: true, contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
+    );
+    final url = storage.getPublicUrl(path);
+    await _client.from('profiles').update({'avatar_url': url}).eq('id', uid);
+    return url;
+  }
+
+  /// Hapus foto profil (kembali ke inisial nama).
+  Future<void> removeAvatar() async {
+    final uid = _client!.auth.currentUser!.id;
+    await _client.from('profiles').update({'avatar_url': null}).eq('id', uid);
   }
 
   Future<void> signOut() async {

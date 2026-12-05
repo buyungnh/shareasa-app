@@ -20,6 +20,7 @@ class UserProfile {
     this.openHours = '',
     this.halalCertified = false,
     this.category = '',
+    this.avatarUrl,
   });
 
   final String id;
@@ -47,6 +48,10 @@ class UserProfile {
   final bool halalCertified;
   final String category;
 
+  /// Foto profil: URL publik bucket `avatars` Supabase, atau path lokal (akun demo).
+  /// `null` → avatar berupa inisial nama.
+  final String? avatarUrl;
+
   UserProfile copyWith({
     String? name,
     String? email,
@@ -64,6 +69,8 @@ class UserProfile {
     String? openHours,
     bool? halalCertified,
     String? category,
+    String? avatarUrl,
+    bool clearAvatar = false,
   }) {
     return UserProfile(
       id: id,
@@ -84,6 +91,7 @@ class UserProfile {
       openHours: openHours ?? this.openHours,
       halalCertified: halalCertified ?? this.halalCertified,
       category: category ?? this.category,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
     );
   }
 }

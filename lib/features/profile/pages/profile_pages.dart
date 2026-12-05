@@ -10,6 +10,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../auth/state/auth_controller.dart';
 
@@ -138,15 +139,11 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: AppColors.orange500, borderRadius: BorderRadius.circular(20)),
-                        child: Text(
-                          initialsOf(isUmkm && prof.storeName.isNotEmpty ? prof.storeName : prof.name),
-                          style: AppText.title.w800.copyWith(color: AppColors.brown900),
-                        ),
+                      // Ketuk untuk ganti foto profil (Supabase Storage → bucket `avatars`).
+                      ProfileAvatar(
+                        initials: initialsOf(isUmkm && prof.storeName.isNotEmpty ? prof.storeName : prof.name),
+                        imageUrl: prof.avatarUrl,
+                        editable: true,
                       ),
                       const SizedBox(width: 12),
                       Expanded(

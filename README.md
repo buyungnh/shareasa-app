@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 49 test widget & unit
+flutter test                # 50 test widget & unit
 flutter analyze
 ```
 
@@ -131,6 +131,7 @@ Pengaturan sekali di Supabase Dashboard:
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
 | Upload foto produk & bukti | ✅ Kamera/galeri · 🟡 unggah ke Supabase Storage sudah disiapkan, belum diuji manual |
+| Foto profil (avatar) | ✅ Ketuk avatar di halaman Profil → kamera/galeri → bucket `avatars` (folder `<id-akun>/`) + `profiles.avatar_url`; akun demo hanya pratinjau lokal · 🟡 belum diuji unggah sungguhan |
 | Notifikasi sistem | 🟡 Realtime tanpa Firebase: notifikasi baru di tabel `notifications` langsung memuat ulang data dan muncul sebagai notifikasi Chrome/Android selama aplikasi terbuka atau di latar belakang (izin lewat tombol **Aktifkan** di halaman Notifikasi atau sakelar Notifikasi Push di Pengaturan). Push saat aplikasi tertutup total (FCM) belum. |
 
 ## Direktori Surabaya (data contoh)

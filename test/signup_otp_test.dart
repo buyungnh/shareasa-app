@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shareasa_app/core/routing/app_router.dart';
 import 'package:shareasa_app/core/services/providers.dart';
 import 'package:shareasa_app/features/auth/services/auth_service.dart';
 import 'package:shareasa_app/features/auth/state/auth_controller.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
+import 'package:shareasa_app/shared/widgets/profile_avatar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import 'helpers.dart';
@@ -39,6 +41,7 @@ class _FakeAuthService extends AuthService {
   int signOuts = 0;
   final identity = <(String, String)>[];
   final resetSent = <String>[];
+  final avatarUploads = <String>[];
   String? _sessionEmail;
 
   /// `false` = migration `email_terdaftar` belum diterapkan.
@@ -116,6 +119,15 @@ class _FakeAuthService extends AuthService {
   }) async {
     saved[id] = {'nama_lengkap': name, 'no_hp': phone, 'kota': city, 'alamat': address, 'jumlah_keluarga': householdSize};
   }
+
+  @override
+  Future<String> uploadAvatar(XFile file) async {
+    avatarUploads.add(file.path);
+    return 'https://contoh.supabase.co/storage/v1/object/public/avatars/u/avatar-1.jpg';
+  }
+
+  @override
+  Future<void> removeAvatar() async => avatarUploads.add('hapus');
 
   @override
   Future<void> sendPasswordReset(String email) async => resetSent.add(email);
@@ -389,5 +401,37 @@ void main() {
     await tapText(tester, 'Masuk');
     expect(c.read(authControllerProvider).isLoggedIn, isTrue);
     expect(c.read(authControllerProvider).role, AppRole.umkm);
+  });
+
+  testWidgets('Foto profil: akun asli diunggah ke Storage, akun demo hanya pratinjau lokal', (tester) async {
+    final (c, fake) = await _start(tester);
+    await goTo(tester, c, '/login');
+    await tester.enterText(find.byType(TextField).at(0), 'akun.lama@contoh.id');
+    await tester.enterText(find.byType(TextField).at(1), 'sandiLama1');
+    await tapText(tester, 'Masuk');
+    expect(c.read(authControllerProvider).role, AppRole.umkm);
+
+    await goTo(tester, c, '/umkm/profile');
+    await tester.tap(find.byType(ProfileAvatar));
+    await settle(tester);
+    expect(find.text('Ambil dari Kamera'), findsOneWidget);
+    expect(find.text('Pilih dari Galeri'), findsOneWidget);
+    expect(find.text('Hapus Foto'), findsNothing, reason: 'belum ada foto');
+    Navigator.of(tester.element(find.text('Ambil dari Kamera'))).pop();
+    await settle(tester);
+
+    final auth = c.read(authControllerProvider.notifier);
+    await auth.changeAvatar(XFile('foto.jpg'));
+    expect(fake.avatarUploads, ['foto.jpg']);
+    expect(c.read(appStoreProvider).profileOf(AppRole.umkm).avatarUrl, startsWith('https:'));
+    await auth.removeAvatar();
+    expect(c.read(appStoreProvider).profileOf(AppRole.umkm).avatarUrl, isNull);
+
+    // Akun demo: tidak ke server.
+    await auth.logout();
+    auth.loginDemo(AppRole.donor);
+    await auth.changeAvatar(XFile('lokal.jpg'));
+    expect(c.read(appStoreProvider).profileOf(AppRole.donor).avatarUrl, 'lokal.jpg');
+    expect(fake.avatarUploads, ['foto.jpg', 'hapus']);
   });
 }
