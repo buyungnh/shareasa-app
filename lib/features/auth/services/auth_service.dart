@@ -2,13 +2,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/models/models.dart';
 
-/// Hasil pendaftaran: `needsEmailConfirmation` = akun dibuat tapi belum ada sesi.
-class SignUpResult {
-  const SignUpResult({required this.userId, required this.needsEmailConfirmation});
-  final String? userId;
-  final bool needsEmailConfirmation;
-}
-
 /// Profil minimal dari tabel `profiles` + metadata Supabase Auth.
 class RemoteProfile {
   const RemoteProfile({
@@ -55,11 +48,14 @@ class AuthService {
     return loadProfile(user);
   }
 
-  /// Kirim kode OTP masuk ke email. `shouldCreateUser: false` → hanya akun yang
-  /// sudah terdaftar (akun baru tetap lewat halaman Daftar agar peran terpilih).
-  /// Isi email memakai template "Magic Link" Supabase, yang harus memuat `{{ .Token }}`.
-  Future<void> sendEmailOtp(String email) =>
-      _client!.auth.signInWithOtp(email: email, shouldCreateUser: false);
+  /// Kirim kode OTP ke email. Isi email memakai template "Magic Link" Supabase,
+  /// yang harus memuat `{{ .Token }}`.
+  ///
+  /// `createUser: false` (masuk) → hanya akun yang sudah terdaftar.
+  /// `createUser: true` (daftar) → akun dibuat dengan [data] sebagai metadata; trigger
+  /// `handle_new_user` memakai `nama_lengkap`, `no_hp` & `role` untuk baris `profiles`.
+  Future<void> sendEmailOtp(String email, {bool createUser = false, Map<String, dynamic>? data}) =>
+      _client!.auth.signInWithOtp(email: email, shouldCreateUser: createUser, data: data);
 
   /// Cocokkan kode OTP email → sesi Supabase aktif → profil.
   Future<RemoteProfile> verifyEmailOtp(String email, String token) async {
@@ -97,44 +93,23 @@ class AuthService {
     );
   }
 
-  Future<SignUpResult> signUp({
-    required String email,
-    required String password,
-    required String name,
-    required String phone,
-    required AppRole role,
-  }) async {
-    final res = await _client!.auth.signUp(
-      email: email,
-      password: password,
-      data: {'nama_lengkap': name, 'no_hp': phone, 'role': role.dbValue},
-    );
-    final user = res.user;
-    if (user != null && res.session != null) {
-      await _upsertProfile(user.id, name: name, phone: phone, role: role);
-    }
-    return SignUpResult(userId: user?.id, needsEmailConfirmation: res.session == null);
-  }
-
-  /// Profil juga dibuat otomatis oleh trigger `on_auth_user_created`;
-  /// upsert di sini melengkapi nama, HP & peran.
-  Future<void> _upsertProfile(
+  /// Lengkapi profil setelah daftar lewat OTP. Peran tidak ikut diubah: kolom `role`
+  /// dikunci trigger `protect_profile_fields` dan diisi dari metadata saat akun dibuat.
+  Future<void> saveProfileDetails(
     String id, {
     required String name,
     required String phone,
-    required AppRole role,
+    required String city,
+    required String address,
+    int? householdSize,
   }) async {
-    try {
-      await _client!.from('profiles').upsert({
-        'id': id,
-        'nama_lengkap': name,
-        'no_hp': phone,
-        'role': role.dbValue,
-      });
-    } on PostgrestException {
-      // Constraint lama hanya mengizinkan donatur/umkm → simpan tanpa role.
-      await _client!.from('profiles').upsert({'id': id, 'nama_lengkap': name, 'no_hp': phone});
-    }
+    await _client!.from('profiles').update({
+      'nama_lengkap': name,
+      'no_hp': phone,
+      'kota': city,
+      'alamat': address,
+      'jumlah_keluarga': ?householdSize,
+    }).eq('id', id);
   }
 
   Future<void> updateProfile({

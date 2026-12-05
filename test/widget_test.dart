@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Mulai Sekarang'), findsOneWidget);
   });
 
-  testWidgets('Onboarding 3 slide lalu ke Login', (tester) async {
+  testWidgets('Onboarding 3 slide lalu langsung ke form daftar', (tester) async {
     await pumpShareasa(tester);
     await tapText(tester, 'Mulai Sekarang');
     expect(find.text('Jembatani Surplus Pangan & Kepedulian'), findsOneWidget);
@@ -23,7 +23,7 @@ void main() {
     expect(find.text('Masuk ke Shareasa'), findsOneWidget);
 
     await tapText(tester, 'Masuk ke Shareasa');
-    expect(find.text('Selamat Datang'), findsOneWidget);
+    expect(find.text('Daftar Shareasa'), findsOneWidget);
   });
 
   testWidgets('Validasi login menampilkan pesan galat', (tester) async {
@@ -50,28 +50,26 @@ void main() {
     }
   });
 
-  testWidgets('Pendaftaran: validasi persetujuan & lanjut pilih peran', (tester) async {
+  testWidgets('Form daftar: validasi & isian menyesuaikan peran', (tester) async {
     await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
     await tapText(tester, 'Sudah punya akun? Masuk');
     await tapText(tester, 'Daftar Sekarang');
-    expect(find.text('Daftar Akun Baru'), findsOneWidget);
+    expect(find.text('Daftar Shareasa'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Budi Santoso');
-    await tester.enterText(find.byType(TextFormField).at(1), 'budi@contoh.id');
-    await tester.enterText(find.byType(TextFormField).at(2), '081234567890');
-    await tester.enterText(find.byType(TextFormField).at(3), 'rahasia1');
-    await tester.enterText(find.byType(TextFormField).at(4), 'rahasia1');
-    await tapText(tester, 'Lanjut Pilih Peran');
+    await tapText(tester, 'Kirim Kode OTP ke Email');
+    expect(find.text('Wajib diisi.'), findsNWidgets(5)); // nama, HP, kota, alamat, email
+    expect(find.text('Pilih salah satu peran.'), findsOneWidget);
     expect(find.text('Anda harus menyetujui syarat & ketentuan.'), findsOneWidget);
+    expect(find.text('Verifikasi Email'), findsNothing);
 
-    await tester.tap(find.byType(Checkbox));
-    await tester.pumpAndSettle();
-    await tapText(tester, 'Lanjut Pilih Peran');
-    expect(find.text('Pilih Peran Anda'), findsOneWidget);
+    Finder label(String text) => find.textContaining(text, findRichText: true);
+    await tapText(tester, 'Mitra UMKM / Penjual');
+    expect(label('Nama Usaha / Warung UMKM'), findsOneWidget);
+    expect(label('Jam Operasional'), findsOneWidget);
+    expect(find.text('Pilih salah satu peran.'), findsNothing);
 
     await tapText(tester, 'Penerima Manfaat');
-    await tapText(tester, 'Lanjut Lengkapi Profil');
-    expect(find.text('Peran: Penerima Manfaat'), findsOneWidget);
-    expect(find.textContaining('Jumlah Anggota Keluarga', findRichText: true), findsOneWidget);
+    expect(label('Jumlah Anggota Keluarga'), findsOneWidget);
+    expect(label('Nama Usaha / Warung UMKM'), findsNothing);
   });
 }

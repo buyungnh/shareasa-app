@@ -6,9 +6,7 @@ import '../../features/auth/pages/forgot_password_page.dart';
 import '../../features/auth/pages/login_page.dart';
 import '../../features/auth/pages/onboarding_page.dart';
 import '../../features/auth/pages/otp_login_page.dart';
-import '../../features/auth/pages/profile_setup_page.dart';
 import '../../features/auth/pages/register_page.dart';
-import '../../features/auth/pages/role_select_page.dart';
 import '../../features/auth/pages/splash_page.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/beneficiary/pages/beneficiary_catalog_pages.dart';
@@ -47,8 +45,6 @@ const _publicRoutes = {
   '/login/otp',
   '/register',
   '/forgot-password',
-  '/role-select',
-  '/profile-setup',
   '/help',
   '/about',
   '/terms',
@@ -109,8 +105,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordPage()),
-      GoRoute(path: '/role-select', builder: (_, _) => const RoleSelectPage()),
-      GoRoute(path: '/profile-setup', builder: (_, _) => const ProfileSetupPage()),
       GoRoute(path: '/home', redirect: (_, _) => '/login'),
       ..._roleShells(),
       // ---- Donatur (layar penuh, tanpa bottom nav)

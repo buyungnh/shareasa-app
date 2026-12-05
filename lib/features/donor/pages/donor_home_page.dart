@@ -440,8 +440,14 @@ class OverlayBanner extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        StatusBadge(badge, tone: BadgeTone.white),
-                        const Spacer(),
+                        // Badge panjang (jarak · kategori) dipotong "…", bukan meluber.
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: StatusBadge(badge, tone: BadgeTone.white),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         const Icon(Icons.north_east_rounded, size: 18, color: AppColors.white),
                       ],
                     ),

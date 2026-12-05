@@ -8,18 +8,36 @@ import '../../../shared/data/sync_service.dart';
 import '../../../shared/state/app_store.dart';
 import '../services/auth_service.dart';
 
-/// Data pendaftaran sementara (AUTH-04 → AUTH-06 → AUTH-07).
-class PendingUser {
-  const PendingUser({
-    required this.name,
+/// Isian form Daftar (AUTH-04): data diri, peran, dan email yang menunggu kode OTP.
+class SignupForm {
+  const SignupForm({
+    required this.role,
     required this.email,
+    required this.name,
     required this.phone,
-    required this.password,
+    required this.city,
+    required this.address,
+    this.storeName = '',
+    this.openHours = '',
+    this.householdSize = 1,
   });
-  final String name;
+
+  final AppRole role;
   final String email;
+  final String name;
   final String phone;
-  final String password;
+  final String city;
+  final String address;
+
+  /// UMKM: dipakai saat baris toko dibuat pertama kali.
+  final String storeName;
+  final String openHours;
+
+  /// Penerima.
+  final int householdSize;
+
+  /// Metadata akun baru → trigger `handle_new_user` mengisi `profiles` (termasuk peran).
+  Map<String, dynamic> get metadata => {'nama_lengkap': name, 'no_hp': phone, 'role': role.dbValue};
 }
 
 class AuthState {
@@ -29,7 +47,6 @@ class AuthState {
     this.isDemo = false,
     this.onboardingSeen = false,
     this.userId,
-    this.pendingUser,
   });
 
   final bool isLoggedIn;
@@ -39,7 +56,6 @@ class AuthState {
   final bool isDemo;
   final bool onboardingSeen;
   final String? userId;
-  final PendingUser? pendingUser;
 
   AuthState copyWith({
     bool? isLoggedIn,
@@ -47,8 +63,6 @@ class AuthState {
     bool? isDemo,
     bool? onboardingSeen,
     String? userId,
-    PendingUser? pendingUser,
-    bool clearPending = false,
   }) =>
       AuthState(
         isLoggedIn: isLoggedIn ?? this.isLoggedIn,
@@ -56,7 +70,6 @@ class AuthState {
         isDemo: isDemo ?? this.isDemo,
         onboardingSeen: onboardingSeen ?? this.onboardingSeen,
         userId: userId ?? this.userId,
-        pendingUser: clearPending ? null : (pendingUser ?? this.pendingUser),
       );
 }
 
@@ -193,58 +206,99 @@ class AuthController extends Notifier<AuthState> {
 
   bool _isDemoEmail(String email) => _demoRoleFor(email, MockSeed.demoPassword) != null;
 
-  void savePendingUser(PendingUser user) => state = state.copyWith(pendingUser: user);
-
-  void chooseRole(AppRole role) => state = state.copyWith(role: role);
-
-  /// AUTH-07: membuat akun Supabase dengan peran terpilih, lalu menyimpan profil.
-  /// Mengembalikan `true` bila langsung masuk, `false` bila perlu verifikasi email.
-  Future<bool> finishRegistration(UserProfile Function(UserProfile base) fill) async {
-    final pending = state.pendingUser;
-    final role = state.role;
-    final store = ref.read(appStoreProvider.notifier);
-
-    if (pending == null) {
-      // Masuk dari demo/role switch tanpa data daftar → hanya simpan profil lokal.
-      store.updateProfile(role, fill);
-      state = state.copyWith(isLoggedIn: true);
-      return true;
+  /// Daftar langkah 1 (AUTH-04): kirim kode OTP ke email dari form.
+  ///
+  /// Email yang sudah punya akun → kode masuk dikirim, hasil `true`.
+  /// Email baru → akun dibuat dengan nama, HP & peran dari form, lalu kode dikirim, hasil `false`.
+  Future<bool> sendSignupOtp(SignupForm form) async {
+    if (_isDemoEmail(form.email)) {
+      throw const AuthFailure('Email demo tidak bisa dipakai mendaftar. Gunakan email Anda sendiri.');
     }
-
     final service = ref.read(authServiceProvider);
-    final filled = fill(store.state.profileOf(role).copyWith(email: pending.email));
     if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Coba lagi nanti.');
+      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
     }
     try {
-      final res = await service.signUp(
-        email: pending.email,
-        password: pending.password,
-        name: filled.name,
-        phone: filled.phone,
-        role: role,
-      );
-      if (res.needsEmailConfirmation) {
-        state = state.copyWith(clearPending: true);
-        return false;
+      try {
+        await service.sendEmailOtp(form.email);
+        return true;
+      } on AuthException catch (e) {
+        final notRegistered =
+            e.code == 'otp_disabled' || e.message.toLowerCase().contains('signups not allowed for otp');
+        if (!notRegistered) rethrow;
       }
-      state = state.copyWith(
-        isLoggedIn: true,
-        isDemo: false,
-        userId: res.userId,
-        clearPending: true,
-      );
-      // Setelah sesi aktif: simpan kota/alamat/dll. lalu muat data server (bila aktif).
-      store.updateProfile(role, (_) => filled);
-      await completeOnboarding();
-      ref.read(syncServiceProvider).refresh();
-      return true;
+      await service.sendEmailOtp(form.email, createUser: true, data: form.metadata);
+      return false;
     } on AuthException catch (e) {
-      throw AuthFailure(_translate(e.message));
-    } catch (e) {
-      if (e is AuthFailure) rethrow;
-      throw const AuthFailure('Pendaftaran gagal. Periksa koneksi internet Anda.');
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
+  }
+
+  /// Daftar langkah 2: cocokkan kode → sesi aktif → simpan data form ke profil → beranda.
+  ///
+  /// Peran mengikuti server: diisi dari form saat akun dibuat dan tidak bisa diubah dari
+  /// aplikasi (trigger `protect_profile_fields`). Untuk email yang sudah terdaftar dengan
+  /// peran lain, hasilnya berbeda dari `form.role`.
+  Future<({AppRole role, bool profileSaved})> verifySignupOtp(SignupForm form, String code) async {
+    final service = ref.read(authServiceProvider);
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+    }
+    final RemoteProfile remote;
+    try {
+      remote = await service.verifyEmailOtp(form.email.trim(), code.trim());
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+
+    final role = remote.role;
+    final sameRole = role == form.role;
+    final household = sameRole && role == AppRole.beneficiary ? form.householdSize : null;
+    var profileSaved = true;
+    try {
+      await service.saveProfileDetails(
+        remote.id,
+        name: form.name,
+        phone: form.phone,
+        city: form.city,
+        address: form.address,
+        householdSize: household,
+      );
+    } catch (_) {
+      profileSaved = false; // sesi tetap aktif; profil bisa dilengkapi dari menu Profil
+    }
+
+    // Profil lokal dibuat baru dari form (tanpa sisa data contoh), id lokal dipertahankan.
+    final store = ref.read(appStoreProvider.notifier);
+    final localId = ref.read(appStoreProvider).profileOf(role).id;
+    store.updateProfile(
+      role,
+      (_) => UserProfile(
+        id: localId,
+        role: role,
+        name: form.name,
+        email: remote.email.isEmpty ? form.email : remote.email,
+        phone: form.phone,
+        city: form.city,
+        address: form.address,
+        bio: remote.bio ?? '',
+        points: remote.points ?? 0,
+        verified: remote.verified ?? false,
+        householdSize: household ?? remote.householdSize ?? 1,
+        // Dipakai `ensureMyUmkm` saat baris toko dibuat (SyncService.refresh).
+        storeName: sameRole && role == AppRole.umkm ? form.storeName : '',
+        openHours: sameRole && role == AppRole.umkm ? form.openHours : '',
+      ),
+      sync: false,
+    );
+    state = state.copyWith(isLoggedIn: true, isDemo: false, role: role, userId: remote.id);
+    await completeOnboarding();
+    ref.read(syncServiceProvider).refresh();
+    return (role: role, profileSaved: profileSaved);
   }
 
   Future<void> resetPassword(String email) async {

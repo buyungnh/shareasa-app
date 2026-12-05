@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 41 test widget & unit
+flutter test                # 43 test widget & unit
 flutter analyze
 ```
 
@@ -25,7 +25,7 @@ Akun demo yang sama juga bisa diketik manual dengan kata sandi `shareasa123`:
 | Mitra UMKM | `warung.ibusari@shareasa.id` |
 | Penerima | `hendra.wijaya@shareasa.id` |
 
-Email lain diproses lewat **Supabase Auth**: daftar, masuk dengan kata sandi atau **kode OTP email** (tombol "Masuk dengan Kode OTP Email"), dan lupa kata sandi.
+Akun sungguhan memakai **Supabase Auth** tanpa kata sandi: **Mulai Sekarang** membuka form Daftar (data diri & tempat tinggal → peran → email), lalu kode OTP dikirim ke email dan setelah kode cocok pengguna langsung masuk. Pengguna lama masuk lewat **Sudah punya akun? Masuk** dengan kode OTP email, atau kata sandi untuk akun yang dibuat sebelum revisi ini.
 
 ## Konfigurasi lingkungan
 
@@ -63,7 +63,7 @@ lib/
 │   ├── state/app_store.dart    satu-satunya tempat data diubah (setara state.js)
 │   └── widgets/                kartu makanan/donasi/permintaan, badge status, tombol notifikasi
 └── features/
-    ├── auth/        AUTH-01..07   splash, onboarding, login, daftar, lupa sandi, pilih peran, setup profil
+    ├── auth/        AUTH-01..05   splash, onboarding, login (sandi / OTP), form daftar + OTP, lupa sandi
     ├── donor/       DON-01..11,20 dasbor, jelajah, detail, status, pelacakan, bukti & e-struk, riwayat
     ├── donation/    DON-05..07    form, ringkasan, konfirmasi donasi
     ├── fidyah/      DON-12..16    info, kalkulator, form bayar, ringkasan, status
@@ -99,7 +99,12 @@ Langkah mengaktifkan data server:
 
 ### Masuk dengan kode OTP email
 
-Tombol **Masuk dengan Kode OTP Email** di halaman Login mengirim kode sekali pakai ke email akun yang **sudah terdaftar** (`signInWithOtp`, `shouldCreateUser: false`), lalu kode dicocokkan dengan `verifyOTP`. Akun baru tetap dibuat lewat **Daftar Sekarang** supaya perannya dipilih. Akun demo `@shareasa.id` tidak memakai OTP.
+Dua jalur memakai kode OTP email (`signInWithOtp` → `verifyOTP`):
+
+- **Daftar** (`/register`): form satu halaman berisi data diri & tempat tinggal, pilihan peran (Donatur / Pembeli Paket, Mitra UMKM / Penjual, Penerima Manfaat), dan email. Kode dikirim dengan `shouldCreateUser: true` dan metadata `nama_lengkap`, `no_hp`, `role`, sehingga trigger `handle_new_user` langsung membuat profil dengan peran yang dipilih. Setelah kode cocok, kota, alamat, dan jumlah anggota keluarga disimpan ke `profiles`; data toko UMKM dipakai saat baris `umkm` dibuat. Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`. Bila email sudah terdaftar, pengguna masuk ke akun tersebut dan perannya tidak berubah.
+- **Masuk** (`/login/otp`): hanya untuk email yang sudah terdaftar (`shouldCreateUser: false`).
+
+Akun demo `@shareasa.id` tidak memakai OTP.
 
 Pengaturan sekali di Supabase Dashboard:
 
@@ -111,9 +116,9 @@ Pengaturan sekali di Supabase Dashboard:
 
 | Area | Status |
 |---|---|
-| 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli |
-| Login / daftar / lupa sandi | ✅ Supabase Auth (+ login demo) |
-| Masuk dengan kode OTP email | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
+| 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli. AUTH-06 (Pilih Peran) dan AUTH-07 (Profil Awal) kini digabung ke form Daftar + OTP |
+| Daftar & masuk dengan kode OTP email | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
+| Masuk dengan kata sandi / lupa sandi | ✅ Supabase Auth, untuk akun lama (+ login demo) |
 | Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
@@ -159,11 +164,11 @@ flutter test
 
 | File | Cakupan |
 |---|---|
-| `test/widget_test.dart` | splash, onboarding, validasi login, login demo 3 peran, daftar → pilih peran |
+| `test/widget_test.dart` | splash, onboarding, validasi login, login demo 3 peran, validasi form daftar & isian per peran |
 | `test/donor_flow_test.dart` | donasi sampai status, kalkulator & pembayaran fidyah, pelacakan, guard peran |
 | `test/umkm_flow_test.dart` | tambah produk + validasi, setujui/tolak permintaan, unggah bukti |
 | `test/beneficiary_flow_test.dart` | permintaan (maks. 3 porsi, kode SHR), konfirmasi terima, logika filter |
 | `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & logout, FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
-| `test/otp_login_test.dart` | masuk dengan OTP email: kirim, validasi, kode salah, jeda kirim ulang, email belum terdaftar, akun demo |
+| `test/otp_login_test.dart` | daftar & masuk dengan OTP email: kirim, kode salah, jeda kirim ulang, peran terkunci, email sudah/belum terdaftar, akun demo |

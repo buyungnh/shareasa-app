@@ -17,7 +17,7 @@ class SplashPage extends ConsumerWidget {
       if (auth.isLoggedIn) {
         context.go(auth.role.homeRoute);
       } else if (auth.onboardingSeen) {
-        context.go('/login');
+        context.go('/register'); // langsung ke form daftar + OTP
       } else {
         context.go('/onboarding');
       }
