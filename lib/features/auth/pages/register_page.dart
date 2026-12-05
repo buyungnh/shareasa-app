@@ -7,20 +7,20 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../state/auth_controller.dart';
-import '../widgets/otp_code_form.dart';
+import 'signup_verify_page.dart';
 
 /// Pilihan peran di form Daftar: (peran, judul, keterangan, ikon, warna kotak ikon).
 const _roleOptions = [
   (
     AppRole.donor,
-    'Donatur / Pembeli Paket',
+    'Pembeli / Donatur',
     'Membeli paket makanan UMKM untuk didonasikan, memantau penyaluran, dan menunaikan fidyah.',
     Icons.card_giftcard_rounded,
     AppColors.tileAmber,
   ),
   (
     AppRole.umkm,
-    'Mitra UMKM / Penjual',
+    'Penjual / Mitra UMKM',
     'Menjual makanan: kelola katalog, ketersediaan porsi, dan permintaan donasi masuk.',
     Icons.storefront_outlined,
     AppColors.tileMint,
@@ -34,8 +34,9 @@ const _roleOptions = [
   ),
 ];
 
-/// AUTH-04 — Daftar: isi data diri & tempat tinggal, pilih peran, isi email,
-/// lalu masukkan kode OTP dari email. Setelah kode cocok, langsung masuk ke beranda peran.
+/// AUTH-04 — Daftar (langkah 1 dari 2): data diri & tempat tinggal, peran, email &
+/// kata sandi. Setelah dikirim, kode OTP dikirim ke email baru dan pengguna lanjut ke
+/// halaman Verifikasi Email (langkah 2, [SignupVerifyPage]).
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
 
@@ -53,18 +54,16 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _hours = TextEditingController();
   final _household = TextEditingController();
   final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
   AppRole? _role;
   String? _roleError;
   bool _agree = false;
   String? _agreeError;
   bool _loading = false;
 
-  /// Form yang kodenya sudah dikirim (langkah 2) — `null` saat masih mengisi form.
-  SignupForm? _pending;
-  int _sends = 0;
-
   /// Akun yang sudah dibuat form ini (per email): peran terkunci di server sejak kode
-  /// pertama, dan penanda pendaftaran dipakai lagi saat kode dikirim ulang.
+  /// pertama, dan penanda pendaftaran dipakai lagi bila form dikirim ulang.
   final _created = <String, ({AppRole role, String signupId})>{};
 
   /// Email yang ternyata sudah punya akun → ditolak langsung di kolom email.
@@ -72,7 +71,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _city, _address, _store, _hours, _household, _email]) {
+    for (final c in [_name, _phone, _city, _address, _store, _hours, _household, _email, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -84,7 +83,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     return SignupForm(
       signupId: _created[email.toLowerCase()]?.signupId ?? SignupForm.newSignupId(),
       role: role,
-      email: _email.text.trim(),
+      email: email,
+      password: _password.text,
       name: _name.text.trim(),
       phone: _phone.text.trim(),
       city: _city.text.trim(),
@@ -95,7 +95,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     );
   }
 
-  Future<void> _send() async {
+  Future<void> _submit() async {
     final valid = _formKey.currentState!.validate();
     final key = _email.text.trim().toLowerCase();
     final locked = _created[key]?.role;
@@ -115,92 +115,44 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     }
 
     final form = _form();
-    final auth = ref.read(authControllerProvider.notifier);
     setState(() => _loading = true);
     try {
-      if (_created.containsKey(key)) {
-        // Akun ini dibuat form ini saat kode pertama → cukup kirim kode baru.
-        await auth.sendLoginOtp(form.email);
-      } else {
-        await auth.sendSignupOtp(form);
-        _created[key] = (role: form.role, signupId: form.signupId);
-      }
-      if (!mounted) return;
-      setState(() {
-        _pending = form;
-        _sends++;
-      });
-      showShToast(context, 'Kode OTP telah dikirim ke ${form.email}.', ToastType.success);
+      await ref.read(authControllerProvider.notifier).startSignup(form);
+      _created[key] = (role: form.role, signupId: form.signupId);
     } on EmailAlreadyRegistered catch (e) {
       _markTaken(key, e);
+      return;
     } on AuthFailure catch (e) {
       if (mounted) showShToast(context, e.message, ToastType.error);
+      return;
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+    if (!mounted) return;
+    showShToast(context, 'Kode OTP telah dikirim ke ${form.email}.', ToastType.success);
+    // Langkah 2: halaman Verifikasi Email. Kembali dengan hasil `taken` bila email
+    // ternyata milik akun lain.
+    final result = await context.push<String>('/register/verify');
+    if (result == SignupVerifyPage.emailTaken) _markTaken(key, const EmailAlreadyRegistered());
   }
 
-  /// Email sudah dipakai akun lain: kembali ke form dan tandai kolom email.
+  /// Email sudah dipakai akun lain: tandai kolom email dan tampilkan galat.
   void _markTaken(String key, AuthFailure e) {
     _taken.add(key);
     _created.remove(key);
     if (!mounted) return;
-    setState(() => _pending = null);
     showShToast(context, e.message, ToastType.error);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _formKey.currentState?.validate());
-  }
-
-  Future<bool> _resend() async {
-    try {
-      await ref.read(authControllerProvider.notifier).sendLoginOtp(_pending!.email);
-      if (mounted) showShToast(context, 'Kode OTP baru telah dikirim.', ToastType.success);
-      return true;
-    } on AuthFailure catch (e) {
-      if (mounted) showShToast(context, e.message, ToastType.error);
-      return false;
-    }
-  }
-
-  Future<void> _verify(String code) async {
-    final form = _pending!;
-    try {
-      final res = await ref.read(authControllerProvider.notifier).verifySignupOtp(form, code);
-      if (!mounted) return;
-      if (!res.profileSaved) {
-        showShToast(
-          context,
-          'Berhasil masuk, tapi alamat belum tersimpan ke server. Lengkapi lagi di menu Profil.',
-          ToastType.warning,
-        );
-      } else {
-        showShToast(context, 'Selamat datang di Shareasa, ${form.name}!', ToastType.success);
-      }
-      context.go(res.role.homeRoute);
-    } on EmailAlreadyRegistered catch (e) {
-      _markTaken(form.email.toLowerCase(), e);
-    } on AuthFailure catch (e) {
-      if (mounted) showShToast(context, e.message, ToastType.error);
-    }
+    _formKey.currentState?.validate();
   }
 
   @override
   Widget build(BuildContext context) {
-    final pending = _pending;
     return Scaffold(
       backgroundColor: AppColors.bgApp,
-      appBar: ShTopBar(title: pending == null ? 'Daftar Shareasa' : 'Verifikasi Email'),
+      appBar: const ShTopBar(title: 'Daftar Shareasa'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: pending == null
-            ? _formView()
-            : OtpCodeForm(
-                key: ValueKey(_sends),
-                email: pending.email,
-                onVerify: _verify,
-                onResend: _resend,
-                onBack: () => setState(() => _pending = null),
-                backLabel: 'Ubah Data Pendaftaran',
-              ),
+        child: _formView(),
       ),
     );
   }
@@ -230,9 +182,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SignupSteps(current: 1),
+          const SizedBox(height: 14),
           Text(
-            'Isi data di bawah, lalu kami kirim kode OTP ke email Anda. Setelah kode dimasukkan, '
-            'Anda langsung masuk ke Shareasa.',
+            'Isi data di bawah. Setelah itu kami kirim kode OTP ke email Anda untuk verifikasi. '
+            'Berikutnya Anda cukup masuk dengan email dan kata sandi.',
             style: AppText.bodySm.secondary,
           ),
           const SizedBox(height: 18),
@@ -343,26 +297,54 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           ],
           const SizedBox(height: 22),
 
-          // ---- 3. Email
-          _heading('3', 'Email untuk Kode OTP'),
+          // ---- 3. Akun. Key: isian peran/pesan galat di atas muncul-hilang; tanpa key,
+          // state kolom di bawah ini dibuat ulang dan pesan validasinya hilang.
+          _heading('3', 'Email & Kata Sandi'),
           ShTextField(
-            // Key: isian peran/pesan galat di atasnya muncul-hilang; tanpa key, state
-            // kolom ini dibuat ulang dan pesan validasinya hilang.
             key: const ValueKey('register-email'),
             label: 'Email',
             controller: _email,
             hint: 'nama@email.com',
-            helper: 'Kode OTP sekali pakai dikirim ke email ini. Satu email hanya untuk satu akun.',
+            helper: 'Kode OTP verifikasi dikirim ke email ini. Satu email hanya untuk satu akun.',
             required: true,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.next,
             validator: Validators.all([
               Validators.required(),
               Validators.email(),
               (v) => _taken.contains((v ?? '').trim().toLowerCase())
                   ? 'Email ini sudah terdaftar. Gunakan email lain.'
                   : null,
+            ]),
+          ),
+          gap,
+          ShTextField(
+            key: const ValueKey('register-password'),
+            label: 'Kata Sandi',
+            controller: _password,
+            hint: 'Minimal 6 karakter',
+            required: true,
+            obscure: true,
+            autofillHints: const [AutofillHints.newPassword],
+            textInputAction: TextInputAction.next,
+            validator: Validators.all([
+              Validators.required(),
+              Validators.minLength(6, 'Kata sandi minimal 6 karakter.'),
+            ]),
+          ),
+          gap,
+          ShTextField(
+            key: const ValueKey('register-confirm'),
+            label: 'Konfirmasi Kata Sandi',
+            controller: _confirm,
+            hint: 'Ulangi kata sandi',
+            required: true,
+            obscure: true,
+            textInputAction: TextInputAction.done,
+            validator: Validators.all([
+              Validators.required(),
+              Validators.matches(() => _password.text),
             ]),
           ),
           const SizedBox(height: 14),
@@ -408,11 +390,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             ),
           const SizedBox(height: 20),
           ShButton(
-            label: 'Kirim Kode OTP ke Email',
-            icon: Icons.mark_email_unread_outlined,
+            label: 'Daftar & Kirim Kode OTP',
+            trailingIcon: Icons.arrow_forward_rounded,
             block: true,
             loading: _loading,
-            onPressed: _send,
+            onPressed: _submit,
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -425,6 +407,61 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Penanda langkah Daftar: 1 Isi Data → 2 Verifikasi Email.
+class SignupSteps extends StatelessWidget {
+  const SignupSteps({super.key, required this.current});
+
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(int n, String label) {
+      final active = n <= current;
+      return Expanded(
+        child: Row(
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? AppColors.forest700 : AppColors.sage100,
+                shape: BoxShape.circle,
+              ),
+              child: n < current
+                  ? const Icon(Icons.check_rounded, size: 14, color: AppColors.white)
+                  : Text(
+                      '$n',
+                      style: AppText.micro.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: active ? AppColors.white : AppColors.forest700,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: (n == current ? AppText.caption.w700 : AppText.caption),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        step(1, 'Isi Data Diri'),
+        const SizedBox(width: 8),
+        step(2, 'Verifikasi Email'),
+      ],
     );
   }
 }

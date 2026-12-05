@@ -10,11 +10,13 @@ import '../../../shared/data/sync_service.dart';
 import '../../../shared/state/app_store.dart';
 import '../services/auth_service.dart';
 
-/// Isian form Daftar (AUTH-04): data diri, peran, dan email yang menunggu kode OTP.
+/// Isian form Daftar (AUTH-04): data diri, peran, email & kata sandi yang menunggu
+/// kode OTP di halaman Verifikasi Email.
 class SignupForm {
   const SignupForm({
     required this.role,
     required this.email,
+    required this.password,
     required this.name,
     required this.phone,
     required this.city,
@@ -36,6 +38,9 @@ class SignupForm {
 
   final AppRole role;
   final String email;
+
+  /// Disimpan ke akun setelah kode cocok (untuk masuk berikutnya dengan email + kata sandi).
+  final String password;
   final String name;
   final String phone;
   final String city;
@@ -64,6 +69,7 @@ class AuthState {
     this.isDemo = false,
     this.onboardingSeen = false,
     this.userId,
+    this.pendingSignup,
   });
 
   final bool isLoggedIn;
@@ -74,12 +80,17 @@ class AuthState {
   final bool onboardingSeen;
   final String? userId;
 
+  /// Form Daftar yang kodenya sudah dikirim, menunggu verifikasi (AUTH-04 → AUTH-04b).
+  final SignupForm? pendingSignup;
+
   AuthState copyWith({
     bool? isLoggedIn,
     AppRole? role,
     bool? isDemo,
     bool? onboardingSeen,
     String? userId,
+    SignupForm? pendingSignup,
+    bool clearPending = false,
   }) =>
       AuthState(
         isLoggedIn: isLoggedIn ?? this.isLoggedIn,
@@ -87,6 +98,7 @@ class AuthState {
         isDemo: isDemo ?? this.isDemo,
         onboardingSeen: onboardingSeen ?? this.onboardingSeen,
         userId: userId ?? this.userId,
+        pendingSignup: clearPending ? null : (pendingSignup ?? this.pendingSignup),
       );
 }
 
@@ -179,42 +191,6 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  /// Langkah 1 masuk OTP: kirim kode ke email akun Supabase yang sudah terdaftar.
-  Future<void> sendLoginOtp(String email) async {
-    if (_isDemoEmail(email)) {
-      throw const AuthFailure('Akun demo tidak memakai kode OTP. Gunakan tombol Masuk Cepat Demo.');
-    }
-    final service = ref.read(authServiceProvider);
-    if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
-    }
-    try {
-      await service.sendEmailOtp(email.trim());
-    } on AuthException catch (e) {
-      throw AuthFailure(_translate(e.message, e.code));
-    } catch (_) {
-      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
-    }
-  }
-
-  /// Langkah 2 masuk OTP: cocokkan kode dari email lalu buka sesi sesuai peran akun.
-  Future<AppRole> verifyLoginOtp(String email, String code) async {
-    final service = ref.read(authServiceProvider);
-    if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
-    }
-    try {
-      final profile = await service.verifyEmailOtp(email.trim(), code.trim());
-      _applyRemoteProfile(profile);
-      await completeOnboarding();
-      return profile.role;
-    } on AuthException catch (e) {
-      throw AuthFailure(_translate(e.message, e.code));
-    } catch (_) {
-      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
-    }
-  }
-
   void loginDemo(AppRole role) {
     state = state.copyWith(isLoggedIn: true, isDemo: true, role: role, onboardingSeen: true);
     ref.read(sharedPreferencesProvider).setBool(_onboardingKey, true);
@@ -230,12 +206,13 @@ class AuthController extends Notifier<AuthState> {
 
   bool _isDemoEmail(String email) => _demoRoleFor(email, MockSeed.demoPassword) != null;
 
-  /// Daftar langkah 1 (AUTH-04): pastikan email belum punya akun, lalu buat akun
-  /// (nama, HP, peran & penanda pendaftaran di metadata) dan kirim kode OTP.
+  /// Daftar langkah 1 (AUTH-04): pastikan email belum dipakai akun lain, buat akun
+  /// (nama, HP, peran & penanda pendaftaran di metadata), kirim kode OTP ke email itu,
+  /// dan simpan isian form untuk halaman Verifikasi Email.
   ///
-  /// Satu email = satu akun: email yang sudah terdaftar ditolak dengan
-  /// [EmailAlreadyRegistered] sebelum ada email yang terkirim (RPC `email_terdaftar`).
-  Future<void> sendSignupOtp(SignupForm form) async {
+  /// Kode OTP hanya untuk email yang belum terdaftar: email yang sudah punya akun ditolak
+  /// dengan [EmailAlreadyRegistered] sebelum ada email terkirim (RPC `email_terdaftar`).
+  Future<void> startSignup(SignupForm form) async {
     if (_isDemoEmail(form.email)) {
       throw const AuthFailure('Email demo tidak bisa dipakai mendaftar. Gunakan email Anda sendiri.');
     }
@@ -246,7 +223,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       // `null` = fungsi cek belum diterapkan; email lama tetap ditolak setelah kode cocok.
       if (await service.isEmailRegistered(form.email) == true) throw const EmailAlreadyRegistered();
-      await service.sendEmailOtp(form.email, createUser: true, data: form.metadata);
+      await service.sendSignupOtp(form.email, form.metadata);
     } on AuthFailure {
       rethrow;
     } on AuthException catch (e) {
@@ -254,13 +231,30 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
+    state = state.copyWith(pendingSignup: form);
   }
 
-  /// Daftar langkah 2: cocokkan kode → sesi aktif → simpan data form ke profil → beranda.
+  /// Kirim ulang kode untuk pendaftaran yang sedang menunggu verifikasi.
+  Future<void> resendSignupOtp() async {
+    final form = state.pendingSignup;
+    if (form == null) throw const AuthFailure('Data pendaftaran tidak ditemukan. Isi form lagi.');
+    try {
+      await ref.read(authServiceProvider).sendSignupOtp(form.email, form.metadata);
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+  }
+
+  /// Daftar langkah 2 (AUTH-04b): cocokkan kode → simpan kata sandi → simpan data form
+  /// ke profil → masuk ke beranda. Berikutnya pengguna masuk dengan email + kata sandi.
   ///
-  /// Bila akun ternyata bukan buatan form ini (tidak membawa `pendaftaran_id` yang sama),
-  /// email itu milik akun lama: sesi langsung ditutup dan [EmailAlreadyRegistered] dilempar.
-  Future<({AppRole role, bool profileSaved})> verifySignupOtp(SignupForm form, String code) async {
+  /// Akun harus buatan pendaftaran ini, atau pendaftaran lama yang kodenya tidak pernah
+  /// dimasukkan. Selain itu email milik akun lain: sesi ditutup, [EmailAlreadyRegistered].
+  Future<({AppRole role, bool profileSaved})> verifySignupOtp(String code) async {
+    final form = state.pendingSignup;
+    if (form == null) throw const AuthFailure('Data pendaftaran tidak ditemukan. Isi form lagi.');
     final service = ref.read(authServiceProvider);
     if (!service.isAvailable) {
       throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
@@ -273,11 +267,26 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
-    if (remote.signupId != form.signupId) {
+
+    Future<void> closeSession() async {
       try {
         await service.signOut();
       } catch (_) {}
+    }
+
+    final unfinishedSignup = remote.signupId != null && !remote.signupDone;
+    if (remote.signupId != form.signupId && !unfinishedSignup) {
+      await closeSession();
       throw const EmailAlreadyRegistered();
+    }
+    try {
+      await service.completeSignup(form.password);
+    } on AuthException catch (e) {
+      await closeSession(); // pendaftaran belum selesai → bisa diulang dengan email yang sama
+      throw AuthFailure(_translate(e.message, e.code));
+    } catch (_) {
+      await closeSession();
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
 
     // Peran diisi server dari form saat akun dibuat (dikunci `protect_profile_fields`).
@@ -321,7 +330,7 @@ class AuthController extends Notifier<AuthState> {
       ),
       sync: false,
     );
-    state = state.copyWith(isLoggedIn: true, isDemo: false, role: role, userId: remote.id);
+    state = state.copyWith(isLoggedIn: true, isDemo: false, role: role, userId: remote.id, clearPending: true);
     await completeOnboarding();
     ref.read(syncServiceProvider).refresh();
     return (role: role, profileSaved: profileSaved);

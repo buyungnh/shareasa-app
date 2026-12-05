@@ -17,6 +17,7 @@ class RemoteProfile {
     this.householdSize,
     this.verified,
     this.signupId,
+    this.signupDone = false,
   });
   final String id;
   final String email;
@@ -34,6 +35,9 @@ class RemoteProfile {
 
   /// `pendaftaran_id` di metadata: penanda form Daftar yang membuat akun ini.
   final String? signupId;
+
+  /// `pendaftaran_selesai`: kode sudah cocok & kata sandi tersimpan.
+  final bool signupDone;
 }
 
 /// Semua akses Supabase Auth & `profiles` dipisah dari UI di sini.
@@ -52,14 +56,12 @@ class AuthService {
     return loadProfile(user);
   }
 
-  /// Kirim kode OTP ke email. Isi email memakai template "Magic Link" Supabase,
-  /// yang harus memuat `{{ .Token }}`.
-  ///
-  /// `createUser: false` (masuk) → hanya akun yang sudah terdaftar.
-  /// `createUser: true` (daftar) → akun dibuat dengan [data] sebagai metadata; trigger
-  /// `handle_new_user` memakai `nama_lengkap`, `no_hp` & `role` untuk baris `profiles`.
-  Future<void> sendEmailOtp(String email, {bool createUser = false, Map<String, dynamic>? data}) =>
-      _client!.auth.signInWithOtp(email: email, shouldCreateUser: createUser, data: data);
+  /// Daftar: kirim kode OTP ke email baru. Isi email memakai template "Magic Link"
+  /// Supabase, yang harus memuat `{{ .Token }}`. Akun dibuat dengan [data] sebagai
+  /// metadata (hanya saat pertama); trigger `handle_new_user` memakai `nama_lengkap`,
+  /// `no_hp` & `role` untuk baris `profiles`. Panggilan ulang = kirim ulang kode.
+  Future<void> sendSignupOtp(String email, Map<String, dynamic> data) =>
+      _client!.auth.signInWithOtp(email: email, shouldCreateUser: true, data: data);
 
   /// `true`/`false` dari RPC `email_terdaftar` (migration 20261205120000).
   /// `null` bila fungsi belum diterapkan di database → pemanggil memakai cek cadangan.
@@ -107,6 +109,15 @@ class AuthService {
       householdSize: (row?['jumlah_keluarga'] as num?)?.toInt(),
       verified: row?['terverifikasi'] as bool?,
       signupId: meta['pendaftaran_id'] as String?,
+      signupDone: meta['pendaftaran_selesai'] == true,
+    );
+  }
+
+  /// Daftar langkah akhir (sesi sudah aktif setelah kode cocok): simpan kata sandi untuk
+  /// masuk berikutnya & tandai pendaftaran selesai (dipakai RPC `email_terdaftar`).
+  Future<void> completeSignup(String password) async {
+    await _client!.auth.updateUser(
+      UserAttributes(password: password, data: {'pendaftaran_selesai': true}),
     );
   }
 

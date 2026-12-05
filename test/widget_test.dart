@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shareasa_app/core/routing/app_router.dart';
 import 'package:shareasa_app/core/routing/role_shell.dart';
 import 'package:shareasa_app/features/auth/state/auth_controller.dart';
 import 'package:shareasa_app/shared/models/models.dart';
@@ -51,19 +52,20 @@ void main() {
   });
 
   testWidgets('Form daftar: validasi & isian menyesuaikan peran', (tester) async {
-    await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
+    final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
     await tapText(tester, 'Sudah punya akun? Masuk');
     await tapText(tester, 'Daftar Sekarang');
     expect(find.text('Daftar Shareasa'), findsOneWidget);
 
-    await tapText(tester, 'Kirim Kode OTP ke Email');
-    expect(find.text('Wajib diisi.'), findsNWidgets(5)); // nama, HP, kota, alamat, email
+    await tapText(tester, 'Daftar & Kirim Kode OTP');
+    // nama, HP, kota, alamat, email, kata sandi, konfirmasi
+    expect(find.text('Wajib diisi.'), findsNWidgets(7));
     expect(find.text('Pilih salah satu peran.'), findsOneWidget);
     expect(find.text('Anda harus menyetujui syarat & ketentuan.'), findsOneWidget);
-    expect(find.text('Verifikasi Email'), findsNothing);
+    expect(c.read(routerProvider).state.matchedLocation, '/register', reason: 'belum lanjut ke verifikasi');
 
     Finder label(String text) => find.textContaining(text, findRichText: true);
-    await tapText(tester, 'Mitra UMKM / Penjual');
+    await tapText(tester, 'Penjual / Mitra UMKM');
     expect(label('Nama Usaha / Warung UMKM'), findsOneWidget);
     expect(label('Jam Operasional'), findsOneWidget);
     expect(find.text('Pilih salah satu peran.'), findsNothing);

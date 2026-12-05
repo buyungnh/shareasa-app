@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 45 test widget & unit
+flutter test                # 44 test widget & unit
 flutter analyze
 ```
 
@@ -25,7 +25,7 @@ Akun demo yang sama juga bisa diketik manual dengan kata sandi `shareasa123`:
 | Mitra UMKM | `warung.ibusari@shareasa.id` |
 | Penerima | `hendra.wijaya@shareasa.id` |
 
-Akun sungguhan memakai **Supabase Auth** tanpa kata sandi: **Mulai Sekarang** membuka form Daftar (data diri & tempat tinggal → peran → email), lalu kode OTP dikirim ke email dan setelah kode cocok pengguna langsung masuk. Pengguna lama masuk lewat **Sudah punya akun? Masuk** dengan kode OTP email, atau kata sandi untuk akun yang dibuat sebelum revisi ini.
+Akun sungguhan memakai **Supabase Auth** seperti aplikasi pada umumnya. **Daftar** ada dua langkah: (1) isi form data diri & tempat tinggal, peran (pembeli / penjual / penerima), email, dan kata sandi; (2) masukkan kode OTP yang dikirim ke email baru itu. Setelah kode cocok pengguna langsung masuk. **Masuk** berikutnya cukup dengan email + kata sandi, tanpa OTP.
 
 ## Konfigurasi lingkungan
 
@@ -63,7 +63,7 @@ lib/
 │   ├── state/app_store.dart    satu-satunya tempat data diubah (setara state.js)
 │   └── widgets/                kartu makanan/donasi/permintaan, badge status, tombol notifikasi
 └── features/
-    ├── auth/        AUTH-01..05   splash, onboarding, login (sandi / OTP), form daftar + OTP, lupa sandi
+    ├── auth/        AUTH-01..05   splash, onboarding, login (email + sandi), daftar 2 langkah (form → OTP), lupa sandi
     ├── donor/       DON-01..11,20 dasbor, jelajah, detail, status, pelacakan, bukti & e-struk, riwayat
     ├── donation/    DON-05..07    form, ringkasan, konfirmasi donasi
     ├── fidyah/      DON-12..16    info, kalkulator, form bayar, ringkasan, status
@@ -93,23 +93,27 @@ Skema yang dibutuhkan ada di [supabase/migrations/20261129120000_shareasa_protot
 
 Langkah mengaktifkan data server:
 
-1. Terapkan kedua migration berurutan (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`): skema utama di atas, lalu [20261205120000_cek_email_terdaftar.sql](supabase/migrations/20261205120000_cek_email_terdaftar.sql) yang hanya menambah fungsi `email_terdaftar`.
+1. Terapkan kedua migration berurutan (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`): skema utama di atas, lalu [20261205130000_email_terdaftar_akun_selesai.sql](supabase/migrations/20261205130000_email_terdaftar_akun_selesai.sql) yang hanya menambah/mengganti fungsi `email_terdaftar`. Versi sebelumnya (`20261205120000_cek_email_terdaftar.sql`) boleh dilewati karena digantikan file ini.
 2. Jalankan aplikasi dengan `--dart-define=USE_MOCK_DATA=false`.
 3. Daftar akun baru per peran. Akun UMKM otomatis dibuatkan baris toko di tabel `umkm`.
 
-### Masuk dengan kode OTP email
+### Daftar dengan verifikasi kode OTP email
 
-Dua jalur memakai kode OTP email (`signInWithOtp` → `verifyOTP`):
+Kode OTP **hanya** dipakai untuk email yang belum terdaftar, saat mendaftar:
 
-- **Daftar** (`/register`): form satu halaman berisi data diri & tempat tinggal, pilihan peran (Donatur / Pembeli Paket, Mitra UMKM / Penjual, Penerima Manfaat), dan email. Kode dikirim dengan `shouldCreateUser: true` dan metadata `nama_lengkap`, `no_hp`, `role`, sehingga trigger `handle_new_user` langsung membuat profil dengan peran yang dipilih. Setelah kode cocok, kota, alamat, dan jumlah anggota keluarga disimpan ke `profiles`; data toko UMKM dipakai saat baris `umkm` dibuat. Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`.
-- **Satu email = satu akun.** Sebelum kode dikirim, form memanggil RPC `email_terdaftar`. Email yang sudah punya akun langsung ditolak di kolom email, dan tidak ada email yang terkirim ke pemilik akun itu. Bila fungsi tersebut belum diterapkan, email lama tetap ditolak setelah kode dicocokkan: akun baru membawa penanda acak `pendaftaran_id` di metadata, jadi akun yang tidak membawa penanda yang sama dianggap akun lama, sesinya langsung ditutup, dan profilnya tidak diubah.
-- **Masuk** (`/login/otp`): hanya untuk email yang sudah terdaftar (`shouldCreateUser: false`).
+1. **Form Daftar** (`/register`): data diri & tempat tinggal, peran (Pembeli / Donatur, Penjual / Mitra UMKM, Penerima Manfaat, dengan isian tambahan per peran), email, kata sandi & konfirmasi. Form memanggil RPC `email_terdaftar`; email yang sudah dipakai akun lain ditolak di kolom email tanpa mengirim apa pun. Bila lolos, `signInWithOtp` (`shouldCreateUser: true`) membuat akun dengan metadata `nama_lengkap`, `no_hp`, `role`, `pendaftaran_id`, sehingga trigger `handle_new_user` langsung membuat profil dengan peran yang dipilih, lalu mengirim kode.
+2. **Verifikasi Email** (`/register/verify`, halaman terpisah): kode dicocokkan dengan `verifyOTP`, kata sandi disimpan dengan `updateUser` (+ `pendaftaran_selesai: true`), lalu kota, alamat, dan jumlah anggota keluarga disimpan ke `profiles`. Data toko UMKM dipakai saat baris `umkm` dibuat.
 
-Akun demo `@shareasa.id` tidak memakai OTP.
+Aturan:
+
+- **Satu email = satu akun.** Bila RPC belum diterapkan, email lama tetap ditolak setelah kode cocok (akun tanpa `pendaftaran_id` yang sama dianggap akun lain, sesinya ditutup, kata sandi & profilnya tidak diubah).
+- Pendaftaran yang kodenya tidak pernah dimasukkan tidak mengunci email: pemilik email bisa mengisi form lagi dan menyelesaikannya.
+- Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`.
+- **Masuk** (`/login`) memakai email + kata sandi, tanpa OTP. Akun demo `@shareasa.id` tidak memakai OTP.
 
 Pengaturan sekali di Supabase Dashboard:
 
-1. **Authentication → Emails → Templates → Magic Link**: ganti subjek menjadi `Kode Masuk Shareasa` dan isinya dengan [supabase/templates/magic_link_otp.html](supabase/templates/magic_link_otp.html). Isi template wajib memuat `{{ .Token }}`. Template bawaan hanya berisi tautan, sehingga email tidak memuat kode.
+1. **Authentication → Emails → Templates → Magic Link**: ganti subjek menjadi `Kode Verifikasi Pendaftaran Shareasa` dan isinya dengan [supabase/templates/magic_link_otp.html](supabase/templates/magic_link_otp.html). Isi template wajib memuat `{{ .Token }}`. Template bawaan hanya berisi tautan, sehingga email tidak memuat kode.
 2. Layanan email bawaan Supabase **hanya mengirim ke email anggota tim organisasi** proyek dan batas kirimnya kecil (beberapa email per jam). Untuk pengguna umum, pasang SMTP sendiri di **Authentication → Emails → SMTP Settings**.
 3. Satu email hanya bisa meminta kode baru setiap 60 detik (aplikasi menampilkan hitung mundur). Panjang kode mengikuti pengaturan proyek (bawaan 6 digit); aplikasi menerima 6–10 digit.
 
@@ -118,8 +122,8 @@ Pengaturan sekali di Supabase Dashboard:
 | Area | Status |
 |---|---|
 | 64 layar prototipe | ✅ Semua dibuat ulang dengan widget Flutter asli. AUTH-06 (Pilih Peran) dan AUTH-07 (Profil Awal) kini digabung ke form Daftar + OTP |
-| Daftar & masuk dengan kode OTP email | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
-| Masuk dengan kata sandi / lupa sandi | ✅ Supabase Auth, untuk akun lama (+ login demo) |
+| Daftar 2 langkah (form → kode OTP email) | ✅ Dibuat & diuji dengan layanan tiruan · 🟡 belum diuji dengan email asli (perlu template Magic Link berisi `{{ .Token }}`) |
+| Masuk (email + kata sandi) / lupa sandi / keluar | ✅ Supabase Auth (+ login demo) |
 | Katalog, donasi, fidyah, permintaan, chat, notifikasi | ✅ Data contoh (demo) & data server Supabase (migration sudah diterapkan 1 Des 2026) |
 | Pembayaran donasi & fidyah | 🟡 **Simulasi** (`status_bayar = 'simulasi'`), belum ada payment gateway |
 | Peta pelacakan (DON-09) | 🟡 Ilustrasi simulasi, bukan GPS sungguhan |
@@ -172,4 +176,4 @@ flutter test
 | `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & keluar (tombol bawah Profil, ikon di kepala Profil, Pengaturan), FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
-| `test/otp_login_test.dart` | daftar & masuk dengan OTP email: kirim, kode salah, jeda kirim ulang, peran terkunci, email sudah terdaftar ditolak (dengan & tanpa RPC), email belum terdaftar, akun demo |
+| `test/signup_otp_test.dart` | daftar 2 langkah: form → halaman verifikasi, kode salah, peran terkunci, kata sandi tersimpan lalu masuk dengan sandi, email terdaftar ditolak (dengan & tanpa RPC), pendaftaran tertunda bisa diulang, akun demo |

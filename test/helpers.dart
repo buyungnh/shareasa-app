@@ -57,6 +57,9 @@ final _verticalScrollable = find.byWidgetPredicate(
 
 /// Gulir (bila perlu) lalu ketuk widget teks pertama yang cocok.
 Future<void> tapText(WidgetTester tester, String text) async {
+  // Selesaikan dulu animasi yang tertunda (mis. gulir otomatis ke kolom yang baru diketik),
+  // supaya tidak menimpa posisi gulir di bawah.
+  await settle(tester);
   final finder = find.text(text);
   final candidates = _verticalScrollable.evaluate().toList();
   if (finder.evaluate().isEmpty && candidates.isNotEmpty) {
@@ -80,7 +83,8 @@ Future<void> tapText(WidgetTester tester, String text) async {
       await scan();
     }
   }
-  await tester.ensureVisible(finder.first);
+  // Gulir ke tengah layar: di tepi atas/bawah target bisa tertutup bilah judul atau toast.
+  await Scrollable.ensureVisible(tester.element(finder.first), alignment: 0.5);
   await settle(tester);
   await tester.tap(finder.first);
   await settle(tester);

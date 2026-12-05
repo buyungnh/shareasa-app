@@ -1,12 +1,13 @@
 <!--
-  Template email "Magic Link" Supabase untuk masuk dengan kode OTP (lihat README → "Masuk dengan kode OTP email").
+  Template email "Magic Link" Supabase untuk kode OTP verifikasi pendaftaran
+  (lihat README → "Daftar dengan verifikasi kode OTP email").
   Tempel di: Dashboard → Authentication → Emails → Templates → Magic Link.
-  Subjek: Kode Masuk Shareasa
+  Subjek: Kode Verifikasi Pendaftaran Shareasa
   `{{ .Token }}` wajib ada; tanpa itu Supabase hanya mengirim tautan dan aplikasi tidak bisa membaca kodenya.
 -->
-<h2 style="color:#245B45">Kode Masuk Shareasa</h2>
+<h2 style="color:#245B45">Verifikasi Email Shareasa</h2>
 <p>Halo,</p>
-<p>Gunakan kode berikut untuk masuk ke aplikasi Shareasa:</p>
+<p>Terima kasih sudah mendaftar di Shareasa. Masukkan kode berikut di aplikasi untuk memverifikasi email dan menyelesaikan pendaftaran:</p>
 <p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:20px 0;color:#1B3A2D">{{ .Token }}</p>
 <p>Kode hanya bisa dipakai sekali. Jangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari tim Shareasa.</p>
-<p>Abaikan email ini jika Anda tidak sedang mencoba masuk.</p>
+<p>Abaikan email ini jika Anda tidak sedang mendaftar di Shareasa.</p>
