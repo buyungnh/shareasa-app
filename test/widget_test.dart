@@ -14,7 +14,7 @@ void main() {
     expect(find.text('Mulai Sekarang'), findsOneWidget);
   });
 
-  testWidgets('Onboarding 3 slide lalu langsung ke form daftar', (tester) async {
+  testWidgets('Onboarding 3 slide lalu ke halaman Masuk', (tester) async {
     await pumpShareasa(tester);
     await tapText(tester, 'Mulai Sekarang');
     expect(find.text('Jembatani Surplus Pangan & Kepedulian'), findsOneWidget);
@@ -24,15 +24,16 @@ void main() {
     expect(find.text('Masuk ke Shareasa'), findsOneWidget);
 
     await tapText(tester, 'Masuk ke Shareasa');
-    expect(find.text('Daftar Shareasa'), findsOneWidget);
+    expect(find.text('Selamat Datang'), findsOneWidget);
   });
 
-  testWidgets('Sudah pernah punya akun di perangkat ini → Mulai Sekarang ke Masuk, bukan form daftar',
-      (tester) async {
-    await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true, 'shareasa_has_account': true});
+  testWidgets('Mulai Sekarang → Masuk; form daftar hanya lewat "Daftar Sekarang"', (tester) async {
+    await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
     await tapText(tester, 'Mulai Sekarang');
     expect(find.text('Selamat Datang'), findsOneWidget);
     expect(find.text('Daftar Shareasa'), findsNothing);
+    await tapText(tester, 'Daftar Sekarang');
+    expect(find.text('Daftar Shareasa'), findsOneWidget);
   });
 
   testWidgets('Validasi login menampilkan pesan galat', (tester) async {

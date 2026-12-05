@@ -68,7 +68,6 @@ class AuthState {
     this.role = AppRole.donor,
     this.isDemo = false,
     this.onboardingSeen = false,
-    this.hasAccount = false,
     this.userId,
     this.pendingSignup,
   });
@@ -79,10 +78,6 @@ class AuthState {
   /// Sesi demo lokal (tombol "Masuk Cepat Demo") — tanpa akun Supabase.
   final bool isDemo;
   final bool onboardingSeen;
-
-  /// Perangkat ini pernah dipakai masuk/mendaftar dengan akun asli → layar pembuka
-  /// langsung ke Masuk, bukan form Daftar.
-  final bool hasAccount;
   final String? userId;
 
   /// Form Daftar yang kodenya sudah dikirim, menunggu verifikasi (AUTH-04 → AUTH-04b).
@@ -93,7 +88,6 @@ class AuthState {
     AppRole? role,
     bool? isDemo,
     bool? onboardingSeen,
-    bool? hasAccount,
     String? userId,
     SignupForm? pendingSignup,
     bool clearPending = false,
@@ -103,7 +97,6 @@ class AuthState {
         role: role ?? this.role,
         isDemo: isDemo ?? this.isDemo,
         onboardingSeen: onboardingSeen ?? this.onboardingSeen,
-        hasAccount: hasAccount ?? this.hasAccount,
         userId: userId ?? this.userId,
         pendingSignup: clearPending ? null : (pendingSignup ?? this.pendingSignup),
       );
@@ -128,20 +121,18 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthC
 
 class AuthController extends Notifier<AuthState> {
   static const _onboardingKey = 'shareasa_onboarding_seen';
-  static const _hasAccountKey = 'shareasa_has_account';
 
   @override
   AuthState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final seen = prefs.getBool(_onboardingKey) ?? false;
-    final hasAccount = prefs.getBool(_hasAccountKey) ?? false;
     final session = ref.read(authServiceProvider).currentSession;
     if (session != null) {
       // Sesi Supabase lama: peran dimuat di belakang layar.
       Future.microtask(() => _restore(session.user));
-      return AuthState(isLoggedIn: true, onboardingSeen: seen, hasAccount: true, userId: session.user.id);
+      return AuthState(isLoggedIn: true, onboardingSeen: seen, userId: session.user.id);
     }
-    return AuthState(onboardingSeen: seen, hasAccount: hasAccount);
+    return AuthState(onboardingSeen: seen);
   }
 
   Future<void> _restore(User user) async {
@@ -172,12 +163,6 @@ class AuthController extends Notifier<AuthState> {
     ref.read(syncServiceProvider).refresh();
   }
 
-  /// Ingat bahwa perangkat ini sudah punya akun (masuk/daftar berhasil).
-  Future<void> _rememberAccount() async {
-    await ref.read(sharedPreferencesProvider).setBool(_hasAccountKey, true);
-    state = state.copyWith(hasAccount: true);
-  }
-
   Future<void> completeOnboarding() async {
     await ref.read(sharedPreferencesProvider).setBool(_onboardingKey, true);
     state = state.copyWith(onboardingSeen: true);
@@ -198,7 +183,6 @@ class AuthController extends Notifier<AuthState> {
       final profile = await service.signIn(email, password);
       _applyRemoteProfile(profile);
       await completeOnboarding();
-      await _rememberAccount();
       return profile.role;
     } on AuthException catch (e) {
       throw AuthFailure(_translate(e.message));
@@ -348,7 +332,6 @@ class AuthController extends Notifier<AuthState> {
     );
     state = state.copyWith(isLoggedIn: true, isDemo: false, role: role, userId: remote.id, clearPending: true);
     await completeOnboarding();
-    await _rememberAccount();
     ref.read(syncServiceProvider).refresh();
     return (role: role, profileSaved: profileSaved);
   }
@@ -383,7 +366,7 @@ class AuthController extends Notifier<AuthState> {
         await ref.read(authServiceProvider).signOut();
       } catch (_) {}
     }
-    state = AuthState(onboardingSeen: state.onboardingSeen, hasAccount: state.hasAccount);
+    state = AuthState(onboardingSeen: state.onboardingSeen);
   }
 
   static String _translate(String msg, [String? code]) {

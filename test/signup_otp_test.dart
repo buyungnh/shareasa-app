@@ -180,7 +180,10 @@ void main() {
   testWidgets('Daftar 2 langkah: form → Verifikasi Email (OTP) → masuk; berikutnya masuk dengan kata sandi',
       (tester) async {
     final (c, fake) = await _start(tester);
+    // Layar pembuka → Masuk; form Daftar hanya lewat "Daftar Sekarang".
     await tapText(tester, 'Mulai Sekarang');
+    expect(_loc(c), '/login');
+    await tapText(tester, 'Daftar Sekarang');
     expect(_loc(c), '/register');
     expect(find.text('Daftar Shareasa'), findsOneWidget);
 
@@ -255,8 +258,7 @@ void main() {
     expect(c.read(authControllerProvider).role, AppRole.beneficiary);
     expect(fake.sent, hasLength(2), reason: 'masuk tidak mengirim kode OTP');
 
-    // Perangkat ingat sudah punya akun: setelah keluar, layar pembuka mengarah ke Masuk.
-    expect(c.read(authControllerProvider).hasAccount, isTrue);
+    // Setelah keluar, layar pembuka mengarah ke Masuk, bukan form daftar.
     await c.read(authControllerProvider.notifier).logout();
     await goTo(tester, c, '/splash');
     await tapText(tester, 'Mulai Sekarang');

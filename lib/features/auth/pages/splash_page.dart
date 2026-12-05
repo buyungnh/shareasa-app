@@ -16,10 +16,10 @@ class SplashPage extends ConsumerWidget {
       final auth = ref.read(authControllerProvider);
       if (auth.isLoggedIn) {
         context.go(auth.role.homeRoute);
-      } else if (auth.hasAccount) {
-        context.go('/login'); // sudah punya akun → cukup masuk, tanpa form
       } else if (auth.onboardingSeen) {
-        context.go('/register'); // belum pernah punya akun → form daftar + OTP
+        // Pengguna lama cukup masuk (email + kata sandi). Form Daftar hanya lewat
+        // tombol "Belum punya akun? Daftar Sekarang" di halaman Masuk.
+        context.go('/login');
       } else {
         context.go('/onboarding');
       }
