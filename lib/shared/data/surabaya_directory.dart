@@ -345,6 +345,15 @@ abstract final class SurabayaDirectory {
 
   static const regions = ['Barat', 'Pusat', 'Selatan', 'Timur', 'Utara'];
 
+  /// 31 kecamatan Kota Surabaya (scope aplikasi: Surabaya saja).
+  static const districts = [
+    'Asemrowo', 'Benowo', 'Bubutan', 'Bulak', 'Dukuh Pakis', 'Gayungan', 'Genteng', 'Gubeng',
+    'Gunung Anyar', 'Jambangan', 'Karang Pilang', 'Kenjeran', 'Krembangan', 'Lakarsantri',
+    'Mulyorejo', 'Pabean Cantian', 'Pakal', 'Rungkut', 'Sambikerep', 'Sawahan', 'Semampir',
+    'Simokerto', 'Sukolilo', 'Sukomanunggal', 'Tambaksari', 'Tandes', 'Tegalsari',
+    'Tenggilis Mejoyo', 'Wiyung', 'Wonocolo', 'Wonokromo',
+  ];
+
   static RecipientInstitution? recipientById(String id) {
     for (final r in recipients) {
       if (r.id == id) return r;

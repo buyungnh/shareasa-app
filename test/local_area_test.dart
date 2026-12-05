@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/core/utils/maps.dart';
+import 'package:shareasa_app/shared/data/surabaya_directory.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
 
@@ -9,10 +10,10 @@ void main() {
   test('Kunci kota dari teks lokasi profil', () {
     expect(AppData.cityKey('Wonokromo, Surabaya'), 'surabaya');
     expect(AppData.cityKey('Surabaya Timur'), 'surabaya');
-    expect(AppData.cityKey('Kota Bandung'), 'bandung');
-    expect(AppData.cityKey('Buahbatu, Bandung'), 'bandung');
+    expect(AppData.cityKey('Kota Malang'), 'malang');
     expect(AppData.cityKey(''), '');
     expect(AppData.cityLabel('wonokromo, surabaya'), 'Surabaya');
+    expect(SurabayaDirectory.districts, hasLength(31));
   });
 
   test('Tautan Google Maps resmi tanpa API key', () {
@@ -25,19 +26,20 @@ void main() {
     expect(GoogleMaps.place('Toko Kurma, Surabaya').queryParameters, {'api': '1', 'query': 'Toko Kurma, Surabaya'});
   });
 
-  testWidgets('Donatur di Surabaya hanya melihat UMKM Surabaya; bila belum ada, tampil pesan & arahan Direktori',
-      (tester) async {
+  testWidgets('Daftar UMKM difilter per kota profil; kota tanpa mitra menampilkan pesan', (tester) async {
     final c = await loginAs(tester, AppRole.donor);
     final data = c.read(appStoreProvider);
-    // Data contoh berlokasi di Bandung.
-    expect(data.productsIn('Buahbatu, Bandung'), isNotEmpty);
-    expect(data.productsIn('Wonokromo, Surabaya'), isEmpty);
+    // Scope aplikasi Surabaya: semua data contoh berlokasi di Surabaya.
+    expect(data.profileOf(AppRole.donor).city, endsWith('Surabaya'));
+    expect(data.umkms.every((u) => u.area.endsWith('Surabaya')), isTrue);
+    expect(data.productsIn('Wonokromo, Surabaya'), isNotEmpty);
+    expect(data.umkmsIn('Surabaya Timur'), data.umkms);
+    expect(data.productsIn('Kota Malang'), isEmpty);
     expect(data.umkmsIn(''), data.umkms, reason: 'tanpa kota → tidak difilter');
+    expect(find.text('Belum Ada Mitra UMKM di Surabaya'), findsNothing);
 
-    c.read(appStoreProvider.notifier).setDonorCity('Wonokromo, Surabaya');
+    c.read(appStoreProvider.notifier).setDonorCity('Kota Malang');
     await settle(tester);
-    expect(find.text('Belum Ada Mitra UMKM di Surabaya'), findsOneWidget);
-    await tapText(tester, 'Lihat Vendor di Direktori');
-    expect(find.text('47 vendor ditemukan'), findsOneWidget);
+    expect(find.text('Belum Ada Mitra UMKM di Malang'), findsOneWidget);
   });
 }

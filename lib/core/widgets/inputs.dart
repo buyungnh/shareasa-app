@@ -168,6 +168,8 @@ class ShDropdown<T> extends StatelessWidget {
     required this.onChanged,
     this.itemLabel,
     this.required = false,
+    this.hint,
+    this.validator,
   });
 
   final String label;
@@ -176,6 +178,8 @@ class ShDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final String Function(T)? itemLabel;
   final bool required;
+  final String? hint;
+  final FormFieldValidator<T>? validator;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +195,8 @@ class ShDropdown<T> extends StatelessWidget {
           style: AppText.body,
           borderRadius: BorderRadius.circular(AppRadius.md),
           dropdownColor: AppColors.white,
-          decoration: shInputDecoration(),
+          decoration: shInputDecoration(hint: hint),
+          validator: validator,
           items: [
             for (final i in items)
               DropdownMenuItem<T>(

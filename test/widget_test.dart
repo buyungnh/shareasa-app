@@ -66,8 +66,9 @@ void main() {
     expect(find.text('Daftar Shareasa'), findsOneWidget);
 
     await tapText(tester, 'Daftar & Kirim Kode OTP');
-    // nama, HP, kota, alamat, email, kata sandi, konfirmasi
-    expect(find.text('Wajib diisi.'), findsNWidgets(7));
+    // nama, HP, alamat, email, kata sandi, konfirmasi + kecamatan (dropdown)
+    expect(find.text('Wajib diisi.'), findsNWidgets(6));
+    expect(find.text('Pilih kecamatan tempat tinggal.'), findsOneWidget);
     expect(find.text('Pilih salah satu peran.'), findsOneWidget);
     expect(find.text('Anda harus menyetujui syarat & ketentuan.'), findsOneWidget);
     expect(c.read(routerProvider).state.matchedLocation, '/register', reason: 'belum lanjut ke verifikasi');

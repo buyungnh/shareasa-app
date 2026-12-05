@@ -145,7 +145,8 @@ Lembaga dan vendor ditandai **belum terverifikasi / belum bergabung**. Vendor be
 
 ## Wilayah pengguna & Google Maps
 
-- **Daftar sesuai kota.** Beranda, katalog, form donasi, dan pilihan UMKM fidyah hanya menampilkan UMKM & paket di kota profil pengguna (mis. "Wonokromo, Surabaya" → Surabaya). Bila belum ada mitra di kota itu, tampil "Belum Ada Mitra UMKM di …" dengan arahan ke Direktori (khusus Surabaya). Donatur bisa mengganti wilayah lewat pil lokasi di beranda (Surabaya Pusat/Utara/Timur/Selatan/Barat atau wilayah Bandung). Per 6 Des 2026 semua UMKM di database masih Bandung/kosong, jadi akun Surabaya belum melihat paket.
+- **Scope: Surabaya saja** (proyek tugas). Form Daftar memilih dari 31 kecamatan Surabaya (disimpan sebagai "<Kecamatan>, Surabaya"), pilihan wilayah donatur hanya Surabaya Pusat/Utara/Timur/Selatan/Barat, dan data contoh (toko, makanan, profil demo) berlokasi di Surabaya.
+- **Daftar sesuai kota.** Beranda, katalog, form donasi, dan pilihan UMKM fidyah hanya menampilkan UMKM & paket di kota profil pengguna. Bila belum ada mitra, tampil "Belum Ada Mitra UMKM di Surabaya" dengan arahan ke vendor di Direktori. Per 6 Des 2026 UMKM di database server masih tercatat Bandung/kosong, jadi akun asli belum melihat paket sampai ada penjual Surabaya yang mendaftar.
 - **Google Maps sungguhan tanpa API key** (`lib/core/utils/maps.dart`, URL resmi `google.com/maps/dir`/`search`): tombol rute di Live Tracking (UMKM → lembaga tujuan), detail lembaga (rute dari lokasi GPS pengguna), detail vendor, detail toko UMKM, dan info pengambilan penerima. Membuka aplikasi Google Maps bila terpasang, atau web Google Maps.
 - **Belum ada:** peta Google di dalam aplikasi (butuh API key + billing Google Cloud) dan lokasi kurir bergerak sungguhan (butuh fitur bagikan GPS dari penjual/relawan). Peta di halaman Live Tracking masih ilustrasi simulasi.
 

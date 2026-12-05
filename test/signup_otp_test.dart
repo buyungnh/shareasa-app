@@ -147,8 +147,8 @@ Future<void> _agree(WidgetTester tester) async {
   await settle(tester);
 }
 
-/// Isi form daftar. Urutan kolom sebelum peran dipilih: nama, HP, kota, alamat,
-/// email, kata sandi, konfirmasi.
+/// Isi form daftar. Urutan kolom teks sebelum peran dipilih: nama, HP, alamat, email,
+/// kata sandi, konfirmasi (kecamatan lewat dropdown).
 Future<Finder> _fillForm(
   WidgetTester tester, {
   required String email,
@@ -159,11 +159,19 @@ Future<Finder> _fillForm(
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), name);
   await tester.enterText(fields.at(1), '081298765432');
-  await tester.enterText(fields.at(2), 'Wonokromo, Surabaya');
-  await tester.enterText(fields.at(3), 'Jl. Raya Darmo No. 10');
-  await tester.enterText(fields.at(4), email);
+  await tester.enterText(fields.at(2), 'Jl. Raya Darmo No. 10');
+  await tester.enterText(fields.at(3), email);
+  await tester.enterText(fields.at(4), password);
   await tester.enterText(fields.at(5), password);
-  await tester.enterText(fields.at(6), password);
+  // Kecamatan Surabaya dipilih dari dropdown.
+  final district = find.byType(DropdownButtonFormField<String>);
+  await settle(tester);
+  await Scrollable.ensureVisible(tester.element(district), alignment: 0.5);
+  await settle(tester);
+  await tester.tap(district);
+  await settle(tester);
+  await tester.tap(find.text('Gubeng').last);
+  await settle(tester);
   await tapText(tester, role);
   return fields;
 }
@@ -183,7 +191,7 @@ void main() {
     expect(fake.sent, isEmpty);
 
     final fields = await _fillForm(tester, email: 'budi@contoh.id', role: 'Penerima Manfaat', name: 'Budi Santoso');
-    await tester.enterText(fields.at(4), '4'); // Jumlah Anggota Keluarga muncul setelah peran dipilih
+    await tester.enterText(fields.at(3), '4'); // Jumlah Anggota Keluarga muncul setelah peran dipilih
     await _agree(tester);
     await tapText(tester, 'Daftar & Kirim Kode OTP');
 
@@ -229,12 +237,12 @@ void main() {
     expect(fake.saved[fake.accounts['budi@contoh.id']!.id], {
       'nama_lengkap': 'Budi Santoso',
       'no_hp': '081298765432',
-      'kota': 'Wonokromo, Surabaya',
+      'kota': 'Gubeng, Surabaya',
       'alamat': 'Jl. Raya Darmo No. 10',
       'jumlah_keluarga': 4,
     });
     final p = c.read(appStoreProvider).profileOf(AppRole.beneficiary);
-    expect((p.name, p.email, p.city, p.householdSize), ('Budi Santoso', 'budi@contoh.id', 'Wonokromo, Surabaya', 4));
+    expect((p.name, p.email, p.city, p.householdSize), ('Budi Santoso', 'budi@contoh.id', 'Gubeng, Surabaya', 4));
 
     // Keluar lalu masuk lagi dengan email + kata sandi, tanpa OTP.
     await c.read(authControllerProvider.notifier).logout();
@@ -265,7 +273,7 @@ void main() {
     expect(find.textContaining('Email demo tidak bisa dipakai mendaftar'), findsOneWidget);
     await _dismissToasts(tester);
 
-    await tester.enterText(fields.at(4), 'akun.lama@contoh.id');
+    await tester.enterText(fields.at(3), 'akun.lama@contoh.id');
     await tapText(tester, 'Daftar & Kirim Kode OTP');
     expect(find.textContaining('Email ini sudah terdaftar. Gunakan email lain untuk akun baru'), findsOneWidget);
     expect(find.text('Email ini sudah terdaftar. Gunakan email lain.'), findsOneWidget, reason: 'galat di kolom email');
@@ -273,12 +281,12 @@ void main() {
     expect(_loc(c), '/register');
     await _dismissToasts(tester);
 
-    await tester.enterText(fields.at(4), 'terlalu.cepat@contoh.id');
+    await tester.enterText(fields.at(3), 'terlalu.cepat@contoh.id');
     await tapText(tester, 'Daftar & Kirim Kode OTP');
     expect(find.text('Tunggu 42 detik sebelum meminta kode baru.'), findsOneWidget);
     await _dismissToasts(tester);
 
-    await tester.enterText(fields.at(4), 'sari.baru@contoh.id');
+    await tester.enterText(fields.at(3), 'sari.baru@contoh.id');
     await tapText(tester, 'Daftar & Kirim Kode OTP');
     expect(fake.created.keys, ['sari.baru@contoh.id']);
     expect(_loc(c), '/register/verify');
@@ -308,7 +316,7 @@ void main() {
     final (c, fake) = await _start(tester);
     await goTo(tester, c, '/register');
     await _fillForm(tester, email: 'tertunda@contoh.id', role: 'Penerima Manfaat');
-    await tester.enterText(find.byType(TextFormField).at(4), '2');
+    await tester.enterText(find.byType(TextFormField).at(3), '2');
     await _agree(tester);
 
     await tapText(tester, 'Daftar & Kirim Kode OTP');

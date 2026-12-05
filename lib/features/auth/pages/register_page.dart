@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
 import '../state/auth_controller.dart';
 import 'signup_verify_page.dart';
@@ -48,7 +49,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _city = TextEditingController();
   final _address = TextEditingController();
   final _store = TextEditingController();
   final _hours = TextEditingController();
@@ -56,6 +56,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  String? _district;
   AppRole? _role;
   String? _roleError;
   bool _agree = false;
@@ -71,7 +72,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _city, _address, _store, _hours, _household, _email, _password, _confirm]) {
+    for (final c in [_name, _phone, _address, _store, _hours, _household, _email, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -87,7 +88,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       password: _password.text,
       name: _name.text.trim(),
       phone: _phone.text.trim(),
-      city: _city.text.trim(),
+      city: '$_district, Surabaya',
       address: _address.text.trim(),
       storeName: role == AppRole.umkm ? _store.text.trim() : '',
       openHours: role == AppRole.umkm ? _hours.text.trim() : '',
@@ -214,13 +215,15 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             validator: Validators.all([Validators.required(), Validators.phone()]),
           ),
           gap,
-          ShTextField(
-            label: 'Kota / Kecamatan Tempat Tinggal',
-            controller: _city,
-            hint: 'Contoh: Rungkut, Surabaya',
+          // Scope aplikasi: Surabaya saja → pilih kecamatan, disimpan sebagai "<Kecamatan>, Surabaya".
+          ShDropdown<String>(
+            label: 'Kecamatan Tempat Tinggal (Surabaya)',
+            value: _district ?? '',
+            items: SurabayaDirectory.districts,
+            hint: 'Pilih kecamatan',
             required: true,
-            textInputAction: TextInputAction.next,
-            validator: Validators.required(),
+            validator: (v) => v == null || v.isEmpty ? 'Pilih kecamatan tempat tinggal.' : null,
+            onChanged: (v) => setState(() => _district = v),
           ),
           gap,
           ShTextField(

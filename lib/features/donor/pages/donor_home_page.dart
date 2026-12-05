@@ -13,17 +13,13 @@ import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
 
-/// Pilihan wilayah donatur. Daftar paket di beranda dan katalog hanya dari UMKM di kota yang dipilih.
+/// Pilihan wilayah donatur (scope aplikasi: Surabaya saja).
 const donorCities = [
   'Surabaya Pusat',
   'Surabaya Utara',
   'Surabaya Timur',
   'Surabaya Selatan',
   'Surabaya Barat',
-  'Buahbatu, Bandung',
-  'Lengkong, Bandung',
-  'Bojongsoang, Bandung',
-  'Dago, Bandung',
 ];
 
 /// DON-01 — Dasbor Donatur.
