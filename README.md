@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 45 test widget & unit
+flutter test                # 48 test widget & unit
 flutter analyze
 ```
 
@@ -143,6 +143,12 @@ Dibuka lewat kartu "Lembaga Penerima Surabaya" di beranda donatur atau menu **Di
 
 Lembaga dan vendor ditandai **belum terverifikasi / belum bergabung**. Vendor belum punya akun dan produk di aplikasi, jadi belum bisa menerima pesanan.
 
+## Wilayah pengguna & Google Maps
+
+- **Daftar sesuai kota.** Beranda, katalog, form donasi, dan pilihan UMKM fidyah hanya menampilkan UMKM & paket di kota profil pengguna (mis. "Wonokromo, Surabaya" → Surabaya). Bila belum ada mitra di kota itu, tampil "Belum Ada Mitra UMKM di …" dengan arahan ke Direktori (khusus Surabaya). Donatur bisa mengganti wilayah lewat pil lokasi di beranda (Surabaya Pusat/Utara/Timur/Selatan/Barat atau wilayah Bandung). Per 6 Des 2026 semua UMKM di database masih Bandung/kosong, jadi akun Surabaya belum melihat paket.
+- **Google Maps sungguhan tanpa API key** (`lib/core/utils/maps.dart`, URL resmi `google.com/maps/dir`/`search`): tombol rute di Live Tracking (UMKM → lembaga tujuan), detail lembaga (rute dari lokasi GPS pengguna), detail vendor, detail toko UMKM, dan info pengambilan penerima. Membuka aplikasi Google Maps bila terpasang, atau web Google Maps.
+- **Belum ada:** peta Google di dalam aplikasi (butuh API key + billing Google Cloud) dan lokasi kurir bergerak sungguhan (butuh fitur bagikan GPS dari penjual/relawan). Peta di halaman Live Tracking masih ilustrasi simulasi.
+
 ## Keputusan bisnis yang belum dikonfirmasi
 
 Nilai-nilai berikut diambil dari prototipe dan **ditandai di aplikasi** sebagai belum diverifikasi. Mohon dikonfirmasi kelompok sebelum dipakai untuk transaksi nyata:
@@ -178,3 +184,4 @@ flutter test
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
 | `test/signup_otp_test.dart` | daftar 2 langkah: form → halaman verifikasi, kode salah, peran terkunci, kata sandi tersimpan lalu masuk dengan sandi, email terdaftar ditolak (dengan & tanpa RPC), pendaftaran tertunda bisa diulang, akun demo |
+| `test/local_area_test.dart` | kunci kota, tautan Google Maps, filter UMKM per kota & arahan Direktori |

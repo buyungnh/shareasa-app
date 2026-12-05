@@ -65,6 +65,37 @@ class AppData {
   /// ID UMKM milik akun UMKM yang sedang login.
   String get myUmkmId => profiles[AppRole.umkm]?.umkmId ?? 'umkm-01';
 
+  /// Kunci kota dari teks lokasi: "Wonokromo, Surabaya" → "surabaya",
+  /// "Surabaya Timur" → "surabaya", "Kota Bandung" → "bandung". Kosong bila tidak diisi.
+  static String cityKey(String location) {
+    var c = location.split(',').last.trim().toLowerCase();
+    c = c.replaceFirst(RegExp(r'^(kota|kab\.?|kabupaten)\s+'), '');
+    c = c.replaceFirst(RegExp(r'\s+(pusat|utara|timur|selatan|barat)$'), '');
+    return c;
+  }
+
+  /// UMKM di kota yang sama dengan [location] (mis. kota profil pengguna).
+  /// Lokasi kosong → semua UMKM (tanpa filter).
+  List<Umkm> umkmsIn(String location) {
+    final key = cityKey(location);
+    if (key.isEmpty) return umkms;
+    return umkms
+        .where((u) => cityKey(u.area) == key || u.address.toLowerCase().contains(key))
+        .toList();
+  }
+
+  /// Produk milik UMKM di kota yang sama dengan [location].
+  List<FoodProduct> productsIn(String location) {
+    final ids = {for (final u in umkmsIn(location)) u.id};
+    return products.where((p) => ids.contains(p.umkmId)).toList();
+  }
+
+  /// Nama kota untuk ditampilkan: "wonokromo, surabaya" → "Surabaya".
+  static String cityLabel(String location) {
+    final key = cityKey(location);
+    return key.isEmpty ? '' : key.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
+  }
+
   Umkm? umkmById(String? id) => _firstWhere(umkms, (u) => u.id == id);
   FoodProduct? foodById(String? id) => _firstWhere(products, (p) => p.id == id);
   Donation? donationById(String? id) => _firstWhere(donations, (d) => d.id == id);
@@ -278,7 +309,7 @@ class AppStore extends Notifier<AppData> {
     final donor = state.profileOf(AppRole.donor);
     final id = _txCode('DON');
     final total = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
-    final umkmName = isDirect ? 'Posko Shareasa Bandung' : (umkm?.name ?? '-');
+    final umkmName = isDirect ? 'Posko Shareasa ${AppData.cityLabel(donor.city)}'.trim() : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
     final target = SurabayaDirectory.recipientById(d.targetRecipientId);
 
@@ -466,7 +497,7 @@ class AppStore extends Notifier<AppData> {
   static const _locMap = {
     DonationStatus.pending: (0, 'Menunggu Konfirmasi', 'Estimasi 40 menit'),
     DonationStatus.accepted: (1, 'Sedang Dikemas', 'Estimasi 30 menit'),
-    DonationStatus.preparing: (2, 'Jl. Terusan Buahbatu (Relawan Menuju Posko)', 'Estimasi 15 menit'),
+    DonationStatus.preparing: (2, 'Relawan Menuju Posko', 'Estimasi 15 menit'),
     DonationStatus.ready: (3, 'Simpang Bojongsoang (400 m dari Titik Salur)', 'Estimasi 5 menit'),
     DonationStatus.completed: (4, 'Tiba di Titik Penyaluran Penerima Manfaat', 'Sudah Tersalurkan'),
   };
@@ -519,7 +550,10 @@ class AppStore extends Notifier<AppData> {
             photo: d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg',
             receivedBy: 'Koordinator Posko Penerima Manfaat',
             deliveredAt: 'Baru saja',
-            location: '${d.liveTracking?.destinationLabel ?? 'Posko Penerima Manfaat'}, Bandung',
+            location: [
+              d.liveTracking?.destinationLabel ?? 'Posko Penerima Manfaat',
+              AppData.cityLabel(state.profileOf(AppRole.donor).city),
+            ].where((s) => s.isNotEmpty).join(', '),
             note:
                 'Alhamdulillah ${d.portions} porsi ${d.foodName} telah disalurkan dengan baik dan diterima langsung oleh penerima manfaat.',
             verifiedCode: 'VER-${d.id.substring(d.id.length - 3)}',

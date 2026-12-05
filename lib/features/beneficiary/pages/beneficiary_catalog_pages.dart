@@ -7,6 +7,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/local_area.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
@@ -14,9 +15,10 @@ import '../../donor/pages/donor_discover_page.dart' show foodCategoryChips;
 import '../../donor/pages/donor_home_page.dart' show OverlayBanner;
 
 /// `getFilteredFoods()` prototipe — hanya makanan aktif dengan stok > 0.
+/// Hanya dari UMKM di kota profil penerima.
 List<FoodProduct> filterBeneficiaryFoods(AppData data, BeneficiaryFilters f) {
   double dist(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm ?? 9;
-  var list = data.products.where((p) => p.isClaimable).toList();
+  var list = data.productsIn(data.profileOf(AppRole.beneficiary).city).where((p) => p.isClaimable).toList();
   if (f.category != 'Semua') list = list.where((p) => p.category == f.category).toList();
   if (f.dietary != 'Semua') list = list.where((p) => p.dietary == f.dietary).toList();
   list = list.where((p) => dist(p) <= f.maxDistance).toList();
@@ -53,7 +55,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
     final store = ref.read(appStoreProvider.notifier);
     final prof = data.profileOf(AppRole.beneficiary);
     final active = myRequests(data).where((r) => r.isActive).firstOrNull;
-    final available = data.products.where((p) => p.isClaimable).toList();
+    final available = data.productsIn(prof.city).where((p) => p.isClaimable).toList();
     final nameParts = prof.name.split(' ');
     final greetName = nameParts.length > 1 && (nameParts.first == 'Bapak' || nameParts.first == 'Ibu')
         ? nameParts[1]
@@ -221,7 +223,12 @@ class BeneficiaryHomePage extends ConsumerWidget {
               ],
             ),
           ),
-          if (available.isEmpty)
+          if (data.umkmsIn(prof.city).isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: NoLocalUmkmBox(location: prof.city),
+            )
+          else if (available.isEmpty)
             const StateBox(
               icon: Icons.restaurant_rounded,
               title: 'Belum Ada Makanan',
@@ -251,7 +258,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SectionHeader(title: 'Mitra UMKM Terdekat'),
-                for (final u in ([...data.umkms]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm))).take(2)) ...[
+                for (final u in ([...data.umkmsIn(prof.city)]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm))).take(2)) ...[
                   OverlayBanner(
                     image: u.image,
                     badge: '${u.distanceKm} km · ${u.category}',
@@ -322,7 +329,12 @@ class BeneficiaryCatalogPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (list.isEmpty)
+          if (data.umkmsIn(data.profileOf(AppRole.beneficiary).city).isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: NoLocalUmkmBox(location: data.profileOf(AppRole.beneficiary).city),
+            )
+          else if (list.isEmpty)
             StateBox(
               icon: Icons.restaurant_rounded,
               title: 'Tidak Ada Makanan Sesuai Filter',

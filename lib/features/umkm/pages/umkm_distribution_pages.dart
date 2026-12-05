@@ -726,7 +726,7 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
           ShTextField(
             label: 'Nama Penerima / Koordinator',
             controller: _by,
-            hint: 'Contoh: Koordinator Posko Buahbatu (Bpk. Darto)',
+            hint: 'Contoh: Koordinator Posko Rungkut (Bpk. Darto)',
             required: true,
             validator: Validators.required(),
           ),
@@ -734,7 +734,7 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
           ShTextField(
             label: 'Lokasi Penyerahan',
             controller: _loc,
-            hint: 'Contoh: Posko Berbagi Buahbatu, Bandung',
+            hint: 'Contoh: Posko Berbagi Rungkut, Surabaya',
             required: true,
             validator: Validators.required(),
           ),

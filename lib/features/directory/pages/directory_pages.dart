@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
@@ -401,6 +402,13 @@ class RecipientDetailPage extends ConsumerWidget {
                     child: Text(r.coords, style: AppText.bodySm.w700.forest),
                   ),
                 ),
+                const SizedBox(height: 12),
+                // Rute dari lokasi pengguna saat ini (GPS) ke koordinat lembaga.
+                GoogleMapsButton(
+                  uri: GoogleMaps.route(destination: GoogleMaps.coords(r.lat, r.lng)),
+                  label: 'Rute ke Sini (Google Maps)',
+                  small: true,
+                ),
               ],
             ),
           ),
@@ -514,6 +522,8 @@ class VendorDetailPage extends StatelessWidget {
                     const StatusBadge('Calon mitra · belum bergabung', tone: BadgeTone.neutral),
                   ],
                 ),
+                const SizedBox(height: 12),
+                GoogleMapsButton(uri: GoogleMaps.place('${v.name}, Surabaya'), label: 'Cari di Google Maps', small: true),
               ],
             ),
           ),

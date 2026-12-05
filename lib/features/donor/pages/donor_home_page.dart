@@ -8,11 +8,23 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/local_area.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
 
-const donorCities = ['Buahbatu, Bandung', 'Lengkong, Bandung', 'Bojongsoang, Bandung', 'Dago, Bandung'];
+/// Pilihan wilayah donatur. Daftar paket di beranda dan katalog hanya dari UMKM di kota yang dipilih.
+const donorCities = [
+  'Surabaya Pusat',
+  'Surabaya Utara',
+  'Surabaya Timur',
+  'Surabaya Selatan',
+  'Surabaya Barat',
+  'Buahbatu, Bandung',
+  'Lengkong, Bandung',
+  'Bojongsoang, Bandung',
+  'Dago, Bandung',
+];
 
 /// DON-01 — Dasbor Donatur.
 class DonorHomePage extends ConsumerWidget {
@@ -25,14 +37,15 @@ class DonorHomePage extends ConsumerWidget {
     final prof = data.profileOf(AppRole.donor);
     final totalDonated = data.donations.fold<int>(0, (s, d) => s + d.totalAmount);
     final active = data.donations.where((d) => d.isActive).firstOrNull;
-    final foods = data.products.where((p) => p.isAvailable).toList();
+    // Hanya paket dari UMKM di kota profil donatur.
+    final foods = data.productsIn(prof.city).where((p) => p.isAvailable).toList();
 
     void pickCity() => showShSheet<void>(
           context,
           title: 'Pilih Wilayah Penyaluran',
           builder: (ctx) => Column(
             children: [
-              for (final c in donorCities) ...[
+              for (final c in [if (!donorCities.contains(prof.city) && prof.city.isNotEmpty) prof.city, ...donorCities]) ...[
                 OptionCard(
                   selected: c == prof.city,
                   title: c,
@@ -227,6 +240,12 @@ class DonorHomePage extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (foods.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: NoLocalUmkmBox(location: prof.city),
+                )
+              else
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),

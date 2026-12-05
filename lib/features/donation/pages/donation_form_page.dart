@@ -82,7 +82,8 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
     final data = ref.watch(appStoreProvider);
     final store = ref.read(appStoreProvider.notifier);
     final draft = data.donationDraft;
-    final foods = data.products.where((p) => p.isAvailable).toList();
+    // Paket dari UMKM di kota donatur.
+    final foods = data.productsIn(data.profileOf(AppRole.donor).city).where((p) => p.isAvailable).toList();
     final selected = data.foodById(draft.foodId) ?? (foods.isEmpty ? null : foods.first);
     final isDirect = draft.mode == DonationMode.directFood;
     final total = isDirect ? 0 : (selected?.pricePerPortion ?? 0) * draft.portions;

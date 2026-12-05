@@ -375,7 +375,13 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
             ShDropdown<String>(
               label: 'Mitra UMKM Penyalur',
               value: f.umkmId,
-              items: [for (final u in data.umkms) u.id],
+              // UMKM di kota donatur; bila belum ada, semua UMKM agar fidyah tetap bisa disalurkan.
+              items: [
+                for (final u in (data.umkmsIn(data.profileOf(AppRole.donor).city).isEmpty
+                    ? data.umkms
+                    : data.umkmsIn(data.profileOf(AppRole.donor).city)))
+                  u.id,
+              ],
               itemLabel: (id) {
                 final u = data.umkmById(id)!;
                 return '${u.name} (${u.area})';

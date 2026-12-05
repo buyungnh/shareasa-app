@@ -3,13 +3,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
 import '../widgets/live_map.dart';
+
+/// Rute Google Maps: asal = alamat UMKM penyalur, tujuan = koordinat lembaga tujuan
+/// (Direktori Surabaya). Tanpa lembaga tujuan → menuju alamat UMKM dari lokasi pengguna.
+Uri _routeUri(AppData data, Donation d) {
+  final umkm = data.umkmById(d.umkmId);
+  final umkmAddress = umkm == null ? d.umkmName : '${umkm.name}, ${umkm.address}, ${umkm.area}';
+  final target = SurabayaDirectory.recipientById(d.targetRecipientId);
+  if (target != null) {
+    return GoogleMaps.route(origin: umkmAddress, destination: GoogleMaps.coords(target.lat, target.lng));
+  }
+  return GoogleMaps.route(destination: umkmAddress);
+}
 
 /// DON-09 — Live Tracking Donasi (peta simulasi + linimasa).
 class DonationTrackingPage extends ConsumerWidget {
@@ -181,6 +195,9 @@ class DonationTrackingPage extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      // Rute sungguhan di Google Maps (tanpa API key): dari UMKM ke lembaga tujuan.
+                      GoogleMapsButton(uri: _routeUri(ref.read(appStoreProvider), d), small: true, label: 'Lihat Rute di Google Maps'),
                     ],
                   ),
                 ),

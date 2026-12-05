@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
@@ -107,6 +108,12 @@ class UmkmDetailPage extends ConsumerWidget {
                       KvRow(label: 'Alamat', value: umkm.address),
                       KvRow(label: 'Jam Operasional', value: umkm.openHours),
                       KvRow(label: 'Kontak', value: umkm.phone, last: true),
+                      const SizedBox(height: 12),
+                      GoogleMapsButton(
+                        uri: GoogleMaps.route(destination: '${umkm.name}, ${umkm.address}, ${umkm.area}'),
+                        label: 'Rute ke Toko (Google Maps)',
+                        small: true,
+                      ),
                     ],
                   ),
                 ),

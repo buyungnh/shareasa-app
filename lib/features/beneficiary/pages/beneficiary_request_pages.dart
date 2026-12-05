@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
@@ -522,6 +523,13 @@ class PickupInfoPage extends ConsumerWidget {
                 KvRow(label: 'Mitra UMKM', value: r.umkmName),
                 KvRow(label: 'Alamat', value: r.umkmAddress),
                 KvRow(label: 'Slot Waktu', value: r.pickupSlot, last: true),
+                const SizedBox(height: 12),
+                // Rute dari lokasi penerima saat ini (GPS) ke tempat pengambilan.
+                GoogleMapsButton(
+                  uri: GoogleMaps.route(destination: '${r.umkmName}, ${r.umkmAddress}'),
+                  label: 'Rute Pengambilan (Google Maps)',
+                  small: true,
+                ),
               ],
             ),
           ),

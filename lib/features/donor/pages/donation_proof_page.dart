@@ -35,7 +35,7 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
         photo: d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg',
         receivedBy: 'Koordinator Penerima Manfaat',
         deliveredAt: d.createdAt,
-        location: '${d.umkmName}, Bandung',
+        location: d.umkmName,
         note: '${d.portions} porsi telah diserahkan kepada penerima manfaat.',
         verifiedCode: 'VER-${d.id.substring(d.id.length - 3)}',
       );

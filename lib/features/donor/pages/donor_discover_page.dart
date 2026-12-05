@@ -6,12 +6,14 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
+import '../../../shared/widgets/local_area.dart';
 
 const foodCategoryChips = ['Semua', 'Nasi Box', 'Sayur & Lauk', 'Roti & Kue', 'Sarapan'];
 
 /// Filter & urutkan katalog donatur — dipisah agar bisa dites.
+/// Hanya paket dari UMKM di kota profil donatur.
 List<FoodProduct> filterDonorFoods(AppData data, DonorFilters f) {
-  var list = data.products.where((p) => p.isAvailable).toList();
+  var list = data.productsIn(data.profileOf(AppRole.donor).city).where((p) => p.isAvailable).toList();
   if (f.category != 'Semua') list = list.where((p) => p.category == f.category).toList();
   final q = f.query.trim().toLowerCase();
   if (q.isNotEmpty) {
@@ -99,7 +101,12 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
             ],
           ),
           const SizedBox(height: 12),
-          if (list.isEmpty)
+          if (data.productsIn(data.profileOf(AppRole.donor).city).isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: NoLocalUmkmBox(location: data.profileOf(AppRole.donor).city),
+            )
+          else if (list.isEmpty)
             StateBox(
               icon: Icons.search_rounded,
               title: 'Paket Tidak Ditemukan',

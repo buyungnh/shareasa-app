@@ -70,7 +70,7 @@ class _LiveMapPainter extends CustomPainter {
     road(const Offset(248, 0), const Offset(236, 215), 8);
     road(const Offset(0, 172), const Offset(360, 154), 7);
 
-    _label(canvas, 'Jl. Terusan Buahbatu', const Offset(148, 72), AppColors.brown600, 8.5);
+    _label(canvas, 'Rute Pengantaran', const Offset(148, 72), AppColors.brown600, 8.5);
     _label(canvas, 'Area Posko', const Offset(258, 139), AppColors.sage500, 8);
 
     // Rute rencana (putus-putus).
