@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,10 +19,20 @@ class SignupForm {
     required this.phone,
     required this.city,
     required this.address,
+    required this.signupId,
     this.storeName = '',
     this.openHours = '',
     this.householdSize = 1,
   });
+
+  /// Penanda acak per pendaftaran, disimpan di metadata akun baru (`pendaftaran_id`).
+  /// Setelah kode cocok, akun yang tidak membawa penanda ini berarti akun lama.
+  final String signupId;
+
+  static String newSignupId() {
+    final r = Random.secure();
+    return List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
 
   final AppRole role;
   final String email;
@@ -37,7 +49,12 @@ class SignupForm {
   final int householdSize;
 
   /// Metadata akun baru → trigger `handle_new_user` mengisi `profiles` (termasuk peran).
-  Map<String, dynamic> get metadata => {'nama_lengkap': name, 'no_hp': phone, 'role': role.dbValue};
+  Map<String, dynamic> get metadata => {
+        'nama_lengkap': name,
+        'no_hp': phone,
+        'role': role.dbValue,
+        'pendaftaran_id': signupId,
+      };
 }
 
 class AuthState {
@@ -79,6 +96,13 @@ class AuthFailure implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+/// Form Daftar memakai email yang sudah punya akun (satu email = satu akun).
+class EmailAlreadyRegistered extends AuthFailure {
+  const EmailAlreadyRegistered()
+      : super('Email ini sudah terdaftar. Gunakan email lain untuk akun baru, '
+            'atau masuk lewat "Sudah punya akun? Masuk".');
 }
 
 final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
@@ -206,11 +230,12 @@ class AuthController extends Notifier<AuthState> {
 
   bool _isDemoEmail(String email) => _demoRoleFor(email, MockSeed.demoPassword) != null;
 
-  /// Daftar langkah 1 (AUTH-04): kirim kode OTP ke email dari form.
+  /// Daftar langkah 1 (AUTH-04): pastikan email belum punya akun, lalu buat akun
+  /// (nama, HP, peran & penanda pendaftaran di metadata) dan kirim kode OTP.
   ///
-  /// Email yang sudah punya akun → kode masuk dikirim, hasil `true`.
-  /// Email baru → akun dibuat dengan nama, HP & peran dari form, lalu kode dikirim, hasil `false`.
-  Future<bool> sendSignupOtp(SignupForm form) async {
+  /// Satu email = satu akun: email yang sudah terdaftar ditolak dengan
+  /// [EmailAlreadyRegistered] sebelum ada email yang terkirim (RPC `email_terdaftar`).
+  Future<void> sendSignupOtp(SignupForm form) async {
     if (_isDemoEmail(form.email)) {
       throw const AuthFailure('Email demo tidak bisa dipakai mendaftar. Gunakan email Anda sendiri.');
     }
@@ -219,16 +244,11 @@ class AuthController extends Notifier<AuthState> {
       throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
     }
     try {
-      try {
-        await service.sendEmailOtp(form.email);
-        return true;
-      } on AuthException catch (e) {
-        final notRegistered =
-            e.code == 'otp_disabled' || e.message.toLowerCase().contains('signups not allowed for otp');
-        if (!notRegistered) rethrow;
-      }
+      // `null` = fungsi cek belum diterapkan; email lama tetap ditolak setelah kode cocok.
+      if (await service.isEmailRegistered(form.email) == true) throw const EmailAlreadyRegistered();
       await service.sendEmailOtp(form.email, createUser: true, data: form.metadata);
-      return false;
+    } on AuthFailure {
+      rethrow;
     } on AuthException catch (e) {
       throw AuthFailure(_translate(e.message, e.code));
     } catch (_) {
@@ -238,9 +258,8 @@ class AuthController extends Notifier<AuthState> {
 
   /// Daftar langkah 2: cocokkan kode → sesi aktif → simpan data form ke profil → beranda.
   ///
-  /// Peran mengikuti server: diisi dari form saat akun dibuat dan tidak bisa diubah dari
-  /// aplikasi (trigger `protect_profile_fields`). Untuk email yang sudah terdaftar dengan
-  /// peran lain, hasilnya berbeda dari `form.role`.
+  /// Bila akun ternyata bukan buatan form ini (tidak membawa `pendaftaran_id` yang sama),
+  /// email itu milik akun lama: sesi langsung ditutup dan [EmailAlreadyRegistered] dilempar.
   Future<({AppRole role, bool profileSaved})> verifySignupOtp(SignupForm form, String code) async {
     final service = ref.read(authServiceProvider);
     if (!service.isAvailable) {
@@ -254,7 +273,14 @@ class AuthController extends Notifier<AuthState> {
     } catch (_) {
       throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
     }
+    if (remote.signupId != form.signupId) {
+      try {
+        await service.signOut();
+      } catch (_) {}
+      throw const EmailAlreadyRegistered();
+    }
 
+    // Peran diisi server dari form saat akun dibuat (dikunci `protect_profile_fields`).
     final role = remote.role;
     final sameRole = role == form.role;
     final household = sameRole && role == AppRole.beneficiary ? form.householdSize : null;

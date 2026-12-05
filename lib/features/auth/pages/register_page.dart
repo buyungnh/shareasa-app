@@ -63,11 +63,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   SignupForm? _pending;
   int _sends = 0;
 
-  /// Per email di sesi ini: apakah sudah punya akun sebelum form ini dikirim.
-  final _existing = <String, bool>{};
+  /// Akun yang sudah dibuat form ini (per email): peran terkunci di server sejak kode
+  /// pertama, dan penanda pendaftaran dipakai lagi saat kode dikirim ulang.
+  final _created = <String, ({AppRole role, String signupId})>{};
 
-  /// Peran akun yang dibuat lewat form ini; terkunci di server sejak kode pertama.
-  final _createdRole = <String, AppRole>{};
+  /// Email yang ternyata sudah punya akun → ditolak langsung di kolom email.
+  final _taken = <String>{};
 
   @override
   void dispose() {
@@ -79,7 +80,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   SignupForm _form() {
     final role = _role!;
+    final email = _email.text.trim();
     return SignupForm(
+      signupId: _created[email.toLowerCase()]?.signupId ?? SignupForm.newSignupId(),
       role: role,
       email: _email.text.trim(),
       name: _name.text.trim(),
@@ -95,7 +98,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   Future<void> _send() async {
     final valid = _formKey.currentState!.validate();
     final key = _email.text.trim().toLowerCase();
-    final locked = _createdRole[key];
+    final locked = _created[key]?.role;
     setState(() {
       _roleError = switch (_role) {
         null => 'Pilih salah satu peran.',
@@ -115,13 +118,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     final auth = ref.read(authControllerProvider.notifier);
     setState(() => _loading = true);
     try {
-      if (_existing.containsKey(key)) {
-        // Akun sudah ada (dibuat saat kode pertama dikirim) → cukup kirim kode baru.
+      if (_created.containsKey(key)) {
+        // Akun ini dibuat form ini saat kode pertama → cukup kirim kode baru.
         await auth.sendLoginOtp(form.email);
       } else {
-        final existing = await auth.sendSignupOtp(form);
-        _existing[key] = existing;
-        if (!existing) _createdRole[key] = form.role;
+        await auth.sendSignupOtp(form);
+        _created[key] = (role: form.role, signupId: form.signupId);
       }
       if (!mounted) return;
       setState(() {
@@ -129,11 +131,23 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         _sends++;
       });
       showShToast(context, 'Kode OTP telah dikirim ke ${form.email}.', ToastType.success);
+    } on EmailAlreadyRegistered catch (e) {
+      _markTaken(key, e);
     } on AuthFailure catch (e) {
       if (mounted) showShToast(context, e.message, ToastType.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Email sudah dipakai akun lain: kembali ke form dan tandai kolom email.
+  void _markTaken(String key, AuthFailure e) {
+    _taken.add(key);
+    _created.remove(key);
+    if (!mounted) return;
+    setState(() => _pending = null);
+    showShToast(context, e.message, ToastType.error);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _formKey.currentState?.validate());
   }
 
   Future<bool> _resend() async {
@@ -152,13 +166,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     try {
       final res = await ref.read(authControllerProvider.notifier).verifySignupOtp(form, code);
       if (!mounted) return;
-      if (res.role != form.role) {
-        showShToast(
-          context,
-          'Email ini sudah terdaftar sebagai ${res.role.label}. Anda masuk dengan peran tersebut.',
-          ToastType.warning,
-        );
-      } else if (!res.profileSaved) {
+      if (!res.profileSaved) {
         showShToast(
           context,
           'Berhasil masuk, tapi alamat belum tersimpan ke server. Lengkapi lagi di menu Profil.',
@@ -168,6 +176,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         showShToast(context, 'Selamat datang di Shareasa, ${form.name}!', ToastType.success);
       }
       context.go(res.role.homeRoute);
+    } on EmailAlreadyRegistered catch (e) {
+      _markTaken(form.email.toLowerCase(), e);
     } on AuthFailure catch (e) {
       if (mounted) showShToast(context, e.message, ToastType.error);
     }
@@ -190,10 +200,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 onResend: _resend,
                 onBack: () => setState(() => _pending = null),
                 backLabel: 'Ubah Data Pendaftaran',
-                notice: _existing[pending.email.toLowerCase()] == true
-                    ? 'Email ini sudah terdaftar di Shareasa. Setelah kode cocok, data di form ini '
-                        'memperbarui profil akun tersebut. Peran akun tidak berubah.'
-                    : null,
               ),
       ),
     );
@@ -346,12 +352,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             label: 'Email',
             controller: _email,
             hint: 'nama@email.com',
-            helper: 'Kode OTP sekali pakai dikirim ke email ini. Tidak perlu kata sandi.',
+            helper: 'Kode OTP sekali pakai dikirim ke email ini. Satu email hanya untuk satu akun.',
             required: true,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             textInputAction: TextInputAction.done,
-            validator: Validators.all([Validators.required(), Validators.email()]),
+            validator: Validators.all([
+              Validators.required(),
+              Validators.email(),
+              (v) => _taken.contains((v ?? '').trim().toLowerCase())
+                  ? 'Email ini sudah terdaftar. Gunakan email lain.'
+                  : null,
+            ]),
           ),
           const SizedBox(height: 14),
           InkWell(

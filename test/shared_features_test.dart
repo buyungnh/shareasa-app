@@ -82,6 +82,24 @@ void main() {
     expect(find.text('Selamat Datang'), findsOneWidget);
   });
 
+  testWidgets('Keluar bisa dari ikon di kepala Profil dan dari Pengaturan', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    await goTo(tester, c, '/donor/profile');
+    await tester.tap(find.byTooltip('Keluar dari Akun'));
+    await settle(tester);
+    await tapText(tester, 'Ya, Keluar');
+    expect(c.read(authControllerProvider).isLoggedIn, isFalse);
+    expect(find.text('Selamat Datang'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4)); // tunggu toast hilang
+    c.read(authControllerProvider.notifier).loginDemo(AppRole.beneficiary);
+    await goTo(tester, c, '/beneficiary/settings');
+    await tapText(tester, 'Keluar dari Akun');
+    await tapText(tester, 'Ya, Keluar');
+    expect(c.read(authControllerProvider).isLoggedIn, isFalse);
+    expect(find.text('Selamat Datang'), findsOneWidget);
+  });
+
   testWidgets('Bantuan: pencarian FAQ & halaman legal bisa dibuka tanpa login', (tester) async {
     final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
     await goTo(tester, c, '/help');

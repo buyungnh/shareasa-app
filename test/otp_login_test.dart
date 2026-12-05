@@ -21,9 +21,19 @@ class _FakeAuthService extends AuthService {
   final sent = <String>[];
   final created = <String, Map<String, dynamic>>{};
   final saved = <String, Map<String, Object?>>{};
+  int signOuts = 0;
+
+  /// `false` = migration `email_terdaftar` belum diterapkan.
+  bool rpcAvailable = true;
 
   @override
   bool get isAvailable => true;
+
+  @override
+  Future<bool?> isEmailRegistered(String email) async => rpcAvailable ? accounts.containsKey(email) : null;
+
+  @override
+  Future<void> signOut() async => signOuts++;
 
   @override
   Future<void> sendEmailOtp(String email, {bool createUser = false, Map<String, dynamic>? data}) async {
@@ -50,7 +60,13 @@ class _FakeAuthService extends AuthService {
       throw const AuthException('Token has expired or is invalid', statusCode: '403', code: 'otp_expired');
     }
     final (id, role) = accounts[email]!;
-    return RemoteProfile(id: id, email: email, role: role, name: 'Nama Server');
+    return RemoteProfile(
+      id: id,
+      email: email,
+      role: role,
+      name: 'Nama Server',
+      signupId: created[email]?['pendaftaran_id'] as String?,
+    );
   }
 
   @override
@@ -180,7 +196,11 @@ void main() {
     await tapText(tester, 'Kirim Kode OTP ke Email');
 
     // Akun dibuat dengan peran dari form (dipakai trigger handle_new_user).
-    expect(fake.created['budi@contoh.id'], {'nama_lengkap': 'Budi Santoso', 'no_hp': '081234567890', 'role': 'penerima'});
+    final meta = fake.created['budi@contoh.id']!;
+    expect(meta, containsPair('nama_lengkap', 'Budi Santoso'));
+    expect(meta, containsPair('no_hp', '081234567890'));
+    expect(meta, containsPair('role', 'penerima'));
+    expect(meta['pendaftaran_id'], matches(RegExp(r'^[0-9a-f]{32}$')));
     expect(find.text('Verifikasi Email'), findsOneWidget);
     expect(find.textContaining('Kode OTP telah dikirim ke budi@contoh.id. Periksa'), findsOneWidget);
     expect(find.textContaining('sudah terdaftar'), findsNothing);
@@ -220,17 +240,23 @@ void main() {
         ('Budi Santoso', 'budi@contoh.id', 'Rungkut, Surabaya', 'Jl. Kenjeran No. 5, RT 02/RW 03', 4));
   });
 
-  testWidgets('Daftar dengan email yang sudah terdaftar: masuk ke akun itu, peran tidak berubah', (tester) async {
-    final (c, fake) = await _start(tester);
-    await goTo(tester, c, '/register');
+  /// Isi form daftar lengkap sebagai Donatur dengan [email].
+  Future<Finder> fillDonorForm(WidgetTester tester, String email) async {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Sari Wulandari');
     await tester.enterText(fields.at(1), '081298765432');
     await tester.enterText(fields.at(2), 'Wonokromo, Surabaya');
     await tester.enterText(fields.at(3), 'Jl. Raya Darmo No. 10');
-    await tester.enterText(fields.at(4), 'nadia.kusuma@shareasa.id');
+    await tester.enterText(fields.at(4), email);
     await tapText(tester, 'Donatur / Pembeli Paket');
     await agree(tester);
+    return fields;
+  }
+
+  testWidgets('Daftar: email yang sudah terdaftar ditolak sebelum kode dikirim', (tester) async {
+    final (c, fake) = await _start(tester);
+    await goTo(tester, c, '/register');
+    final fields = await fillDonorForm(tester, 'nadia.kusuma@shareasa.id');
 
     await tapText(tester, 'Kirim Kode OTP ke Email');
     expect(find.textContaining('Email demo tidak bisa dipakai mendaftar'), findsOneWidget);
@@ -238,14 +264,39 @@ void main() {
 
     await tester.enterText(fields.at(4), 'toko.uji@contoh.id');
     await tapText(tester, 'Kirim Kode OTP ke Email');
+    expect(find.textContaining('Email ini sudah terdaftar. Gunakan email lain untuk akun baru'), findsOneWidget);
+    expect(find.text('Email ini sudah terdaftar. Gunakan email lain.'), findsOneWidget, reason: 'galat di kolom email');
+    expect(fake.sent, isEmpty, reason: 'tidak ada email kode ke pemilik akun lama');
     expect(fake.created, isEmpty);
-    expect(find.textContaining('Email ini sudah terdaftar di Shareasa'), findsOneWidget);
+    expect(find.text('Daftar Shareasa'), findsOneWidget);
+    await dismissToasts(tester);
 
+    // Mengirim lagi email yang sama tetap ditolak langsung di form.
+    await tapText(tester, 'Kirim Kode OTP ke Email');
+    expect(fake.sent, isEmpty);
+
+    // Email lain → akun baru dibuat.
+    await tester.enterText(fields.at(4), 'sari.baru@contoh.id');
+    await tapText(tester, 'Kirim Kode OTP ke Email');
+    expect(fake.created.keys, ['sari.baru@contoh.id']);
+    expect(find.text('Verifikasi Email'), findsOneWidget);
+  });
+
+  testWidgets('Daftar: tanpa fungsi cek di server, email lama tetap ditolak setelah kode cocok', (tester) async {
+    final (c, fake) = await _start(tester);
+    fake.rpcAvailable = false;
+    await goTo(tester, c, '/register');
+    await fillDonorForm(tester, 'toko.uji@contoh.id');
+
+    await tapText(tester, 'Kirim Kode OTP ke Email');
+    expect(find.text('Verifikasi Email'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '123456');
     await tapText(tester, 'Verifikasi & Masuk');
-    expect(c.read(authControllerProvider).role, AppRole.umkm);
-    expect(find.textContaining('sudah terdaftar sebagai ${AppRole.umkm.label}'), findsOneWidget);
-    expect(fake.saved['user-otp']!['kota'], 'Wonokromo, Surabaya');
-    expect(fake.saved['user-otp']!['jumlah_keluarga'], isNull);
+
+    expect(fake.signOuts, 1, reason: 'sesi akun lama langsung ditutup');
+    expect(c.read(authControllerProvider).isLoggedIn, isFalse);
+    expect(fake.saved, isEmpty, reason: 'profil akun lama tidak diubah');
+    expect(find.text('Daftar Shareasa'), findsOneWidget);
+    expect(find.text('Email ini sudah terdaftar. Gunakan email lain.'), findsOneWidget);
   });
 }

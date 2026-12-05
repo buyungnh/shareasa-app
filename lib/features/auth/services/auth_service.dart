@@ -16,6 +16,7 @@ class RemoteProfile {
     this.points,
     this.householdSize,
     this.verified,
+    this.signupId,
   });
   final String id;
   final String email;
@@ -30,6 +31,9 @@ class RemoteProfile {
   final int? points;
   final int? householdSize;
   final bool? verified;
+
+  /// `pendaftaran_id` di metadata: penanda form Daftar yang membuat akun ini.
+  final String? signupId;
 }
 
 /// Semua akses Supabase Auth & `profiles` dipisah dari UI di sini.
@@ -56,6 +60,18 @@ class AuthService {
   /// `handle_new_user` memakai `nama_lengkap`, `no_hp` & `role` untuk baris `profiles`.
   Future<void> sendEmailOtp(String email, {bool createUser = false, Map<String, dynamic>? data}) =>
       _client!.auth.signInWithOtp(email: email, shouldCreateUser: createUser, data: data);
+
+  /// `true`/`false` dari RPC `email_terdaftar` (migration 20261205120000).
+  /// `null` bila fungsi belum diterapkan di database → pemanggil memakai cek cadangan.
+  Future<bool?> isEmailRegistered(String email) async {
+    try {
+      final res = await _client!.rpc('email_terdaftar', params: {'p_email': email});
+      return res is bool ? res : null;
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') return null; // fungsi belum ada
+      rethrow;
+    }
+  }
 
   /// Cocokkan kode OTP email → sesi Supabase aktif → profil.
   Future<RemoteProfile> verifyEmailOtp(String email, String token) async {
@@ -90,6 +106,7 @@ class AuthService {
       points: (row?['poin'] as num?)?.toInt(),
       householdSize: (row?['jumlah_keluarga'] as num?)?.toInt(),
       verified: row?['terverifikasi'] as bool?,
+      signupId: meta['pendaftaran_id'] as String?,
     );
   }
 

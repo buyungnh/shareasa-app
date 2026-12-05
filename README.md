@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 43 test widget & unit
+flutter test                # 45 test widget & unit
 flutter analyze
 ```
 
@@ -93,7 +93,7 @@ Skema yang dibutuhkan ada di [supabase/migrations/20261129120000_shareasa_protot
 
 Langkah mengaktifkan data server:
 
-1. Terapkan migration (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`).
+1. Terapkan kedua migration berurutan (lewat Supabase Dashboard → SQL Editor, atau `supabase db push`): skema utama di atas, lalu [20261205120000_cek_email_terdaftar.sql](supabase/migrations/20261205120000_cek_email_terdaftar.sql) yang hanya menambah fungsi `email_terdaftar`.
 2. Jalankan aplikasi dengan `--dart-define=USE_MOCK_DATA=false`.
 3. Daftar akun baru per peran. Akun UMKM otomatis dibuatkan baris toko di tabel `umkm`.
 
@@ -101,7 +101,8 @@ Langkah mengaktifkan data server:
 
 Dua jalur memakai kode OTP email (`signInWithOtp` → `verifyOTP`):
 
-- **Daftar** (`/register`): form satu halaman berisi data diri & tempat tinggal, pilihan peran (Donatur / Pembeli Paket, Mitra UMKM / Penjual, Penerima Manfaat), dan email. Kode dikirim dengan `shouldCreateUser: true` dan metadata `nama_lengkap`, `no_hp`, `role`, sehingga trigger `handle_new_user` langsung membuat profil dengan peran yang dipilih. Setelah kode cocok, kota, alamat, dan jumlah anggota keluarga disimpan ke `profiles`; data toko UMKM dipakai saat baris `umkm` dibuat. Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`. Bila email sudah terdaftar, pengguna masuk ke akun tersebut dan perannya tidak berubah.
+- **Daftar** (`/register`): form satu halaman berisi data diri & tempat tinggal, pilihan peran (Donatur / Pembeli Paket, Mitra UMKM / Penjual, Penerima Manfaat), dan email. Kode dikirim dengan `shouldCreateUser: true` dan metadata `nama_lengkap`, `no_hp`, `role`, sehingga trigger `handle_new_user` langsung membuat profil dengan peran yang dipilih. Setelah kode cocok, kota, alamat, dan jumlah anggota keluarga disimpan ke `profiles`; data toko UMKM dipakai saat baris `umkm` dibuat. Peran tidak bisa diganti setelah kode pertama terkirim, karena kolom `role` dikunci trigger `protect_profile_fields`.
+- **Satu email = satu akun.** Sebelum kode dikirim, form memanggil RPC `email_terdaftar`. Email yang sudah punya akun langsung ditolak di kolom email, dan tidak ada email yang terkirim ke pemilik akun itu. Bila fungsi tersebut belum diterapkan, email lama tetap ditolak setelah kode dicocokkan: akun baru membawa penanda acak `pendaftaran_id` di metadata, jadi akun yang tidak membawa penanda yang sama dianggap akun lama, sesinya langsung ditutup, dan profilnya tidak diubah.
 - **Masuk** (`/login/otp`): hanya untuk email yang sudah terdaftar (`shouldCreateUser: false`).
 
 Akun demo `@shareasa.id` tidak memakai OTP.
@@ -168,7 +169,7 @@ flutter test
 | `test/donor_flow_test.dart` | donasi sampai status, kalkulator & pembayaran fidyah, pelacakan, guard peran |
 | `test/umkm_flow_test.dart` | tambah produk + validasi, setujui/tolak permintaan, unggah bukti |
 | `test/beneficiary_flow_test.dart` | permintaan (maks. 3 porsi, kode SHR), konfirmasi terima, logika filter |
-| `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & logout, FAQ, semua tab utama |
+| `test/shared_features_test.dart` | notifikasi, chat, edit profil, ganti peran & keluar (tombol bawah Profil, ikon di kepala Profil, Pengaturan), FAQ, semua tab utama |
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
-| `test/otp_login_test.dart` | daftar & masuk dengan OTP email: kirim, kode salah, jeda kirim ulang, peran terkunci, email sudah/belum terdaftar, akun demo |
+| `test/otp_login_test.dart` | daftar & masuk dengan OTP email: kirim, kode salah, jeda kirim ulang, peran terkunci, email sudah terdaftar ditolak (dengan & tanpa RPC), email belum terdaftar, akun demo |

@@ -15,7 +15,6 @@ class OtpCodeForm extends StatefulWidget {
     required this.onResend,
     required this.onBack,
     this.backLabel = 'Ganti Email',
-    this.notice,
   });
 
   final String email;
@@ -25,9 +24,6 @@ class OtpCodeForm extends StatefulWidget {
   final Future<bool> Function() onResend;
   final VoidCallback onBack;
   final String backLabel;
-
-  /// Keterangan tambahan di bawah info pengiriman (mis. email sudah terdaftar).
-  final String? notice;
 
   /// Jeda minimal Supabase antar-permintaan kode untuk email yang sama.
   static const resendDelay = 60;
@@ -111,20 +107,6 @@ class _OtpCodeFormState extends State<OtpCodeForm> {
               ],
             ),
           ),
-          if (widget.notice case final notice?) ...[
-            const SizedBox(height: 10),
-            ShCard(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.warning),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(notice, style: AppText.caption)),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           ShTextField(
             label: 'Kode OTP',
