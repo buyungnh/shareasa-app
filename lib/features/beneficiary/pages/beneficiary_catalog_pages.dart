@@ -61,6 +61,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
     final prof = data.profileOf(AppRole.beneficiary);
     final active = myRequests(data).where((r) => r.isActive).firstOrNull;
     final available = data.productsIn(prof.city).where((p) => p.isClaimable).toList();
+    final umkmGroups = groupProductsByUmkm(data, available);
     final nameParts = prof.name.split(' ');
     final greetName = nameParts.length > 1 && (nameParts.first == 'Bapak' || nameParts.first == 'Ibu')
         ? nameParts[1]
@@ -222,7 +223,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
                 const UserLocationBanner(padding: EdgeInsets.only(top: 16)),
                 const SizedBox(height: 20),
                 SectionHeader(
-                  title: 'Makanan Tersedia Hari Ini',
+                  title: 'UMKM Tersedia Hari Ini (${umkmGroups.length})',
                   linkLabel: 'Lihat Semua',
                   onLink: () => context.go('/beneficiary/catalog'),
                 ),
@@ -234,7 +235,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: NoLocalUmkmBox(location: prof.city),
             )
-          else if (available.isEmpty)
+          else if (umkmGroups.isEmpty)
             const StateBox(
               icon: Icons.restaurant_rounded,
               title: 'Belum Ada Makanan',
@@ -247,13 +248,14 @@ class BeneficiaryHomePage extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final f in available) ...[
-                    CatalogMiniCard(
-                      food: f,
-                      umkm: data.umkmById(f.umkmId),
-                      onTap: () => context.push('/beneficiary/food/${f.id}'),
+                  for (final g in umkmGroups) ...[
+                    UmkmFeaturedCard(
+                      umkm: g.umkm,
+                      foods: g.foods,
+                      mode: FoodListMode.beneficiary,
+                      onTap: () => context.push('/beneficiary/umkm/${g.umkm.id}'),
                     ),
-                    if (f != available.last) const SizedBox(width: 12),
+                    if (g != umkmGroups.last) const SizedBox(width: 12),
                   ],
                 ],
               ),
@@ -293,6 +295,7 @@ class BeneficiaryCatalogPage extends ConsumerWidget {
     final store = ref.read(appStoreProvider.notifier);
     final f = data.beneficiaryFilters;
     final list = filterBeneficiaryFoods(data, f);
+    final umkmGroups = groupProductsByUmkm(data, list);
     final count = f.activeCount;
 
     return Scaffold(
@@ -329,8 +332,8 @@ class BeneficiaryCatalogPage extends ConsumerWidget {
               style: AppText.caption,
               children: [
                 const TextSpan(text: 'Menampilkan '),
-                TextSpan(text: '${list.length}', style: AppText.caption.w700.withColor(AppColors.textPrimary)),
-                const TextSpan(text: ' paket tersedia untuk diambil'),
+                TextSpan(text: '${umkmGroups.length} UMKM', style: AppText.caption.w700.withColor(AppColors.textPrimary)),
+                TextSpan(text: ' (${list.length} menu siap diambil)'),
               ],
             ),
           ),
@@ -340,23 +343,23 @@ class BeneficiaryCatalogPage extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: NoLocalUmkmBox(location: data.profileOf(AppRole.beneficiary).city),
             )
-          else if (list.isEmpty)
+          else if (umkmGroups.isEmpty)
             StateBox(
               icon: Icons.restaurant_rounded,
-              title: 'Tidak Ada Makanan Sesuai Filter',
-              message: 'Coba longgarkan filter jarak atau kategori untuk melihat paket lain.',
+              title: 'Tidak Ada UMKM Sesuai Filter',
+              message: 'Coba longgarkan filter jarak atau kategori untuk melihat UMKM lain.',
               actionLabel: 'Reset Filter',
               onAction: () => store.updateBeneficiaryFilters(
                 (f) => f.copyWith(query: '', category: 'Semua', dietary: 'Semua', maxDistance: 10),
               ),
             )
           else
-            for (final food in list) ...[
-              FoodListCard(
-                food: food,
-                umkm: data.umkmById(food.umkmId),
+            for (final g in umkmGroups) ...[
+              UmkmListCard(
+                umkm: g.umkm,
+                foods: g.foods,
                 mode: FoodListMode.beneficiary,
-                onTap: () => context.push('/beneficiary/food/${food.id}'),
+                onTap: () => context.push('/beneficiary/umkm/${g.umkm.id}'),
               ),
               const SizedBox(height: 12),
             ],

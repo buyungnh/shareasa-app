@@ -4,7 +4,30 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/geo.dart';
 import '../../core/widgets/widgets.dart';
 import '../models/models.dart';
+import '../state/app_store.dart';
 import 'status.dart';
+
+/// Kelompokkan daftar menu per UMKM (1 entri per warung) dengan urutan tetap
+/// mengikuti hasil filter/pengurutan (terdekat, termurah, terpopuler).
+List<({Umkm umkm, List<FoodProduct> foods})> groupProductsByUmkm(
+  AppData data,
+  List<FoodProduct> products,
+) {
+  final order = <String>[];
+  final byUmkm = <String, List<FoodProduct>>{};
+  for (final p in products) {
+    final u = data.umkmById(p.umkmId);
+    if (u == null) continue;
+    if (!byUmkm.containsKey(u.id)) {
+      order.add(u.id);
+      byUmkm[u.id] = [];
+    }
+    byUmkm[u.id]!.add(p);
+  }
+  return [
+    for (final id in order) (umkm: data.umkmById(id)!, foods: byUmkm[id]!),
+  ];
+}
 
 /// Ringkas nama wilayah UMKM agar tampil rapi sebagai pembeda antar tempat
 /// (mis. "Keputih, Sukolilo, Surabaya" → "Keputih, Sukolilo").
@@ -16,6 +39,228 @@ String shortAreaOf(Umkm? umkm) {
     return parts.sublist(0, parts.length - 1).join(', ');
   }
   return raw;
+}
+
+/// Kartu horizontal 1 UMKM (ala GoFood/ShopeeFood): ketuk untuk membuka daftar menu warung.
+class UmkmFeaturedCard extends StatelessWidget {
+  const UmkmFeaturedCard({
+    super.key,
+    required this.umkm,
+    required this.foods,
+    required this.onTap,
+    this.mode = FoodListMode.donor,
+  });
+
+  final Umkm umkm;
+  final List<FoodProduct> foods;
+  final VoidCallback onTap;
+  final FoodListMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final area = shortAreaOf(umkm);
+    final dist = formatDistanceOrNull(umkm.distanceKm);
+    final locLine = [if (area.isNotEmpty) area, ?dist].join(' · ');
+    final minPrice = foods.isEmpty
+        ? 0
+        : foods.map((f) => f.pricePerPortion).reduce((a, b) => a < b ? a : b);
+    final totalStock = foods.fold<int>(0, (s, f) => s + f.stockAvailable);
+    final menuPreview = foods.map((f) => f.name).take(2).join(', ');
+
+    return SizedBox(
+      width: 234,
+      child: ShCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 122,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  FoodImage(umkm.image),
+                  if (umkm.category.isNotEmpty)
+                    Positioned(top: 8, left: 8, child: StatusBadge(umkm.category, tone: BadgeTone.white)),
+                  if (umkm.rating > 0)
+                    Positioned(top: 8, right: 8, child: StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (locLine.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 12, color: AppColors.forest700),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            locLine,
+                            style: AppText.micro.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (menuPreview.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      menuPreview,
+                      style: AppText.micro.secondary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${foods.length} menu tersedia',
+                          style: AppText.micro.w700.forest,
+                        ),
+                      ),
+                      Text(
+                        mode == FoodListMode.beneficiary
+                            ? '$totalStock porsi'
+                            : 'Mulai ${formatRupiah(minPrice)}',
+                        style: AppText.micro.w700.orange.num,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris daftar 1 UMKM (ala GoFood/ShopeeFood): ketuk untuk masuk dan melihat seluruh menu warung.
+class UmkmListCard extends StatelessWidget {
+  const UmkmListCard({
+    super.key,
+    required this.umkm,
+    required this.foods,
+    required this.onTap,
+    this.mode = FoodListMode.donor,
+  });
+
+  final Umkm umkm;
+  final List<FoodProduct> foods;
+  final VoidCallback onTap;
+  final FoodListMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final area = shortAreaOf(umkm);
+    final dist = formatDistanceOrNull(umkm.distanceKm);
+    final locLine = [if (area.isNotEmpty) area, ?dist].join(' · ');
+    final minPrice = foods.isEmpty
+        ? 0
+        : foods.map((f) => f.pricePerPortion).reduce((a, b) => a < b ? a : b);
+    final totalStock = foods.fold<int>(0, (s, f) => s + f.stockAvailable);
+    final menuPreview = foods.map((f) => f.name).take(3).join(' · ');
+
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FoodImage(umkm.image, width: 78, height: 78, radius: AppRadius.md),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    if (umkm.rating > 0) ...[
+                      const SizedBox(width: 6),
+                      StatusBadge('★ ${umkm.rating}', tone: BadgeTone.forest),
+                    ],
+                  ],
+                ),
+                if (locLine.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 12, color: AppColors.forest700),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          locLine,
+                          style: AppText.micro.muted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (menuPreview.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${foods.length} menu: $menuPreview',
+                    style: AppText.micro.secondary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 12, color: AppColors.textMuted),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        umkm.openHours.isEmpty ? umkm.category : umkm.openHours,
+                        style: AppText.micro.muted,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (mode == FoodListMode.beneficiary)
+                      StatusBadge(
+                        '$totalStock porsi',
+                        tone: totalStock > 0 ? BadgeTone.success : BadgeTone.neutral,
+                      )
+                    else
+                      Text.rich(
+                        TextSpan(
+                          text: 'Mulai ',
+                          style: AppText.micro.muted,
+                          children: [
+                            TextSpan(text: formatRupiah(minPrice), style: AppText.bodySm.w800.forest.num),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// `Cards.featuredFood` — kartu horizontal 224px dengan progress pendanaan.

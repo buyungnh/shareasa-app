@@ -20,7 +20,9 @@ List<FoodProduct> filterDonorFoods(AppData data, DonorFilters f) {
   if (q.isNotEmpty) {
     list = list.where((p) {
       final u = data.umkmById(p.umkmId);
-      return p.name.toLowerCase().contains(q) || (u?.name.toLowerCase().contains(q) ?? false);
+      return p.name.toLowerCase().contains(q) ||
+          (u?.name.toLowerCase().contains(q) ?? false) ||
+          (u?.area.toLowerCase().contains(q) ?? false);
     }).toList();
   }
   double dist(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm ?? 999; // tanpa jarak → terakhir
@@ -58,6 +60,7 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
     final store = ref.read(appStoreProvider.notifier);
     final f = data.donorFilters;
     final list = filterDonorFoods(data, f);
+    final umkmGroups = groupProductsByUmkm(data, list);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -102,7 +105,7 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: Text('${list.length} paket tersedia', style: AppText.caption)),
+              Expanded(child: Text('${umkmGroups.length} UMKM tersedia (${list.length} menu)', style: AppText.caption)),
               _SortMenu(
                 value: f.sortBy,
                 onChanged: (v) => store.updateDonorFilters((f) => f.copyWith(sortBy: v)),
@@ -116,10 +119,10 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: NoLocalUmkmBox(location: data.profileOf(AppRole.donor).city),
             )
-          else if (list.isEmpty)
+          else if (umkmGroups.isEmpty)
             StateBox(
               icon: Icons.search_rounded,
-              title: 'Paket Tidak Ditemukan',
+              title: 'UMKM atau Menu Tidak Ditemukan',
               message: 'Coba ubah kata kunci pencarian atau pilih kategori lain.',
               actionLabel: 'Reset Filter',
               onAction: () {
@@ -128,11 +131,11 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
               },
             )
           else
-            for (final food in list) ...[
-              FoodListCard(
-                food: food,
-                umkm: data.umkmById(food.umkmId),
-                onTap: () => context.push('/donor/food/${food.id}'),
+            for (final g in umkmGroups) ...[
+              UmkmListCard(
+                umkm: g.umkm,
+                foods: g.foods,
+                onTap: () => context.push('/donor/umkm/${g.umkm.id}'),
               ),
               const SizedBox(height: 12),
             ],

@@ -34,8 +34,9 @@ class DonorHomePage extends ConsumerWidget {
     final prof = data.profileOf(AppRole.donor);
     final totalDonated = data.donations.fold<int>(0, (s, d) => s + d.totalAmount);
     final active = data.donations.where((d) => d.isActive).firstOrNull;
-    // Hanya paket dari UMKM di kota profil donatur.
+    // Hanya paket dari UMKM di kota profil donatur, dikelompokkan 1 kartu per UMKM.
     final foods = data.productsIn(prof.city).where((p) => p.isAvailable).toList();
+    final umkmGroups = groupProductsByUmkm(data, foods);
 
     void pickCity() => showShSheet<void>(
           context,
@@ -232,36 +233,36 @@ class DonorHomePage extends ConsumerWidget {
                     const UserLocationBanner(padding: EdgeInsets.only(top: 16)),
                     const SizedBox(height: 20),
                     SectionHeader(
-                      title: 'Paket Donasi UMKM',
+                      title: 'UMKM Pilihan (${umkmGroups.length})',
                       linkLabel: 'Lihat Semua',
                       onLink: () => context.go('/donor/discover'),
                     ),
                   ],
                 ),
               ),
-              if (foods.isEmpty)
+              if (umkmGroups.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: NoLocalUmkmBox(location: prof.city),
                 )
               else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final f in foods) ...[
-                      FeaturedFoodCard(
-                        food: f,
-                        umkm: data.umkmById(f.umkmId),
-                        onTap: () => context.push('/donor/food/${f.id}'),
-                      ),
-                      if (f != foods.last) const SizedBox(width: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final g in umkmGroups) ...[
+                        UmkmFeaturedCard(
+                          umkm: g.umkm,
+                          foods: g.foods,
+                          onTap: () => context.push('/donor/umkm/${g.umkm.id}'),
+                        ),
+                        if (g != umkmGroups.last) const SizedBox(width: 12),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                 child: OverlayBanner(
