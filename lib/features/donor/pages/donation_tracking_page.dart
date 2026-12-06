@@ -196,6 +196,17 @@ class DonationTrackingPage extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
+                      if (d.hasBeneficiary) ...[
+                        ShButton(
+                          label: 'Chat Penerima (${d.beneficiaryName})',
+                          icon: Icons.chat_bubble_outline_rounded,
+                          variant: ShButtonVariant.outline,
+                          small: true,
+                          block: true,
+                          onPressed: () => context.push('/chat/${d.id}?channel=donor_beneficiary'),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       // Rute sungguhan di Google Maps (tanpa API key): dari UMKM ke lembaga tujuan.
                       GoogleMapsButton(uri: _routeUri(ref.read(appStoreProvider), d), small: true, label: 'Lihat Rute di Google Maps'),
                     ],

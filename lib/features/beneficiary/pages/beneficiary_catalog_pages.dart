@@ -12,6 +12,7 @@ import '../../../shared/widgets/local_area.dart';
 import '../../../shared/widgets/user_location_banner.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/status.dart';
 import '../../donor/pages/donor_discover_page.dart' show foodCategoryChips;
 import '../../donor/pages/donor_home_page.dart' show OverlayBanner;
@@ -80,12 +81,12 @@ class BeneficiaryHomePage extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.forest700, borderRadius: BorderRadius.circular(14)),
-                  child: Text(initialsOf(prof.name), style: AppText.bodySm.w800.white),
+                ProfileAvatar(
+                  initials: initialsOf(prof.name),
+                  imageUrl: prof.avatarUrl,
+                  size: 42,
+                  backgroundColor: AppColors.forest700,
+                  foregroundColor: AppColors.white,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -110,6 +111,8 @@ class BeneficiaryHomePage extends ConsumerWidget {
                   tooltip: 'Cari',
                   onTap: () => context.push('/beneficiary/search'),
                 ),
+                const SizedBox(width: 4),
+                const ChatInboxButton(),
                 const SizedBox(width: 4),
                 const NotificationBellButton(),
               ],
@@ -194,6 +197,14 @@ class BeneficiaryHomePage extends ConsumerWidget {
                               variant: ShButtonVariant.outline,
                               small: true,
                               onPressed: () => context.push('/beneficiary/request/${active.id}/status'),
+                            ),
+                            const SizedBox(width: 8),
+                            ShIconButton(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              style: ShIconButtonStyle.soft,
+                              iconSize: 18,
+                              tooltip: 'Chat UMKM',
+                              onTap: () => context.push('/chat/${active.id}?channel=umkm_beneficiary'),
                             ),
                           ],
                         ),

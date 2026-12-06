@@ -140,7 +140,7 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      // Ketuk untuk ganti foto profil (Supabase Storage → bucket `avatars`).
+                      // Ketuk untuk ganti foto profil (Supabase Storage → bucket `profile-pictures`).
                       ProfileAvatar(
                         initials: initialsOf(isUmkm && prof.storeName.isNotEmpty ? prof.storeName : prof.name),
                         imageUrl: prof.avatarUrl,
@@ -213,13 +213,12 @@ class ProfilePage extends ConsumerWidget {
                         subtitle: 'Notifikasi, preferensi tampilan',
                         onTap: () => context.push('$base/settings'),
                       ),
-                      if (role != AppRole.beneficiary)
-                        MenuRow(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          title: 'Chat Transaksi',
-                          subtitle: 'Percakapan Donatur ↔ UMKM per transaksi',
-                          onTap: () => context.push('/chat'),
-                        ),
+                      MenuRow(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        title: 'Chat Transaksi',
+                        subtitle: 'Percakapan Donatur, UMKM, & Penerima per transaksi',
+                        onTap: () => context.push('/chat'),
+                      ),
                       if (auth.isDemo)
                         MenuRow(
                           icon: Icons.swap_horiz_rounded,
@@ -353,6 +352,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   Widget build(BuildContext context) {
     const gap = SizedBox(height: 12);
     final isDemo = ref.watch(authControllerProvider.select((a) => a.isDemo));
+    final currentProf = ref.watch(appStoreProvider.select((s) => s.profileOf(widget.role)));
+    final avatarLabel = _isUmkm && currentProf.storeName.isNotEmpty ? currentProf.storeName : currentProf.name;
     return Scaffold(
       backgroundColor: AppColors.bgApp,
       appBar: ShTopBar(title: _isUmkm ? 'Edit Informasi UMKM' : 'Edit Profil'),
@@ -361,6 +362,37 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
+            ShCard(
+              soft: true,
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  ProfileAvatar(
+                    initials: initialsOf(avatarLabel),
+                    imageUrl: currentProf.avatarUrl,
+                    size: 62,
+                    editable: true,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Foto Profil', style: AppText.bodySm.w700),
+                        const SizedBox(height: 2),
+                        Text(
+                          currentProf.avatarUrl != null && currentProf.avatarUrl!.isNotEmpty
+                              ? 'Ketuk foto untuk mengganti dari galeri/kamera atau menghapus foto.'
+                              : 'Belum memasang foto. Ketuk ikon kamera untuk unggah dari galeri.',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             if (_isUmkm) ...[
               ShTextField(
                 label: 'Nama Usaha UMKM',

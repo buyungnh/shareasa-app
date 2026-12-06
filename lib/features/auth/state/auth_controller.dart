@@ -157,6 +157,8 @@ class AuthController extends Notifier<AuthState> {
             householdSize: p.householdSize,
             verified: p.verified,
             avatarUrl: p.avatarUrl,
+            avatarPath: p.avatarPath,
+            clearAvatar: p.avatarUrl == null,
           ),
           sync: false,
         );
@@ -341,6 +343,7 @@ class AuthController extends Notifier<AuthState> {
         points: remote.points ?? 0,
         verified: remote.verified ?? false,
         avatarUrl: remote.avatarUrl,
+        avatarPath: remote.avatarPath,
         householdSize: household ?? remote.householdSize ?? 1,
         // Dipakai `ensureMyUmkm` saat baris toko dibuat (SyncService.refresh).
         storeName: sameRole && role == AppRole.umkm ? form.storeName : '',
@@ -402,14 +405,14 @@ class AuthController extends Notifier<AuthState> {
     await _syncIdentity(p.name, p.phone);
   }
 
-  /// Ganti foto profil. Akun asli → diunggah ke Supabase Storage (`avatars`) dan
-  /// `profiles.avatar_url`; akun demo → hanya pratinjau lokal (tidak ke server).
+  /// Ganti foto profil. Akun asli → diunggah ke Supabase Storage (`profile-pictures`) dan
+  /// `profiles.avatar_url` / `avatar_path`; akun demo → hanya pratinjau lokal (tidak ke server).
   Future<void> changeAvatar(XFile file) async {
     final role = state.role;
     final store = ref.read(appStoreProvider.notifier);
     final service = ref.read(authServiceProvider);
     if (state.isDemo || !service.isAvailable) {
-      store.updateProfile(role, (p) => p.copyWith(avatarUrl: file.path), sync: false);
+      store.updateProfile(role, (p) => p.copyWith(avatarUrl: file.path, avatarPath: file.path), sync: false);
       return;
     }
     try {
@@ -440,10 +443,13 @@ class AuthController extends Notifier<AuthState> {
   void switchDemoRole(AppRole role) => state = state.copyWith(role: role, isLoggedIn: true);
 
   Future<void> logout() async {
-    if (!state.isDemo) {
+    final wasDemo = state.isDemo;
+    if (!wasDemo) {
       try {
         await ref.read(authServiceProvider).signOut();
       } catch (_) {}
+      // Bersihkan data akun sebelumnya agar tidak terbawa saat masuk akun lain.
+      ref.read(appStoreProvider.notifier).resetDemo();
     }
     state = AuthState(onboardingSeen: state.onboardingSeen);
   }

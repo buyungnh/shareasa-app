@@ -21,6 +21,7 @@ class UserProfile {
     this.halalCertified = false,
     this.category = '',
     this.avatarUrl,
+    this.avatarPath,
     this.storeLat,
     this.storeLng,
   });
@@ -50,9 +51,12 @@ class UserProfile {
   final bool halalCertified;
   final String category;
 
-  /// Foto profil: URL publik bucket `avatars` Supabase, atau path lokal (akun demo).
-  /// `null` → avatar berupa inisial nama.
+  /// Foto profil: URL publik bucket `profile-pictures` Supabase, atau path lokal (akun demo).
+  /// `null` → avatar berupa inisial nama / avatar default.
   final String? avatarUrl;
+
+  /// Path objek foto profil di bucket `profile-pictures` Supabase (`<uid>/avatar-...`).
+  final String? avatarPath;
 
   /// UMKM: koordinat toko (`umkm.lat`/`lng`) untuk jarak ke pembeli/penerima.
   final double? storeLat;
@@ -76,6 +80,7 @@ class UserProfile {
     bool? halalCertified,
     String? category,
     String? avatarUrl,
+    String? avatarPath,
     bool clearAvatar = false,
     double? storeLat,
     double? storeLng,
@@ -100,6 +105,7 @@ class UserProfile {
       halalCertified: halalCertified ?? this.halalCertified,
       category: category ?? this.category,
       avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
       storeLat: storeLat ?? this.storeLat,
       storeLng: storeLng ?? this.storeLng,
     );

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/geo.dart' as geo;
 import '../data/mock_seed.dart';
+import '../data/supabase_mappers.dart';
 import '../data/supabase_repository.dart';
 import '../data/surabaya_directory.dart';
 import '../data/sync_service.dart';
@@ -120,17 +121,19 @@ class AppData {
   FoodProduct? foodById(String? id) => _firstWhere(products, (p) => p.id == id);
   Donation? donationById(String? id) => _firstWhere(donations, (d) => d.id == id);
   FoodRequest? requestById(String? id) => _firstWhere(requests, (r) => r.id == id);
-  ChatThread? chatByTx(String? txId) => _firstWhere(chats, (c) => c.txId == txId);
+  ChatThread? chatByTx(String? txId, [ChatChannelType? channel]) => _firstWhere(
+        chats,
+        (c) => (c.txId == txId || c.requestId == txId) && (channel == null || c.channelType == channel),
+      );
+  ChatThread? chatByRemoteId(String? remoteId) =>
+      remoteId == null ? null : _firstWhere(chats, (c) => c.remoteChatId == remoteId || c.id == remoteId);
   AppNotification? notificationById(String? id) => _firstWhere(notifications, (n) => n.id == id);
 
   List<FoodProduct> productsOfUmkm(String umkmId) => products.where((p) => p.umkmId == umkmId).toList();
 
   int unreadNotifications(AppRole role) => notifications.where((n) => n.role == role && !n.read).length;
 
-  int unreadChats(AppRole role) {
-    if (role == AppRole.beneficiary) return 0;
-    return chats.fold(0, (sum, c) => sum + c.unreadFor(role));
-  }
+  int unreadChats(AppRole role) => chats.where((c) => c.involves(role)).fold(0, (sum, c) => sum + c.unreadFor(role));
 
   int pendingRequestsFor(String umkmId) =>
       requests.where((r) => r.umkmId == umkmId && r.status == RequestStatus.submitted).length;
@@ -889,22 +892,106 @@ class AppStore extends Notifier<AppData> {
     state = state.copyWith(notifications: [for (final n in state.notifications) n.role == role ? n.markRead() : n]);
   }
 
-  // ---------------------------------------------------------------- Chat
-  ChatThread? getOrCreateChat(String txId) {
-    final existing = state.chatByTx(txId);
+  // ---------------------------------------------------------------- Chat 3 Pihak
+  static ChatChannelType defaultChannelFor(String txId, AppRole viewer) {
+    if (txId.startsWith('REQ-')) {
+      return viewer == AppRole.donor ? ChatChannelType.donorBeneficiary : ChatChannelType.umkmBeneficiary;
+    }
+    return viewer == AppRole.beneficiary ? ChatChannelType.donorBeneficiary : ChatChannelType.donorUmkm;
+  }
+
+  static List<ChatMessage> _sortMessages(List<ChatMessage> list) {
+    final sorted = [...list];
+    sorted.sort((a, b) {
+      final ta = a.createdAt;
+      final tb = b.createdAt;
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return -1;
+      if (tb == null) return 1;
+      return ta.compareTo(tb);
+    });
+    return sorted;
+  }
+
+  void mergeRemoteChats(List<ChatThread> remoteChats) {
+    final merged = <ChatThread>[];
+    for (final rc in remoteChats) {
+      final local = state.chatByRemoteId(rc.remoteChatId) ?? state.chatByTx(rc.txId, rc.channelType);
+      if (local == null) {
+        merged.add(rc);
+      } else {
+        final pendingOrFailed = local.messages.where((m) => m.status != MessageDeliveryStatus.sent).toList();
+        final existingIds = {for (final m in rc.messages) m.id};
+        final combined = _sortMessages([
+          ...rc.messages,
+          for (final m in pendingOrFailed)
+            if (!existingIds.contains(m.id)) m,
+        ]);
+        merged.add(rc.copyWith(messages: combined));
+      }
+    }
+    // Pertahankan thread lokal yang belum sempat tersimpan di server.
+    for (final lc in state.chats) {
+      final exists = merged.any(
+        (m) =>
+            (lc.remoteChatId != null && m.remoteChatId == lc.remoteChatId) ||
+            (m.txId == lc.txId && m.channelType == lc.channelType),
+      );
+      if (!exists && lc.messages.any((m) => m.status != MessageDeliveryStatus.sent)) {
+        merged.add(lc);
+      }
+    }
+    state = state.copyWith(chats: merged);
+  }
+
+  ChatThread? getOrCreateChat(String txId, {ChatChannelType? channel, AppRole? viewer}) {
+    final resolvedChannel = channel ?? defaultChannelFor(txId, viewer ?? AppRole.donor);
+    final existing = state.chatByTx(txId, resolvedChannel);
     if (existing != null) return existing;
-    final d = state.donationById(txId);
-    if (d == null) return null;
+
+    final req = state.requestById(txId) ??
+        (txId.startsWith('REQ-')
+            ? null
+            : state.requests.where((r) => r.orderCode == txId).firstOrNull);
+    final d = state.donationById(txId) ??
+        (req?.orderCode != null ? state.donationById(req!.orderCode!) : null);
+    if (d == null && req == null) return null;
+
+    final umkmId = d?.umkmId ?? req!.umkmId;
+    final umkmName = d?.umkmName ?? req!.umkmName;
+    final donorName = d?.donorName.isNotEmpty == true
+        ? d!.donorName
+        : (req?.donorName.isNotEmpty == true ? req!.donorName : 'Donatur');
+    final beneficiaryName = req?.beneficiaryName.isNotEmpty == true
+        ? req!.beneficiaryName
+        : (d?.beneficiaryName ?? '');
+    final umkm = state.umkmById(umkmId);
+    final umkmAvatar = (d?.umkmAvatarUrl.isNotEmpty == true ? d!.umkmAvatarUrl : null) ??
+        (req?.umkmAvatarUrl.isNotEmpty == true ? req!.umkmAvatarUrl : null) ??
+        (umkm != null && umkm.image.startsWith('http') ? umkm.image : null);
+
     final chat = ChatThread(
-      id: 'chat-$txId',
+      id: 'chat-$txId-${resolvedChannel.dbValue}',
       txId: txId,
-      txType: d.isFidyah ? 'fidyah' : 'food',
-      umkmId: d.umkmId,
-      umkmName: d.umkmName,
-      donorName: d.donorName,
-      // Sapaan otomatis hanya untuk data contoh; akun asli mulai dari percakapan kosong.
+      txType: d != null ? (d.isFidyah ? 'fidyah' : 'food') : 'request',
+      channelType: resolvedChannel,
+      umkmId: umkmId,
+      umkmName: umkmName,
+      donorName: donorName,
+      beneficiaryName: beneficiaryName,
+      donorAvatarUrl: d?.donorAvatarUrl.isNotEmpty == true
+          ? d!.donorAvatarUrl
+          : (req?.donorAvatarUrl.isNotEmpty == true ? req!.donorAvatarUrl : null),
+      umkmAvatarUrl: umkmAvatar,
+      beneficiaryAvatarUrl: req?.beneficiaryAvatarUrl.isNotEmpty == true
+          ? req!.beneficiaryAvatarUrl
+          : (d?.beneficiaryAvatarUrl.isNotEmpty == true ? d!.beneficiaryAvatarUrl : null),
+      foodName: d?.foodName ?? req?.foodName,
+      txStatus: d?.status.name ?? req?.status.name,
+      requestId: req?.id,
+      // Sapaan otomatis hanya untuk data contoh donatur<->umkm; akun asli mulai dari percakapan kosong.
       messages: [
-        if (!_syncer.enabled)
+        if (!_syncer.enabled && resolvedChannel == ChatChannelType.donorUmkm && d != null)
           ChatMessage(
             id: 'msg-init-${DateTime.now().millisecondsSinceEpoch}',
             senderRole: AppRole.umkm,
@@ -913,6 +1000,7 @@ class AppStore extends Notifier<AppData> {
                 'Halo Kak ${d.donorName}, terima kasih atas transaksi $txId (${d.foodName}). Silakan chat di sini jika ada pesan khusus ya.',
             time: 'Baru saja',
             read: true,
+            createdAt: DateTime.now(),
           ),
       ],
     );
@@ -920,17 +1008,60 @@ class AppStore extends Notifier<AppData> {
     return chat;
   }
 
-  void markChatRead(String txId, AppRole viewer) {
-    if ((state.chatByTx(txId)?.unreadFor(viewer) ?? 0) > 0) {
-      _sync('Chat', (r) => r.markChatRead(txId), refresh: false);
+  /// Muat / buat percakapan langsung ke server Supabase dan perbarui state lokal.
+  Future<ChatThread> ensureRemoteChat(String txId, ChatChannelType channel, AppRole viewer) async {
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (!_syncer.enabled || repo == null) {
+      return getOrCreateChat(txId, channel: channel, viewer: viewer)!;
+    }
+    final remote = await repo.ensureChatThread(txId, channel, viewer);
+    _upsertSingleChat(remote);
+    return remote;
+  }
+
+  void _upsertSingleChat(ChatThread remote) {
+    final existingIdx = state.chats.indexWhere(
+      (c) =>
+          (remote.remoteChatId != null && c.remoteChatId == remote.remoteChatId) ||
+          (c.txId == remote.txId && c.channelType == remote.channelType),
+    );
+    if (existingIdx == -1) {
+      state = state.copyWith(chats: [remote, ...state.chats]);
+    } else {
+      final local = state.chats[existingIdx];
+      final pendingOrFailed = local.messages.where((m) => m.status != MessageDeliveryStatus.sent).toList();
+      final existingIds = {for (final m in remote.messages) m.id};
+      final combined = _sortMessages([
+        ...remote.messages,
+        for (final m in pendingOrFailed)
+          if (!existingIds.contains(m.id)) m,
+      ]);
+      final updated = remote.copyWith(messages: combined);
+      state = state.copyWith(chats: [
+        for (var i = 0; i < state.chats.length; i++) i == existingIdx ? updated : state.chats[i],
+      ]);
+    }
+  }
+
+  void markChatRead(String txId, AppRole viewer, {ChatChannelType? channel}) {
+    final chat = state.chatByTx(txId, channel);
+    if (chat == null) return;
+    if (chat.unreadFor(viewer) > 0) {
+      final rid = chat.remoteChatId;
+      if (rid != null && rid.isNotEmpty) {
+        _sync('Chat', (r) => r.markChatReadById(rid), refresh: false);
+      } else {
+        _sync('Chat', (r) => r.markChatRead(txId), refresh: false);
+      }
     }
     state = state.copyWith(
       chats: [
         for (final c in state.chats)
-          if (c.txId == txId)
+          if (c.id == chat.id)
             c.copyWith(
               unreadForDonor: viewer == AppRole.donor ? 0 : null,
               unreadForUmkm: viewer == AppRole.umkm ? 0 : null,
+              unreadForBeneficiary: viewer == AppRole.beneficiary ? 0 : null,
               messages: [for (final m in c.messages) m.senderRole != viewer ? m.markRead() : m],
             )
           else
@@ -939,28 +1070,229 @@ class AppStore extends Notifier<AppData> {
     );
   }
 
-  void sendChatMessage(String txId, AppRole sender, String text, {bool autoReply = false}) {
-    if (!autoReply) _sync('Pesan chat', (r) => r.sendChat(txId, sender, text), refresh: false);
+  void sendChatMessage(
+    String txId,
+    AppRole sender,
+    String text, {
+    bool autoReply = false,
+    ChatChannelType channel = ChatChannelType.donorUmkm,
+  }) {
+    if (!autoReply) {
+      final chat = state.chatByTx(txId, channel);
+      _sync('Pesan chat', (r) async {
+        await r.sendChatToThread(
+          txCode: txId,
+          channel: channel,
+          viewerRole: sender,
+          text: text,
+          remoteChatId: chat?.remoteChatId,
+        );
+      }, refresh: false);
+    }
     final now = DateTime.now();
     final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} WIB';
+    final target = state.chatByTx(txId, channel) ?? getOrCreateChat(txId, channel: channel, viewer: sender);
+    if (target == null) return;
     state = state.copyWith(
       chats: [
         for (final c in state.chats)
-          if (c.txId == txId)
+          if (c.id == target.id)
             c.copyWith(
+              lastMessageAt: now,
               messages: [
                 ...c.messages,
                 ChatMessage(
                   id: 'msg-${now.microsecondsSinceEpoch}',
                   senderRole: sender,
-                  senderName: sender == AppRole.umkm ? c.umkmName : c.donorName,
+                  senderName: c.senderNameFor(sender),
                   text: text,
                   time: time,
                   read: autoReply,
+                  createdAt: now,
                 ),
               ],
-              unreadForDonor: sender == AppRole.umkm && !autoReply ? c.unreadForDonor + 1 : null,
-              unreadForUmkm: sender == AppRole.donor ? c.unreadForUmkm + 1 : null,
+              unreadForDonor:
+                  c.involves(AppRole.donor) && sender != AppRole.donor && !autoReply ? c.unreadForDonor + 1 : null,
+              unreadForUmkm:
+                  c.involves(AppRole.umkm) && sender != AppRole.umkm && !autoReply ? c.unreadForUmkm + 1 : null,
+              unreadForBeneficiary:
+                  c.involves(AppRole.beneficiary) && sender != AppRole.beneficiary && !autoReply
+                      ? c.unreadForBeneficiary + 1
+                      : null,
+            )
+          else
+            c,
+      ],
+    );
+  }
+
+  /// Kirim pesan dengan pelacakan status `sending` → `sent` / `failed` agar UI
+  /// bisa menampilkan indikator gagal & tombol coba ulang (retry).
+  Future<String?> sendChatMessageAsync({
+    required String txId,
+    required ChatChannelType channel,
+    required AppRole sender,
+    required String text,
+    String? retryMessageId,
+  }) async {
+    final target = state.chatByTx(txId, channel) ?? getOrCreateChat(txId, channel: channel, viewer: sender);
+    if (target == null) return 'Percakapan tidak ditemukan.';
+
+    final now = DateTime.now();
+    final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} WIB';
+    final tempId = retryMessageId ?? 'local-${now.microsecondsSinceEpoch}';
+    final isRemote = _syncer.enabled;
+
+    final optimistic = ChatMessage(
+      id: tempId,
+      senderRole: sender,
+      senderName: target.senderNameFor(sender),
+      text: text,
+      time: time,
+      read: false,
+      createdAt: now,
+      status: isRemote ? MessageDeliveryStatus.sending : MessageDeliveryStatus.sent,
+      chatId: target.remoteChatId,
+    );
+
+    _replaceOrAppendMessage(target.id, tempId, optimistic);
+
+    if (!isRemote) return null;
+
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (repo == null) {
+      _replaceOrAppendMessage(target.id, tempId, optimistic.copyWith(status: MessageDeliveryStatus.failed));
+      return 'Koneksi ke server belum tersedia.';
+    }
+
+    try {
+      final result = await repo.sendChatToThread(
+        txCode: txId,
+        channel: channel,
+        viewerRole: sender,
+        text: text,
+        remoteChatId: target.remoteChatId,
+      );
+      _upsertSentMessage(target.id, tempId, result.thread, result.message);
+      return null;
+    } catch (e) {
+      _replaceOrAppendMessage(target.id, tempId, optimistic.copyWith(status: MessageDeliveryStatus.failed));
+      return 'Pesan gagal dikirim. Ketuk untuk mencoba lagi.';
+    }
+  }
+
+  void _replaceOrAppendMessage(String threadId, String tempId, ChatMessage replacement) {
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.id == threadId)
+            c.copyWith(
+              lastMessageAt: replacement.createdAt ?? c.lastMessageAt,
+              messages: _sortMessages([
+                if (c.messages.any((m) => m.id == tempId))
+                  for (final m in c.messages) m.id == tempId ? replacement : m
+                else ...[...c.messages, replacement],
+              ]),
+            )
+          else
+            c,
+      ],
+    );
+  }
+
+  void _upsertSentMessage(String localThreadId, String tempId, ChatThread remoteThread, ChatMessage saved) {
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.id == localThreadId || (remoteThread.remoteChatId != null && c.remoteChatId == remoteThread.remoteChatId))
+            c.copyWith(
+              id: remoteThread.id,
+              remoteChatId: remoteThread.remoteChatId,
+              lastMessageAt: saved.createdAt ?? c.lastMessageAt,
+              messages: _sortMessages([
+                for (final m in c.messages)
+                  if (m.id != tempId && m.id != saved.id) m,
+                saved.copyWith(status: MessageDeliveryStatus.sent),
+              ]),
+            )
+          else
+            c,
+      ],
+    );
+  }
+
+  /// Tangani pesan masuk dari Supabase Realtime. Mengembalikan `true` jika thread ditemukan
+  /// secara lokal; `false` jika caller perlu memuat daftar chat baru dari server.
+  bool handleRealtimeMessage(
+    Map<String, dynamic> row, {
+    required String currentUid,
+    required AppRole currentRole,
+    String? activeRemoteChatId,
+  }) {
+    final chatId = row['chat_id'] as String?;
+    final thread = state.chatByRemoteId(chatId);
+    if (thread == null) return false;
+
+    final senderId = row['pengirim_id'] as String?;
+    final incoming = DbMap.chatMessage(
+      row,
+      donorName: thread.donorName,
+      umkmName: thread.umkmName,
+      beneficiaryName: thread.beneficiaryName.isEmpty ? 'Penerima Manfaat' : thread.beneficiaryName,
+    );
+
+    final alreadyExists = thread.messages.any((m) => m.id == incoming.id);
+    if (alreadyExists) return true;
+
+    // Jika ini pantulan dari pesan kita sendiri yang baru saja dikirim secara optimistic, ganti pesan temp-nya.
+    final filtered = <ChatMessage>[];
+    var matchedOptimistic = false;
+    for (final m in thread.messages) {
+      if (!matchedOptimistic &&
+          senderId == currentUid &&
+          m.status == MessageDeliveryStatus.sending &&
+          m.text == incoming.text) {
+        matchedOptimistic = true;
+        continue;
+      }
+      filtered.add(m);
+    }
+
+    final isFromOther = senderId != null && senderId != currentUid;
+    final isViewing = activeRemoteChatId != null && activeRemoteChatId == thread.remoteChatId;
+
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (c.id == thread.id)
+            c.copyWith(
+              lastMessageAt: incoming.createdAt ?? c.lastMessageAt,
+              messages: _sortMessages([...filtered, incoming]),
+              unreadForDonor: isFromOther && !isViewing && currentRole == AppRole.donor ? c.unreadForDonor + 1 : null,
+              unreadForUmkm: isFromOther && !isViewing && currentRole == AppRole.umkm ? c.unreadForUmkm + 1 : null,
+              unreadForBeneficiary:
+                  isFromOther && !isViewing && currentRole == AppRole.beneficiary ? c.unreadForBeneficiary + 1 : null,
+            )
+          else
+            c,
+      ],
+    );
+    return true;
+  }
+
+  void handleRealtimeMessageUpdate(Map<String, dynamic> row) {
+    final id = row['id'] as String?;
+    final chatId = row['chat_id'] as String?;
+    final read = row['dibaca'] == true;
+    if (id == null) return;
+    state = state.copyWith(
+      chats: [
+        for (final c in state.chats)
+          if (chatId == null || c.remoteChatId == chatId || c.id == chatId)
+            c.copyWith(
+              messages: [
+                for (final m in c.messages) m.id == id ? m.copyWith(read: read) : m,
+              ],
             )
           else
             c,

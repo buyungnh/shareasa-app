@@ -150,7 +150,11 @@ abstract final class DbMap {
     return (raw, '');
   }
 
-  static Donation donation(Map<String, dynamic> r, {Map<String, Umkm> umkms = const {}}) {
+  static Donation donation(
+    Map<String, dynamic> r, {
+    Map<String, Umkm> umkms = const {},
+    Map<String, dynamic>? counterparts,
+  }) {
     final umkm = umkms[_s(r['umkm_id'])];
     final status = donationStatusFromDb(_s(r['status']));
     final steps = (r['linimasa'] as List?) ?? const [];
@@ -158,6 +162,7 @@ abstract final class DbMap {
     final fidyah = r['jenis'] == 'fidyah';
     final (note, targetId) = splitTarget(_s(r['catatan']));
     final target = SurabayaDirectory.recipientById(targetId);
+    final cp = counterparts ?? const <String, dynamic>{};
     return Donation(
       id: _s(r['kode'], _s(r['id'])),
       type: fidyah ? DonationType.fidyah : DonationType.food,
@@ -165,8 +170,12 @@ abstract final class DbMap {
       foodId: r['product_id'] as String?,
       foodName: _s(r['nama_makanan'], '-'),
       umkmId: _s(r['umkm_id']),
-      umkmName: umkm?.name ?? '-',
-      donorName: _s(r['nama_donatur'], 'Donatur'),
+      umkmName: umkm?.name ?? _s(cp['umkm_name'], '-'),
+      donorName: _s(cp['donor_name'], _s(r['nama_donatur'], 'Donatur')),
+      donorAvatarUrl: _s(cp['donor_avatar']),
+      umkmAvatarUrl: _s(cp['umkm_avatar']),
+      beneficiaryName: _s(cp['beneficiary_name']),
+      beneficiaryAvatarUrl: _s(cp['beneficiary_avatar']),
       portions: _i(r['jumlah']),
       unitPrice: _i(r['harga_satuan']),
       totalAmount: _i(r['total_harga']),
@@ -218,16 +227,21 @@ abstract final class DbMap {
   }
 
   // ------------------------------------------------------------ permintaan
-  static FoodRequest request(Map<String, dynamic> r, {Map<String, Umkm> umkms = const {}}) {
+  static FoodRequest request(
+    Map<String, dynamic> r, {
+    Map<String, Umkm> umkms = const {},
+    Map<String, dynamic>? counterparts,
+  }) {
     final umkm = umkms[_s(r['umkm_id'])];
+    final cp = counterparts ?? const <String, dynamic>{};
     return FoodRequest(
       id: _s(r['kode'], _s(r['id'])),
       foodId: _s(r['product_id']),
       foodName: _s(r['nama_makanan']),
       umkmId: _s(r['umkm_id']),
-      umkmName: umkm?.name ?? '-',
+      umkmName: umkm?.name ?? _s(cp['umkm_name'], '-'),
       umkmAddress: umkm?.address ?? '-',
-      beneficiaryName: _s(r['nama_penerima'], 'Penerima'),
+      beneficiaryName: _s(cp['beneficiary_name'], _s(r['nama_penerima'], 'Penerima')),
       beneficiaryPhone: _s(r['hp_penerima'], '-'),
       portions: _i(r['porsi']),
       pickupSlot: _s(r['slot_ambil']),
@@ -236,6 +250,11 @@ abstract final class DbMap {
       createdAt: _when(r['created_at']),
       note: _s(r['catatan']),
       rejectionReason: _s(r['alasan_tolak']),
+      orderCode: cp['order_code'] as String?,
+      donorName: _s(cp['donor_name']),
+      donorAvatarUrl: _s(cp['donor_avatar']),
+      umkmAvatarUrl: _s(cp['umkm_avatar']),
+      beneficiaryAvatarUrl: _s(cp['beneficiary_avatar']),
     );
   }
 
@@ -256,16 +275,92 @@ abstract final class DbMap {
   }
 
   // ------------------------------------------------------------ chat
-  static ChatMessage chatMessage(Map<String, dynamic> r, {required String donorName, required String umkmName}) {
-    final umkmSender = r['peran_pengirim'] == 'umkm';
+  static ChatMessage chatMessage(
+    Map<String, dynamic> r, {
+    required String donorName,
+    required String umkmName,
+    String beneficiaryName = 'Penerima Manfaat',
+  }) {
+    final senderRole = AppRole.fromDb(_s(r['peran_pengirim']));
     final t = DateTime.tryParse(_s(r['created_at']));
+    final senderName = switch (senderRole) {
+      AppRole.umkm => umkmName,
+      AppRole.beneficiary => beneficiaryName,
+      AppRole.donor => donorName,
+    };
     return ChatMessage(
       id: _s(r['id']),
-      senderRole: umkmSender ? AppRole.umkm : AppRole.donor,
-      senderName: umkmSender ? umkmName : donorName,
+      senderRole: senderRole,
+      senderName: senderName,
       text: _s(r['isi']),
       time: t == null ? '-' : formatTime(t.toLocal()),
       read: _b(r['dibaca']),
+      createdAt: t?.toLocal(),
+      senderId: r['pengirim_id'] as String?,
+      chatId: r['chat_id'] as String?,
+    );
+  }
+
+  static ChatThread chatThread(
+    Map<String, dynamic> r, {
+    required List<ChatMessage> messages,
+    required AppRole viewerRole,
+  }) {
+    final channel = ChatChannelType.fromDb(_s(r['channel_type']));
+    final r1 = AppRole.fromDb(_s(r['participant_one_role']));
+    final r2 = AppRole.fromDb(_s(r['participant_two_role']));
+    final n1 = _s(r['participant_one_name']);
+    final n2 = _s(r['participant_two_name']);
+    final a1 = _s(r['participant_one_avatar']);
+    final a2 = _s(r['participant_two_avatar']);
+
+    String nameFor(AppRole target, String fallback) {
+      if (r1 == target && n1.isNotEmpty) return n1;
+      if (r2 == target && n2.isNotEmpty) return n2;
+      return fallback;
+    }
+
+    String? avatarFor(AppRole target) {
+      if (r1 == target && a1.isNotEmpty) return a1;
+      if (r2 == target && a2.isNotEmpty) return a2;
+      if (target == AppRole.umkm) {
+        final uFoto = _s(r['umkm_foto_url']);
+        if (uFoto.isNotEmpty) return uFoto;
+      }
+      return null;
+    }
+
+    final unread = _i(r['unread_count']);
+    final sorted = [...messages]..sort((a, b) {
+        final ta = a.createdAt;
+        final tb = b.createdAt;
+        if (ta == null && tb == null) return 0;
+        if (ta == null) return -1;
+        if (tb == null) return 1;
+        return ta.compareTo(tb);
+      });
+    final lastAt = DateTime.tryParse(_s(r['last_message_at'], _s(r['updated_at'])))?.toLocal();
+
+    return ChatThread(
+      id: _s(r['id']),
+      remoteChatId: _s(r['id']),
+      txId: _s(r['tx_code']),
+      txType: _s(r['tx_type'], 'food'),
+      channelType: channel,
+      umkmId: _s(r['umkm_id']),
+      umkmName: nameFor(AppRole.umkm, _s(r['umkm_name'], '-')),
+      donorName: nameFor(AppRole.donor, 'Donatur'),
+      beneficiaryName: nameFor(AppRole.beneficiary, ''),
+      donorAvatarUrl: avatarFor(AppRole.donor),
+      umkmAvatarUrl: avatarFor(AppRole.umkm),
+      beneficiaryAvatarUrl: avatarFor(AppRole.beneficiary),
+      foodName: _s(r['food_name']),
+      txStatus: _s(r['tx_status']),
+      unreadForDonor: viewerRole == AppRole.donor ? unread : 0,
+      unreadForUmkm: viewerRole == AppRole.umkm ? unread : 0,
+      unreadForBeneficiary: viewerRole == AppRole.beneficiary ? unread : 0,
+      lastMessageAt: lastAt,
+      messages: sorted,
     );
   }
 }

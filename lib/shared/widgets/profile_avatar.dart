@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/widgets/widgets.dart';
 import '../../features/auth/state/auth_controller.dart';
 
-/// Avatar profil: foto (Supabase Storage `avatars` / file lokal) atau inisial nama.
+/// Avatar profil: foto (Supabase Storage `profile-pictures` / file lokal) atau avatar default (inisial nama).
 /// Bila [editable], diketuk untuk ganti/hapus foto.
 class ProfileAvatar extends ConsumerStatefulWidget {
   const ProfileAvatar({
@@ -14,12 +14,18 @@ class ProfileAvatar extends ConsumerStatefulWidget {
     this.imageUrl,
     this.size = 60,
     this.editable = false,
+    this.backgroundColor = AppColors.orange500,
+    this.foregroundColor = AppColors.brown900,
+    this.radius,
   });
 
   final String initials;
   final String? imageUrl;
   final double size;
   final bool editable;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final double? radius;
 
   @override
   ConsumerState<ProfileAvatar> createState() => _ProfileAvatarState();
@@ -61,7 +67,7 @@ class _ProfileAvatarState extends ConsumerState<ProfileAvatar> {
   }
 
   void _options() {
-    final hasPhoto = widget.imageUrl != null;
+    final hasPhoto = widget.imageUrl != null && widget.imageUrl!.trim().isNotEmpty;
     showShSheet<void>(
       context,
       title: 'Foto Profil',
@@ -92,34 +98,42 @@ class _ProfileAvatarState extends ConsumerState<ProfileAvatar> {
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
-    final radius = size / 3;
-    final url = widget.imageUrl;
+    final radius = widget.radius ?? size / 3;
+    final rawUrl = widget.imageUrl?.trim();
+    final hasPhoto = rawUrl != null && rawUrl.isNotEmpty;
     final initials = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: AppColors.orange500, borderRadius: BorderRadius.circular(radius)),
-      child: Text(widget.initials, style: AppText.title.w800.copyWith(color: AppColors.brown900)),
+      decoration: BoxDecoration(color: widget.backgroundColor, borderRadius: BorderRadius.circular(radius)),
+      child: Text(
+        widget.initials,
+        style: AppText.title.w800.copyWith(
+          color: widget.foregroundColor,
+          fontSize: (size * 0.36).clamp(12, 24).toDouble(),
+        ),
+      ),
     );
-    final avatar = url == null
+    final avatar = !hasPhoto
         ? initials
-        : FoodImage(url, width: size, height: size, radius: radius, background: AppColors.orange500);
+        : FoodImage(rawUrl, width: size, height: size, radius: radius, background: widget.backgroundColor);
 
+    final badgePad = widget.editable ? 6.0 : 0.0;
     return Semantics(
       button: widget.editable,
       label: widget.editable ? 'Ubah foto profil' : 'Foto profil',
       child: GestureDetector(
         onTap: widget.editable && !_busy ? _options : null,
         child: SizedBox(
-          width: size + 6,
-          height: size + 6,
+          width: size + badgePad,
+          height: size + badgePad,
           child: Stack(
             children: [
               avatar,
               if (_busy)
                 Positioned.fill(
-                  right: 6,
-                  bottom: 6,
+                  right: badgePad,
+                  bottom: badgePad,
                   child: Container(
                     decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(radius)),
                     alignment: Alignment.center,

@@ -18,6 +18,11 @@ class FoodRequest {
     required this.createdAt,
     this.note = '',
     this.rejectionReason = '',
+    this.orderCode,
+    this.donorName = '',
+    this.donorAvatarUrl = '',
+    this.umkmAvatarUrl = '',
+    this.beneficiaryAvatarUrl = '',
   });
 
   final String id;
@@ -35,13 +40,29 @@ class FoodRequest {
   final String createdAt;
   final String note;
   final String rejectionReason;
+  final String? orderCode;
+  final String donorName;
+  final String donorAvatarUrl;
+  final String umkmAvatarUrl;
+  final String beneficiaryAvatarUrl;
+
+  bool get hasLinkedDonor => (orderCode != null && orderCode!.isNotEmpty) && donorName.isNotEmpty;
 
   bool get isActive =>
       status == RequestStatus.submitted ||
       status == RequestStatus.approved ||
       status == RequestStatus.ready;
 
-  FoodRequest copyWith({RequestStatus? status, String? rejectionReason}) => FoodRequest(
+  FoodRequest copyWith({
+    RequestStatus? status,
+    String? rejectionReason,
+    String? orderCode,
+    String? donorName,
+    String? donorAvatarUrl,
+    String? umkmAvatarUrl,
+    String? beneficiaryAvatarUrl,
+  }) =>
+      FoodRequest(
         id: id,
         foodId: foodId,
         foodName: foodName,
@@ -57,5 +78,10 @@ class FoodRequest {
         createdAt: createdAt,
         note: note,
         rejectionReason: rejectionReason ?? this.rejectionReason,
+        orderCode: orderCode ?? this.orderCode,
+        donorName: donorName ?? this.donorName,
+        donorAvatarUrl: donorAvatarUrl ?? this.donorAvatarUrl,
+        umkmAvatarUrl: umkmAvatarUrl ?? this.umkmAvatarUrl,
+        beneficiaryAvatarUrl: beneficiaryAvatarUrl ?? this.beneficiaryAvatarUrl,
       );
 }

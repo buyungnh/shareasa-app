@@ -249,6 +249,7 @@ abstract final class MockSeed {
       createdAt: '29 Nov 2026, 08:45 WIB',
       scheduledDate: 'Hari Ini, 12.00 WIB',
       note: 'Untuk pekerja harian dan warga sekitar Rungkut.',
+      beneficiaryName: 'Bapak Hendra Wijaya',
       liveTracking: LiveTracking(
         courierName: 'Kang Rizal (Relawan Shareasa)',
         courierPhone: '0813-7745-2210',
@@ -378,6 +379,8 @@ abstract final class MockSeed {
       status: RequestStatus.ready,
       createdAt: '29 Nov 2026, 09:10 WIB',
       note: 'Untuk makan siang bersama anak-anak di rumah.',
+      orderCode: 'DON-2026-084',
+      donorName: 'Nadia Kusuma',
     ),
     FoodRequest(
       id: 'REQ-2026-206',

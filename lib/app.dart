@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'shared/data/chat_realtime.dart';
 import 'shared/data/notification_realtime.dart';
 import 'shared/data/sync_service.dart';
 
@@ -16,8 +17,9 @@ class ShareasaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Muat katalog UMKM & menu publik dari Supabase saat aplikasi dibuka.
     ref.watch(publicCatalogBootstrapProvider);
-    // Notifikasi baru dari Supabase (Realtime) → muat ulang data + notifikasi sistem.
+    // Notifikasi & chat baru dari Supabase (Realtime) → perbarui data & tampilan langsung.
     ref.watch(notificationRealtimeProvider);
+    ref.watch(chatRealtimeProvider);
 
     // Galat sinkronisasi Supabase → snackbar global.
     ref.listen(syncErrorProvider, (_, message) {

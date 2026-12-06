@@ -175,8 +175,18 @@ class DonorHistoryDetailPage extends ConsumerWidget {
             icon: Icons.chat_bubble_outline_rounded,
             variant: ShButtonVariant.outline,
             block: true,
-            onPressed: () => context.push('/chat/${d.id}'),
+            onPressed: () => context.push('/chat/${d.id}?channel=donor_umkm'),
           ),
+          if (d.hasBeneficiary) ...[
+            const SizedBox(height: 8),
+            ShButton(
+              label: 'Chat Penerima (${d.beneficiaryName})',
+              icon: Icons.chat_bubble_outline_rounded,
+              variant: ShButtonVariant.outline,
+              block: true,
+              onPressed: () => context.push('/chat/${d.id}?channel=donor_beneficiary'),
+            ),
+          ],
           const SizedBox(height: 8),
           ShButton(
             label: d.isFidyah ? 'Tunaikan Fidyah Lagi' : 'Donasi Lagi',

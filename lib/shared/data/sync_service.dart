@@ -100,6 +100,18 @@ class SyncService {
     _ref.read(appStoreProvider.notifier).applyRemote(snap, role);
   }
 
+  /// Muat ulang daftar percakapan 3 pihak saja (dipanggil saat event Realtime `chats`/`chat_messages`).
+  Future<void> refreshChatsOnly() async {
+    final repo = _repo;
+    if (!enabled || repo == null) return;
+    try {
+      final role = _ref.read(authControllerProvider).role;
+      final donations = _ref.read(appStoreProvider).donations;
+      final chats = await repo.loadChats(role, donations: donations);
+      _ref.read(appStoreProvider.notifier).mergeRemoteChats(chats);
+    } catch (_) {}
+  }
+
   static String _message(Object e) => switch (e) {
         PostgrestException(:final message) => message,
         StorageException(:final message) => message,

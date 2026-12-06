@@ -136,7 +136,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/notifications', (_) => const NotificationsPage()),
       _page('/notifications/:id', (s) => NotificationDetailPage(notificationId: s.pathParameters['id']!)),
       _page('/chat', (_) => const ChatInboxPage()),
-      _page('/chat/:id', (s) => ChatRoomPage(txId: s.pathParameters['id']!)),
+      _page(
+        '/chat/:id',
+        (s) => ChatRoomPage(
+          txId: s.pathParameters['id']!,
+          channelParam: s.uri.queryParameters['channel'],
+        ),
+      ),
       _page(
         '/directory',
         (s) => DirectoryPage(initialTab: s.uri.queryParameters['tab'] == 'vendors' ? 1 : 0),

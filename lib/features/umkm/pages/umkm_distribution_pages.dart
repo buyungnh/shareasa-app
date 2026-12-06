@@ -260,6 +260,14 @@ class UmkmRequestDetailPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          ShButton(
+            label: 'Chat Penerima (${r.beneficiaryName})',
+            icon: Icons.chat_bubble_outline_rounded,
+            variant: ShButtonVariant.secondary,
+            block: true,
+            onPressed: () => context.push('/chat/${r.id}?channel=umkm_beneficiary'),
+          ),
+          const SizedBox(height: 12),
           if (r.status == RequestStatus.submitted)
             Row(
               children: [
@@ -406,14 +414,15 @@ class UmkmStatusPage extends ConsumerWidget {
       appBar: ShTopBar(
         title: 'Kelola Status Distribusi',
         actions: [
-          if (isDon)
-            ShIconButton(
-              icon: Icons.chat_bubble_outline_rounded,
-              style: ShIconButtonStyle.soft,
-              iconSize: 18,
-              tooltip: 'Chat Donatur',
-              onTap: () => context.push('/chat/${donation.id}'),
+          ShIconButton(
+            icon: Icons.chat_bubble_outline_rounded,
+            style: ShIconButtonStyle.soft,
+            iconSize: 18,
+            tooltip: isDon ? 'Chat Donatur' : 'Chat Penerima',
+            onTap: () => context.push(
+              isDon ? '/chat/${donation.id}?channel=donor_umkm' : '/chat/${request!.id}?channel=umkm_beneficiary',
             ),
+          ),
         ],
       ),
       body: ListView(
@@ -447,7 +456,7 @@ class UmkmStatusPage extends ConsumerWidget {
                   style: AppText.caption,
                 ),
                 const SizedBox(height: 12),
-                if (!isDon)
+                if (!isDon) ...[
                   ShCard(
                     soft: true,
                     padding: const EdgeInsets.all(12),
@@ -457,8 +466,18 @@ class UmkmStatusPage extends ConsumerWidget {
                         Text(request!.pickupCode, style: AppText.section.forest.num),
                       ],
                     ),
-                  )
-                else
+                  ),
+                  const SizedBox(height: 10),
+                  ShButton(
+                    label: 'Chat Penerima',
+                    icon: Icons.chat_bubble_outline_rounded,
+                    variant: ShButtonVariant.secondary,
+                    small: true,
+                    block: true,
+                    onPressed: () => context.push('/chat/${request.id}?channel=umkm_beneficiary'),
+                  ),
+                ]
+                else ...[
                   Row(
                     children: [
                       Expanded(
@@ -468,7 +487,7 @@ class UmkmStatusPage extends ConsumerWidget {
                           variant: ShButtonVariant.secondary,
                           small: true,
                           block: true,
-                          onPressed: () => context.push('/chat/${donation.id}'),
+                          onPressed: () => context.push('/chat/${donation.id}?channel=donor_umkm'),
                         ),
                       ),
                       if (donation.proof != null) ...[
@@ -486,6 +505,18 @@ class UmkmStatusPage extends ConsumerWidget {
                       ],
                     ],
                   ),
+                  if (donation.hasBeneficiary) ...[
+                    const SizedBox(height: 8),
+                    ShButton(
+                      label: 'Chat Penerima (${donation.beneficiaryName})',
+                      icon: Icons.chat_bubble_outline_rounded,
+                      variant: ShButtonVariant.outline,
+                      small: true,
+                      block: true,
+                      onPressed: () => context.push('/chat/${donation.id}?channel=umkm_beneficiary'),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),

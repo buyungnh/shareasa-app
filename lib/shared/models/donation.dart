@@ -140,6 +140,10 @@ class Donation {
     this.timeline = const [],
     this.isSimulated = false,
     this.targetRecipientId = '',
+    this.donorAvatarUrl = '',
+    this.umkmAvatarUrl = '',
+    this.beneficiaryName = '',
+    this.beneficiaryAvatarUrl = '',
   });
 
   final String id;
@@ -181,6 +185,14 @@ class Donation {
   /// Lembaga penerima tujuan dari direktori Surabaya (kosong = tidak dipilih).
   final String targetRecipientId;
 
+  /// Informasi pihak terkait untuk percakapan 3 pihak.
+  final String donorAvatarUrl;
+  final String umkmAvatarUrl;
+  final String beneficiaryName;
+  final String beneficiaryAvatarUrl;
+
+  bool get hasBeneficiary => beneficiaryName.isNotEmpty;
+
   bool get isFidyah => type == DonationType.fidyah;
   bool get isDirect => mode == DonationMode.directFood;
   bool get isActive =>
@@ -191,6 +203,10 @@ class Donation {
     List<TimelineStep>? timeline,
     LiveTracking? liveTracking,
     DonationProof? proof,
+    String? donorAvatarUrl,
+    String? umkmAvatarUrl,
+    String? beneficiaryName,
+    String? beneficiaryAvatarUrl,
   }) {
     return Donation(
       id: id,
@@ -222,6 +238,10 @@ class Donation {
       timeline: timeline ?? this.timeline,
       isSimulated: isSimulated,
       targetRecipientId: targetRecipientId,
+      donorAvatarUrl: donorAvatarUrl ?? this.donorAvatarUrl,
+      umkmAvatarUrl: umkmAvatarUrl ?? this.umkmAvatarUrl,
+      beneficiaryName: beneficiaryName ?? this.beneficiaryName,
+      beneficiaryAvatarUrl: beneficiaryAvatarUrl ?? this.beneficiaryAvatarUrl,
     );
   }
 }

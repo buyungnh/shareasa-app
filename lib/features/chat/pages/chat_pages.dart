@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/chat_realtime.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/status.dart';
 import '../../auth/state/auth_controller.dart';
 
@@ -32,7 +35,25 @@ String demoAutoReply(String text, Donation? tx) {
   return 'Baik Kak, pesan sudah kami terima dengan baik. Kami akan terus mengabari perkembangan penyalurannya ya!';
 }
 
-/// CHAT-01 — Kotak Chat Transaksi (Semua / Donasi / Fidyah).
+(Color bg, Color fg) _roleAvatarColors(AppRole role, bool isFidyah) => switch (role) {
+      AppRole.umkm => isFidyah ? (AppColors.orange100, AppColors.orange600) : (AppColors.forest700, AppColors.white),
+      AppRole.donor => (AppColors.orange100, AppColors.orange600),
+      AppRole.beneficiary => (AppColors.sage100, AppColors.forest700),
+    };
+
+String _roleLabel(AppRole role) => switch (role) {
+      AppRole.umkm => 'Mitra UMKM',
+      AppRole.donor => 'Donatur',
+      AppRole.beneficiary => 'Penerima',
+    };
+
+BadgeTone _roleTone(AppRole role) => switch (role) {
+      AppRole.umkm => BadgeTone.forest,
+      AppRole.donor => BadgeTone.orange,
+      AppRole.beneficiary => BadgeTone.info,
+    };
+
+/// CHAT-01 — Kotak Chat Transaksi 3 Pihak (Donatur, UMKM, Penerima).
 class ChatInboxPage extends ConsumerStatefulWidget {
   const ChatInboxPage({super.key});
 
@@ -42,126 +63,342 @@ class ChatInboxPage extends ConsumerStatefulWidget {
 
 class _ChatInboxPageState extends ConsumerState<ChatInboxPage> {
   int _tab = 0;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_refreshChats);
+  }
+
+  Future<void> _refreshChats() async {
+    if (!ref.read(syncEnabledProvider)) return;
+    setState(() => _loading = true);
+    try {
+      await ref.read(syncServiceProvider).refreshChatsOnly();
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _openNewChatPicker(BuildContext context, AppData data, AppRole role) {
+    final options = <({String txId, ChatChannelType channel, String title, String subtitle, String? avatar, AppRole cpRole})>[];
+
+    if (role == AppRole.donor) {
+      for (final d in data.donations) {
+        options.add((
+          txId: d.id,
+          channel: ChatChannelType.donorUmkm,
+          title: d.umkmName,
+          subtitle: '${d.id} · ${d.foodName}',
+          avatar: d.umkmAvatarUrl.isEmpty ? null : d.umkmAvatarUrl,
+          cpRole: AppRole.umkm,
+        ));
+        if (d.hasBeneficiary) {
+          options.add((
+            txId: d.id,
+            channel: ChatChannelType.donorBeneficiary,
+            title: d.beneficiaryName,
+            subtitle: '${d.id} · Penerima (${d.foodName})',
+            avatar: d.beneficiaryAvatarUrl.isEmpty ? null : d.beneficiaryAvatarUrl,
+            cpRole: AppRole.beneficiary,
+          ));
+        }
+      }
+    } else if (role == AppRole.umkm) {
+      for (final d in data.donations.where((d) => d.umkmId == data.myUmkmId)) {
+        options.add((
+          txId: d.id,
+          channel: ChatChannelType.donorUmkm,
+          title: d.donorName,
+          subtitle: '${d.id} · Donatur (${d.foodName})',
+          avatar: d.donorAvatarUrl.isEmpty ? null : d.donorAvatarUrl,
+          cpRole: AppRole.donor,
+        ));
+        if (d.hasBeneficiary) {
+          options.add((
+            txId: d.id,
+            channel: ChatChannelType.umkmBeneficiary,
+            title: d.beneficiaryName,
+            subtitle: '${d.id} · Penerima (${d.foodName})',
+            avatar: d.beneficiaryAvatarUrl.isEmpty ? null : d.beneficiaryAvatarUrl,
+            cpRole: AppRole.beneficiary,
+          ));
+        }
+      }
+      for (final r in data.requests.where((r) => r.umkmId == data.myUmkmId)) {
+        options.add((
+          txId: r.id,
+          channel: ChatChannelType.umkmBeneficiary,
+          title: r.beneficiaryName,
+          subtitle: '${r.id} · Permintaan (${r.foodName})',
+          avatar: r.beneficiaryAvatarUrl.isEmpty ? null : r.beneficiaryAvatarUrl,
+          cpRole: AppRole.beneficiary,
+        ));
+      }
+    } else {
+      final benName = data.profileOf(AppRole.beneficiary).name;
+      final reqs = ref.read(syncEnabledProvider)
+          ? data.requests
+          : data.requests.where((r) => r.beneficiaryName == benName).toList();
+      for (final r in reqs) {
+        options.add((
+          txId: r.id,
+          channel: ChatChannelType.umkmBeneficiary,
+          title: r.umkmName,
+          subtitle: '${r.id} · ${r.foodName}',
+          avatar: r.umkmAvatarUrl.isEmpty ? null : r.umkmAvatarUrl,
+          cpRole: AppRole.umkm,
+        ));
+        if (r.hasLinkedDonor) {
+          options.add((
+            txId: r.id,
+            channel: ChatChannelType.donorBeneficiary,
+            title: r.donorName,
+            subtitle: '${r.orderCode ?? r.id} · Donatur (${r.foodName})',
+            avatar: r.donorAvatarUrl.isEmpty ? null : r.donorAvatarUrl,
+            cpRole: AppRole.donor,
+          ));
+        }
+      }
+    }
+
+    showShSheet<void>(
+      context,
+      title: 'Mulai Percakapan',
+      builder: (ctx) {
+        if (options.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Belum ada transaksi atau permintaan aktif untuk memulai percakapan.',
+              style: AppText.bodySm.secondary,
+              textAlign: TextAlign.center,
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final o in options) ...[
+              ShCard(
+                padding: const EdgeInsets.all(12),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  context.push('/chat/${o.txId}?channel=${o.channel.dbValue}');
+                },
+                child: Row(
+                  children: [
+                    ProfileAvatar(
+                      initials: initialsOf(o.title),
+                      imageUrl: o.avatar,
+                      size: 42,
+                      backgroundColor: _roleAvatarColors(o.cpRole, false).$1,
+                      foregroundColor: _roleAvatarColors(o.cpRole, false).$2,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(o.title, style: AppText.bodySm.w700, overflow: TextOverflow.ellipsis)),
+                              const SizedBox(width: 6),
+                              StatusBadge(_roleLabel(o.cpRole), tone: _roleTone(o.cpRole)),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(o.subtitle, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(appStoreProvider);
     final role = ref.watch(authControllerProvider.select((a) => a.role));
     final isUmkm = role == AppRole.umkm;
-    var chats = isUmkm ? data.chats.where((c) => c.umkmId == data.myUmkmId).toList() : data.chats;
+    final isBen = role == AppRole.beneficiary;
+
+    var chats = data.chats.where((c) {
+      if (!c.involves(role)) return false;
+      if (isUmkm && !ref.read(syncEnabledProvider)) return c.umkmId == data.myUmkmId;
+      return true;
+    }).toList();
+
+    chats.sort((a, b) {
+      final ta = a.lastMessageAt ?? a.messages.lastOrNull?.createdAt;
+      final tb = b.lastMessageAt ?? b.messages.lastOrNull?.createdAt;
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return 1;
+      if (tb == null) return -1;
+      return tb.compareTo(ta);
+    });
+
     final total = chats.length;
-    if (_tab == 1) chats = chats.where((c) => c.txType == 'food').toList();
-    if (_tab == 2) chats = chats.where((c) => c.txType == 'fidyah').toList();
+    final labels = switch (role) {
+      AppRole.donor => ['Semua ($total)', 'Donasi', 'Fidyah', 'Penerima'],
+      AppRole.umkm => ['Semua ($total)', 'Donatur', 'Penerima'],
+      AppRole.beneficiary => ['Semua ($total)', 'UMKM', 'Donatur'],
+    };
+    final safeTab = _tab.clamp(0, labels.length - 1);
+
+    if (role == AppRole.donor) {
+      if (safeTab == 1) chats = chats.where((c) => c.txType == 'food').toList();
+      if (safeTab == 2) chats = chats.where((c) => c.txType == 'fidyah').toList();
+      if (safeTab == 3) chats = chats.where((c) => c.channelType == ChatChannelType.donorBeneficiary).toList();
+    } else if (role == AppRole.umkm) {
+      if (safeTab == 1) chats = chats.where((c) => c.channelType == ChatChannelType.donorUmkm).toList();
+      if (safeTab == 2) chats = chats.where((c) => c.channelType == ChatChannelType.umkmBeneficiary).toList();
+    } else {
+      if (safeTab == 1) chats = chats.where((c) => c.channelType == ChatChannelType.umkmBeneficiary).toList();
+      if (safeTab == 2) chats = chats.where((c) => c.channelType == ChatChannelType.donorBeneficiary).toList();
+    }
+
+    final title = switch (role) {
+      AppRole.donor => 'Chat Mitra UMKM',
+      AppRole.umkm => 'Chat Donatur & Penerima',
+      AppRole.beneficiary => 'Chat Transaksi',
+    };
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
-      appBar: ShTopBar(title: isUmkm ? 'Chat Donatur' : 'Chat Mitra UMKM'),
+      appBar: ShTopBar(
+        title: title,
+        actions: [
+          ShIconButton(
+            icon: Icons.add_comment_outlined,
+            style: ShIconButtonStyle.soft,
+            iconSize: 19,
+            tooltip: 'Mulai Chat Baru',
+            onTap: () => _openNewChatPicker(context, data, role),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           ShUnderlineTabs(
-            labels: ['Semua ($total)', 'Donasi', 'Fidyah'],
-            index: _tab,
+            labels: labels,
+            index: safeTab,
             onChanged: (i) => setState(() => _tab = i),
           ),
+          if (_loading) const LinearProgressIndicator(minHeight: 2, color: AppColors.forest700),
           Expanded(
-            child: chats.isEmpty
-                ? SingleChildScrollView(
-                    child: StateBox(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      title: 'Belum Ada Percakapan',
-                      message:
-                          'Chat dengan mitra UMKM atau Donatur akan muncul otomatis dari transaksi Donasi dan Fidyah Anda.',
-                      actionLabel: isUmkm ? 'Lihat Distribusi' : 'Lihat Riwayat Donasi',
-                      onAction: () => context.go(isUmkm ? '/umkm/distributions' : '/donor/history'),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                    itemCount: chats.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) {
-                      final chat = chats[i];
-                      final last = chat.messages.isEmpty ? null : chat.messages.last;
-                      final unread = chat.unreadFor(role);
-                      final title = isUmkm ? chat.donorName : chat.umkmName;
-                      final tx = data.donationById(chat.txId);
-                      final fidyah = chat.txType == 'fidyah';
-                      return ShCard(
-                        padding: const EdgeInsets.all(12),
-                        color: unread > 0 ? AppColors.sage50 : null,
-                        borderColor: unread > 0 ? AppColors.sage400 : null,
-                        onTap: () => context.push('/chat/${chat.txId}'),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: fidyah ? AppColors.orange100 : AppColors.forest700,
-                                borderRadius: BorderRadius.circular(16),
+            child: RefreshIndicator(
+              onRefresh: _refreshChats,
+              color: AppColors.forest700,
+              child: chats.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        StateBox(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: 'Belum Ada Percakapan',
+                          message: isBen
+                              ? 'Chat dengan mitra UMKM atau Donatur akan muncul dari permintaan makanan Anda.'
+                              : 'Chat dengan mitra UMKM, Donatur, atau Penerima akan muncul otomatis dari transaksi Anda.',
+                          actionLabel: 'Mulai Percakapan',
+                          onAction: () => _openNewChatPicker(context, data, role),
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                      itemCount: chats.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) {
+                        final chat = chats[i];
+                        final last = chat.messages.isEmpty ? null : chat.messages.last;
+                        final unread = chat.unreadFor(role);
+                        final cp = chat.counterpartFor(role);
+                        final tx = data.donationById(chat.txId);
+                        final req = data.requestById(chat.requestId ?? chat.txId);
+                        final fidyah = chat.txType == 'fidyah';
+                        final (avatarBg, avatarFg) = _roleAvatarColors(cp.role, fidyah);
+
+                        return ShCard(
+                          padding: const EdgeInsets.all(12),
+                          color: unread > 0 ? AppColors.sage50 : null,
+                          borderColor: unread > 0 ? AppColors.sage400 : null,
+                          onTap: () => context.push('/chat/${chat.txId}?channel=${chat.channelType.dbValue}'),
+                          child: Row(
+                            children: [
+                              ProfileAvatar(
+                                initials: initialsOf(cp.name),
+                                imageUrl: cp.avatarUrl,
+                                size: 48,
+                                backgroundColor: avatarBg,
+                                foregroundColor: avatarFg,
+                                radius: 16,
                               ),
-                              child: Text(
-                                initialsOf(title),
-                                style: AppText.cardTitle.w800.copyWith(
-                                  color: fidyah ? AppColors.orange600 : AppColors.white,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(cp.name, style: AppText.cardTitle, overflow: TextOverflow.ellipsis),
+                                        ),
+                                        Text(last?.time ?? '', style: AppText.micro.muted),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 4,
+                                      runSpacing: 4,
+                                      children: [
+                                        StatusBadge(_roleLabel(cp.role), tone: _roleTone(cp.role)),
+                                        StatusBadge(chat.txId, tone: fidyah ? BadgeTone.warning : BadgeTone.forest),
+                                        if (tx != null) donationBadge(tx.status) else if (req != null) requestBadge(req.status),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            last?.text ?? 'Mulai percakapan...',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: unread > 0
+                                                ? AppText.caption.w700.withColor(AppColors.textPrimary)
+                                                : AppText.caption,
+                                          ),
+                                        ),
+                                        if (unread > 0)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.orange500,
+                                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                                            ),
+                                            child: Text('$unread', style: AppText.micro.w700),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(title, style: AppText.cardTitle, overflow: TextOverflow.ellipsis),
-                                      ),
-                                      Text(last?.time ?? '', style: AppText.micro.muted),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 4,
-                                    runSpacing: 4,
-                                    children: [
-                                      StatusBadge(chat.txId, tone: fidyah ? BadgeTone.warning : BadgeTone.forest),
-                                      if (tx != null) donationBadge(tx.status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          last?.text ?? 'Mulai percakapan...',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: unread > 0
-                                              ? AppText.caption.w700.withColor(AppColors.textPrimary)
-                                              : AppText.caption,
-                                        ),
-                                      ),
-                                      if (unread > 0)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.orange500,
-                                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                                          ),
-                                          child: Text('$unread', style: AppText.micro.w700),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
           ),
         ],
       ),
@@ -169,10 +406,11 @@ class _ChatInboxPageState extends ConsumerState<ChatInboxPage> {
   }
 }
 
-/// CHAT-02 — Ruang Chat per transaksi (kartu konteks tersemat + balasan cepat).
+/// CHAT-02 — Ruang Chat per transaksi 3 pihak (kartu konteks tersemat + balasan cepat + Realtime).
 class ChatRoomPage extends ConsumerStatefulWidget {
-  const ChatRoomPage({super.key, required this.txId});
+  const ChatRoomPage({super.key, required this.txId, this.channelParam});
   final String txId;
+  final String? channelParam;
 
   @override
   ConsumerState<ChatRoomPage> createState() => _ChatRoomPageState();
@@ -182,22 +420,65 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   Timer? _replyTimer;
+  bool _loading = false;
+  String? _loadError;
+  ActiveRemoteChatIdNotifier? _activeChatNotifier;
+
+  ChatChannelType _resolvedChannel(AppRole role) {
+    if (widget.channelParam != null && widget.channelParam!.isNotEmpty) {
+      return ChatChannelType.fromDb(widget.channelParam);
+    }
+    return AppStore.defaultChannelFor(widget.txId, role);
+  }
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      final store = ref.read(appStoreProvider.notifier);
-      if (store.getOrCreateChat(widget.txId) != null) {
-        store.markChatRead(widget.txId, ref.read(authControllerProvider).role);
+    _activeChatNotifier = ref.read(activeRemoteChatIdProvider.notifier);
+    Future.microtask(_initRoom);
+  }
+
+  Future<void> _initRoom() async {
+    if (!mounted) return;
+    final auth = ref.read(authControllerProvider);
+    final channel = _resolvedChannel(auth.role);
+    final store = ref.read(appStoreProvider.notifier);
+    final local = store.getOrCreateChat(widget.txId, channel: channel, viewer: auth.role);
+    if (local != null) {
+      store.markChatRead(widget.txId, auth.role, channel: channel);
+      _activeChatNotifier?.setActive(local.remoteChatId);
+    }
+    _scrollToEnd();
+
+    if (ref.read(syncEnabledProvider)) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+      try {
+        final remote = await store.ensureRemoteChat(widget.txId, channel, auth.role);
+        if (!mounted) return;
+        _activeChatNotifier?.setActive(remote.remoteChatId);
+        store.markChatRead(widget.txId, auth.role, channel: channel);
+        setState(() => _loading = false);
+        _scrollToEnd();
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _loadError = e.toString().replaceFirst('Exception: ', '');
+        });
       }
-      _scrollToEnd();
-    });
+    }
   }
 
   @override
   void dispose() {
     _replyTimer?.cancel();
+    final notifier = _activeChatNotifier;
+    if (notifier != null) {
+      Future.microtask(() => notifier.setActive(null));
+    }
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -215,22 +496,38 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     });
   }
 
-  void _send(String raw) {
+  Future<void> _send(String raw, {String? retryId}) async {
     final text = raw.trim();
     if (text.isEmpty) return;
     final auth = ref.read(authControllerProvider);
+    final channel = _resolvedChannel(auth.role);
     final store = ref.read(appStoreProvider.notifier);
-    store.sendChatMessage(widget.txId, auth.role, text);
-    _input.clear();
+    if (retryId == null) _input.clear();
     _scrollToEnd();
-    if (auth.isDemo && auth.role == AppRole.donor) {
+
+    if (auth.isDemo && auth.role == AppRole.donor && channel == ChatChannelType.donorUmkm) {
+      store.sendChatMessage(widget.txId, auth.role, text, channel: channel);
+      _scrollToEnd();
       _replyTimer?.cancel();
       _replyTimer = Timer(const Duration(milliseconds: 1200), () {
         if (!mounted) return;
         final tx = ref.read(appStoreProvider).donationById(widget.txId);
-        store.sendChatMessage(widget.txId, AppRole.umkm, demoAutoReply(text, tx), autoReply: true);
+        store.sendChatMessage(widget.txId, AppRole.umkm, demoAutoReply(text, tx), autoReply: true, channel: channel);
         _scrollToEnd();
       });
+      return;
+    }
+
+    final error = await store.sendChatMessageAsync(
+      txId: widget.txId,
+      channel: channel,
+      sender: auth.role,
+      text: text,
+      retryMessageId: retryId,
+    );
+    if (mounted) {
+      _scrollToEnd();
+      if (error != null) showShToast(context, error, ToastType.error);
     }
   }
 
@@ -238,9 +535,12 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   Widget build(BuildContext context) {
     final data = ref.watch(appStoreProvider);
     final auth = ref.watch(authControllerProvider);
-    final chat = data.chatByTx(widget.txId);
-    final tx = data.donationById(widget.txId);
-    if (tx == null) {
+    final channel = _resolvedChannel(auth.role);
+    final chat = data.chatByTx(widget.txId, channel);
+    final req = data.requestById(widget.txId) ?? data.requestById(chat?.requestId);
+    final tx = data.donationById(widget.txId) ?? (req?.orderCode != null ? data.donationById(req!.orderCode!) : null);
+
+    if (tx == null && req == null && chat == null) {
       return const NotFoundScaffold(
         title: 'Chat Transaksi',
         heading: 'Percakapan Tidak Ditemukan',
@@ -250,38 +550,108 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
         icon: Icons.chat_bubble_outline_rounded,
       );
     }
-    final isUmkm = auth.role == AppRole.umkm;
-    final me = isUmkm ? AppRole.umkm : AppRole.donor;
-    final counterpart = isUmkm ? tx.donorName : tx.umkmName;
-    final done = tx.status == DonationStatus.completed;
-    final (actionLabel, actionRoute) = isUmkm
-        ? ('Kelola', '/umkm/distributions/${tx.id}/status')
-        : done
-            ? ('Lihat Bukti', '/donor/donation/${tx.id}/proof')
-            : ('Lacak Live', '/donor/donation/${tx.id}/track');
-    final quick = isUmkm
-        ? const [
-            'Pesanan sedang kami siapkan hangat',
-            'Relawan sedang menuju lokasi penyaluran',
-            'Sudah selesai disalurkan, bukti telah diunggah',
-          ]
-        : const [
-            'Sudah sampai tahap mana ya?',
-            'Lokasi penyalurannya di mana saat ini?',
-            'Bisa kirim foto bukti penyaluran?',
-            'Terima kasih banyak!',
-          ];
+
+    final me = auth.role;
+    final cp = chat?.counterpartFor(me) ??
+        (
+          name: req != null
+              ? (me == AppRole.umkm ? req.beneficiaryName : req.umkmName)
+              : (me == AppRole.umkm ? tx!.donorName : tx!.umkmName),
+          role: me == AppRole.umkm ? (req != null ? AppRole.beneficiary : AppRole.donor) : AppRole.umkm,
+          avatarUrl: null,
+        );
+    final isFidyah = tx?.isFidyah ?? (chat?.txType == 'fidyah');
+    final (avatarBg, avatarFg) = _roleAvatarColors(cp.role, isFidyah);
+
+    final (String actionLabel, String actionRoute) = switch (me) {
+      AppRole.umkm => req != null
+          ? ('Kelola', '/umkm/distributions/${req.id}/status')
+          : ('Kelola', '/umkm/distributions/${tx?.id ?? widget.txId}/status'),
+      AppRole.beneficiary => ('Detail', '/beneficiary/request/${req?.id ?? widget.txId}/status'),
+      AppRole.donor => tx?.status == DonationStatus.completed
+          ? ('Lihat Bukti', '/donor/donation/${tx!.id}/proof')
+          : ('Lacak Live', '/donor/donation/${tx?.id ?? widget.txId}/track'),
+    };
+
+    final quick = switch (me) {
+      AppRole.umkm => channel == ChatChannelType.umkmBeneficiary
+          ? const [
+              'Permintaan sudah kami setujui, silakan datang sesuai slot',
+              'Paket makanan sudah siap diambil di kasir',
+              'Jangan lupa bawa kode pengambilan SHR ya',
+            ]
+          : const [
+              'Pesanan sedang kami siapkan hangat',
+              'Relawan sedang menuju lokasi penyaluran',
+              'Sudah selesai disalurkan, bukti telah diunggah',
+            ],
+      AppRole.beneficiary => channel == ChatChannelType.donorBeneficiary
+          ? const [
+              'Terima kasih banyak atas donasi makanannya!',
+              'Paket sudah kami terima dengan baik dan layak konsumsi',
+            ]
+          : const [
+              'Apakah makanan sudah siap diambil?',
+              'Saya sedang dalam perjalanan menuju lokasi UMKM',
+              'Terima kasih banyak atas bantuannya!',
+            ],
+      AppRole.donor => channel == ChatChannelType.donorBeneficiary
+          ? const [
+              'Semoga paket makanannya bermanfaat ya!',
+              'Apakah paket makanannya sudah diterima dengan baik?',
+            ]
+          : const [
+              'Sudah sampai tahap mana ya?',
+              'Lokasi penyalurannya di mana saat ini?',
+              'Bisa kirim foto bukti penyaluran?',
+              'Terima kasih banyak!',
+            ],
+    };
+
+    final messages = chat?.messages ?? const <ChatMessage>[];
 
     return Scaffold(
       backgroundColor: AppColors.chatStream,
-      appBar: ShTopBar(
-        title: counterpart,
+      appBar: AppBar(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+          onPressed: () => context.pop(),
+        ),
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            ProfileAvatar(
+              initials: initialsOf(cp.name),
+              imageUrl: cp.avatarUrl,
+              size: 36,
+              backgroundColor: avatarBg,
+              foregroundColor: avatarFg,
+              radius: 12,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(cp.name, style: AppText.bodySm.w800, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(_roleLabel(cp.role), style: AppText.micro.muted),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
-          ShButton(
-            label: actionLabel,
-            variant: ShButtonVariant.secondary,
-            small: true,
-            onPressed: () => context.push(actionRoute),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: ShButton(
+              label: actionLabel,
+              variant: ShButtonVariant.secondary,
+              small: true,
+              onPressed: () => context.push(actionRoute),
+            ),
           ),
         ],
       ),
@@ -291,14 +661,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const BoxDecoration(
               color: AppColors.cream50,
-              border: Border(bottom: BorderSide(color: AppColors.border)),
+              border: Border(
+                top: BorderSide(color: AppColors.border),
+                bottom: BorderSide(color: AppColors.border),
+              ),
             ),
             child: Row(
               children: [
                 IconBox(
-                  icon: tx.isFidyah ? Icons.calculate_outlined : Icons.card_giftcard_rounded,
-                  bg: tx.isFidyah ? AppColors.orange100 : AppColors.sage100,
-                  fg: tx.isFidyah ? AppColors.orange600 : AppColors.forest700,
+                  icon: isFidyah
+                      ? Icons.calculate_outlined
+                      : (req != null && tx == null ? Icons.restaurant_rounded : Icons.card_giftcard_rounded),
+                  bg: isFidyah ? AppColors.orange100 : AppColors.sage100,
+                  fg: isFidyah ? AppColors.orange600 : AppColors.forest700,
                   size: 38,
                   iconSize: 18,
                 ),
@@ -309,14 +684,19 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                     children: [
                       Row(
                         children: [
-                          Text(tx.id, style: AppText.micro.forest.num),
+                          Text(widget.txId, style: AppText.micro.forest.num),
                           const SizedBox(width: 8),
-                          Flexible(child: donationBadge(tx.status)),
+                          if (tx != null)
+                            Flexible(child: donationBadge(tx.status))
+                          else if (req != null)
+                            Flexible(child: requestBadge(req.status)),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${tx.foodName} · ${tx.portions} porsi',
+                        req != null && tx == null
+                            ? '${req.foodName} · ${req.portions} porsi'
+                            : '${tx?.foodName ?? chat?.foodName ?? '-'} · ${tx?.portions ?? req?.portions ?? 0} porsi',
                         style: AppText.caption.w700.withColor(AppColors.textPrimary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -325,40 +705,61 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(formatRupiah(tx.totalAmount), style: AppText.caption.w800.forest.num),
+                Text(
+                  tx != null ? formatRupiah(tx.totalAmount) : (req?.pickupCode ?? ''),
+                  style: AppText.caption.w800.forest.num,
+                ),
               ],
             ),
           ),
+          if (_loading) const LinearProgressIndicator(minHeight: 2, color: AppColors.forest700),
           Expanded(
-            child: ListView(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              children: [
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0x14493A30),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: _loadError != null && messages.isEmpty
+                ? Center(
+                    child: StateBox(
+                      icon: Icons.wifi_off_rounded,
+                      variant: StateVariant.error,
+                      title: 'Gagal Memuat Percakapan',
+                      message: _loadError!,
+                      actionLabel: 'Coba Lagi',
+                      onAction: _initRoom,
                     ),
-                    child: Text(
-                      'Transaksi ${tx.isFidyah ? 'Fidyah' : 'Donasi'} · ${tx.id}',
-                      style: AppText.micro.w700.secondary,
-                    ),
-                  ),
-                ),
-                if (auth.isDemo && !isUmkm)
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('Mode demo: balasan UMKM dibuat otomatis (simulasi).', style: AppText.micro.muted),
-                    ),
-                  ),
-                for (final m in chat?.messages ?? const <ChatMessage>[])
-                  _Bubble(message: m, isMe: m.senderRole == me),
-              ],
-            ),
+                  )
+                : messages.isEmpty && !_loading
+                    ? ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                        children: [
+                          _ChannelPill(channel: channel, txId: widget.txId, isFidyah: isFidyah),
+                          const SizedBox(height: 32),
+                          StateBox(
+                            icon: Icons.forum_outlined,
+                            title: 'Belum Ada Pesan',
+                            message: 'Mulai percakapan dengan ${cp.name} mengenai transaksi ${widget.txId}.',
+                          ),
+                        ],
+                      )
+                    : ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        children: [
+                          _ChannelPill(channel: channel, txId: widget.txId, isFidyah: isFidyah),
+                          if (auth.isDemo && me == AppRole.donor && channel == ChatChannelType.donorUmkm)
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text('Mode demo: balasan UMKM dibuat otomatis (simulasi).', style: AppText.micro.muted),
+                              ),
+                            ),
+                          for (final m in messages)
+                            _Bubble(
+                              message: m,
+                              isMe: m.senderRole == me,
+                              onRetry: m.status == MessageDeliveryStatus.failed
+                                  ? () => _send(m.text, retryId: m.id)
+                                  : null,
+                            ),
+                        ],
+                      ),
           ),
           Container(
             color: AppColors.white,
@@ -392,7 +793,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                             textInputAction: TextInputAction.send,
                             style: AppText.bodySm,
                             decoration: InputDecoration(
-                              hintText: 'Tulis pesan untuk $counterpart...',
+                              hintText: 'Tulis pesan untuk ${cp.name}...',
                               hintStyle: AppText.bodySm.muted,
                               isDense: true,
                               filled: true,
@@ -440,13 +841,46 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   }
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.isMe});
-  final ChatMessage message;
-  final bool isMe;
+class _ChannelPill extends StatelessWidget {
+  const _ChannelPill({required this.channel, required this.txId, required this.isFidyah});
+  final ChatChannelType channel;
+  final String txId;
+  final bool isFidyah;
 
   @override
   Widget build(BuildContext context) {
+    final prefix = txId.startsWith('REQ-')
+        ? 'Permintaan Makanan'
+        : (isFidyah ? 'Transaksi Fidyah' : 'Transaksi Donasi');
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0x14493A30),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Text(
+          '$prefix · $txId · ${channel.label}',
+          style: AppText.micro.w700.secondary,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message, required this.isMe, this.onRetry});
+  final ChatMessage message;
+  final bool isMe;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFailed = message.status == MessageDeliveryStatus.failed;
+    final isSending = message.status == MessageDeliveryStatus.sending;
+
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -456,24 +890,33 @@ class _Bubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isMe ? AppColors.forest700 : AppColors.white,
-                  border: isMe ? null : Border.all(color: AppColors.border),
-                  boxShadow: AppShadows.xs,
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(16),
-                    topRight: const Radius.circular(16),
-                    bottomLeft: Radius.circular(isMe ? 16 : 4),
-                    bottomRight: Radius.circular(isMe ? 4 : 16),
+              GestureDetector(
+                onTap: isFailed ? onRetry : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isFailed
+                        ? AppColors.errorBg
+                        : (isMe ? AppColors.forest700 : AppColors.white),
+                    border: isFailed
+                        ? Border.all(color: AppColors.error)
+                        : (isMe ? null : Border.all(color: AppColors.border)),
+                    boxShadow: AppShadows.xs,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(16),
+                      topRight: const Radius.circular(16),
+                      bottomLeft: Radius.circular(isMe ? 16 : 4),
+                      bottomRight: Radius.circular(isMe ? 4 : 16),
+                    ),
                   ),
-                ),
-                child: Text(
-                  message.text,
-                  style: AppText.bodySm.copyWith(
-                    height: 1.45,
-                    color: isMe ? AppColors.white : AppColors.textPrimary,
+                  child: Text(
+                    message.text,
+                    style: AppText.bodySm.copyWith(
+                      height: 1.45,
+                      color: isFailed
+                          ? AppColors.error
+                          : (isMe ? AppColors.white : AppColors.textPrimary),
+                    ),
                   ),
                 ),
               ),
@@ -484,7 +927,30 @@ class _Bubble extends StatelessWidget {
                   Text(message.time, style: AppText.micro.muted.copyWith(fontSize: 10.5, fontWeight: FontWeight.w400)),
                   if (isMe) ...[
                     const SizedBox(width: 4),
-                    const Icon(Icons.done_all_rounded, size: 13, color: AppColors.forest700),
+                    if (isSending)
+                      const SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.textMuted),
+                      )
+                    else if (isFailed)
+                      GestureDetector(
+                        onTap: onRetry,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.error_outline_rounded, size: 13, color: AppColors.error),
+                            const SizedBox(width: 2),
+                            Text('Gagal · Ketuk ulangi', style: AppText.micro.error),
+                          ],
+                        ),
+                      )
+                    else
+                      Icon(
+                        Icons.done_all_rounded,
+                        size: 13,
+                        color: message.read ? AppColors.forest700 : AppColors.textMuted,
+                      ),
                   ],
                 ],
               ),

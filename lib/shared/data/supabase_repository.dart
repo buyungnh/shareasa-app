@@ -91,14 +91,99 @@ class SupabaseRepository {
       ..clear()
       ..addEntries(requestRows.map((r) => MapEntry('${r['kode']}', '${r['id']}')));
 
-    final donations = [for (final r in orderRows) DbMap.donation(r, umkms: umkmById)];
-    final chats = <ChatThread>[];
-    if (role != AppRole.beneficiary && orderRows.isNotEmpty) {
+    Map<String, dynamic> orderCounterparts = const {};
+    Map<String, dynamic> requestCounterparts = const {};
+    try {
+      final cp = await _c.rpc('get_transaction_counterparts');
+      if (cp is Map) {
+        orderCounterparts = (cp['orders'] as Map?)?.cast<String, dynamic>() ?? const {};
+        requestCounterparts = (cp['requests'] as Map?)?.cast<String, dynamic>() ?? const {};
+      }
+    } catch (_) {}
+
+    final donations = [
+      for (final r in orderRows)
+        DbMap.donation(
+          r,
+          umkms: umkmById,
+          counterparts: orderCounterparts['${r['kode'] ?? r['id']}'] as Map<String, dynamic>?,
+        ),
+    ];
+    final requests = [
+      for (final r in requestRows)
+        DbMap.request(
+          r,
+          umkms: umkmById,
+          counterparts: requestCounterparts['${r['kode']}'] as Map<String, dynamic>?,
+        ),
+    ];
+    final chats = await loadChats(role, donations: donations);
+
+    return RemoteSnapshot(
+      umkms: umkms,
+      products: [for (final r in productRows) DbMap.product(r)],
+      donations: donations,
+      requests: requests,
+      chats: chats,
+      notifications: [for (final r in notifRows) DbMap.notification(r, role)],
+      orderIdByCode: Map.of(_orderIds),
+      requestIdByCode: Map.of(_requestIds),
+      myUmkmId: myUmkmId,
+    );
+  }
+
+  /// Muat seluruh percakapan 3 pihak yang melibatkan pengguna yang sedang login.
+  Future<List<ChatThread>> loadChats(AppRole role, {List<Donation> donations = const []}) async {
+    try {
+      final rawThreads = await _c.rpc('get_my_chat_threads');
+      final threadList = (rawThreads as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? [];
+      if (threadList.isEmpty) return const [];
+
+      final chatIds = [for (final t in threadList) '${t['id']}'];
       final msgRows = await _c
           .from('chat_messages')
           .select()
-          .inFilter('order_id', [for (final r in orderRows) r['id']])
+          .inFilter('chat_id', chatIds)
           .order('created_at');
+
+      final byChat = <String, List<Map<String, dynamic>>>{};
+      for (final m in msgRows) {
+        final cid = '${m['chat_id'] ?? ''}';
+        if (cid.isEmpty) continue;
+        byChat.putIfAbsent(cid, () => []).add(m);
+      }
+
+      final chats = <ChatThread>[];
+      for (final t in threadList) {
+        final cid = '${t['id']}';
+        final temp = DbMap.chatThread(t, messages: const [], viewerRole: role);
+        final rows = byChat[cid] ?? const [];
+        final messages = [
+          for (final m in rows)
+            DbMap.chatMessage(
+              m,
+              donorName: temp.donorName,
+              umkmName: temp.umkmName,
+              beneficiaryName: temp.beneficiaryName.isEmpty ? 'Penerima Manfaat' : temp.beneficiaryName,
+            ),
+        ];
+        chats.add(DbMap.chatThread(t, messages: messages, viewerRole: role));
+      }
+      return chats;
+    } catch (_) {
+      // Fallback kompatibilitas jika RPC `get_my_chat_threads` belum tersedia.
+      if (role == AppRole.beneficiary || donations.isEmpty) return const [];
+      final orderIds = [
+        for (final d in donations)
+          if (_orderIds[d.id] != null) _orderIds[d.id]!,
+      ];
+      if (orderIds.isEmpty) return const [];
+      final msgRows = await _c
+          .from('chat_messages')
+          .select()
+          .inFilter('order_id', orderIds)
+          .order('created_at');
+      final chats = <ChatThread>[];
       for (final d in donations) {
         final orderId = _orderIds[d.id];
         final rows = msgRows.where((m) => m['order_id'] == orderId).toList();
@@ -114,24 +199,15 @@ class SupabaseRepository {
           umkmId: d.umkmId,
           umkmName: d.umkmName,
           donorName: d.donorName,
+          donorAvatarUrl: d.donorAvatarUrl.isEmpty ? null : d.donorAvatarUrl,
+          umkmAvatarUrl: d.umkmAvatarUrl.isEmpty ? null : d.umkmAvatarUrl,
           unreadForDonor: mine == AppRole.donor ? messages.where((m) => !m.read && m.senderRole != mine).length : 0,
           unreadForUmkm: mine == AppRole.umkm ? messages.where((m) => !m.read && m.senderRole != mine).length : 0,
           messages: messages,
         ));
       }
+      return chats;
     }
-
-    return RemoteSnapshot(
-      umkms: umkms,
-      products: [for (final r in productRows) DbMap.product(r)],
-      donations: donations,
-      requests: [for (final r in requestRows) DbMap.request(r, umkms: umkmById)],
-      chats: chats,
-      notifications: [for (final r in notifRows) DbMap.notification(r, role)],
-      orderIdByCode: Map.of(_orderIds),
-      requestIdByCode: Map.of(_requestIds),
-      myUmkmId: myUmkmId,
-    );
   }
 
   /// Pastikan akun UMKM punya baris toko (`umkm.owner_id = auth.uid()`).
@@ -278,10 +354,65 @@ class SupabaseRepository {
   Future<void> markAllNotificationsRead() =>
       _c.from('notifications').update({'dibaca': true}).eq('user_id', _uid).eq('dibaca', false);
 
+  Future<ChatThread> ensureChatThread(
+    String txCode,
+    ChatChannelType channel,
+    AppRole viewerRole,
+  ) async {
+    final res = await _c.rpc('get_or_create_chat', params: {
+      'p_tx_code': txCode,
+      'p_channel_type': channel.dbValue,
+    });
+    final map = Map<String, dynamic>.from(res as Map);
+    final cid = '${map['id']}';
+    final base = DbMap.chatThread(map, messages: const [], viewerRole: viewerRole);
+    final msgRows = await _c.from('chat_messages').select().eq('chat_id', cid).order('created_at');
+    final messages = [
+      for (final m in msgRows)
+        DbMap.chatMessage(
+          m,
+          donorName: base.donorName,
+          umkmName: base.umkmName,
+          beneficiaryName: base.beneficiaryName.isEmpty ? 'Penerima Manfaat' : base.beneficiaryName,
+        ),
+    ];
+    return DbMap.chatThread(map, messages: messages, viewerRole: viewerRole);
+  }
+
+  Future<({ChatThread thread, ChatMessage message})> sendChatToThread({
+    required String txCode,
+    required ChatChannelType channel,
+    required AppRole viewerRole,
+    required String text,
+    String? remoteChatId,
+  }) async {
+    ChatThread? thread;
+    var chatId = remoteChatId;
+    if (chatId == null || chatId.isEmpty) {
+      thread = await ensureChatThread(txCode, channel, viewerRole);
+      chatId = thread.remoteChatId ?? thread.id;
+    }
+    final res = await _c.rpc('send_chat_message', params: {
+      'p_chat_id': chatId,
+      'p_isi': text,
+    });
+    final row = Map<String, dynamic>.from(res as Map);
+    final hydratedThread = thread ?? await ensureChatThread(txCode, channel, viewerRole);
+    final msg = DbMap.chatMessage(
+      row,
+      donorName: hydratedThread.donorName,
+      umkmName: hydratedThread.umkmName,
+      beneficiaryName: hydratedThread.beneficiaryName.isEmpty ? 'Penerima Manfaat' : hydratedThread.beneficiaryName,
+    );
+    return (thread: hydratedThread, message: msg);
+  }
+
+  Future<void> markChatReadById(String chatId) => _c.rpc('mark_chat_read', params: {'p_chat_id': chatId});
+
   Future<void> sendChat(String code, AppRole sender, String text) => _c.from('chat_messages').insert({
         'order_id': _orderIds[code],
         'pengirim_id': _uid,
-        'peran_pengirim': sender == AppRole.umkm ? 'umkm' : 'donatur',
+        'peran_pengirim': sender.dbValue,
         'isi': text,
       });
 

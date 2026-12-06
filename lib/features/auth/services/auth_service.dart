@@ -20,6 +20,7 @@ class RemoteProfile {
     this.signupId,
     this.signupDone = false,
     this.avatarUrl,
+    this.avatarPath,
   });
   final String id;
   final String email;
@@ -41,12 +42,15 @@ class RemoteProfile {
   /// `pendaftaran_selesai`: kode sudah cocok & kata sandi tersimpan.
   final bool signupDone;
 
-  /// `profiles.avatar_url` (foto profil di bucket `avatars`).
+  /// `profiles.avatar_url` & `profiles.avatar_path` (bucket `profile-pictures`).
   final String? avatarUrl;
+  final String? avatarPath;
 }
 
 /// Semua akses Supabase Auth & `profiles` dipisah dari UI di sini.
 class AuthService {
+  static const profilePicturesBucket = 'profile-pictures';
+
   AuthService(this._client);
 
   final SupabaseClient? _client;
@@ -101,6 +105,11 @@ class AuthService {
     final metaRole = meta['role'] as String?;
     final dbRole = row?['role'] as String?;
     final role = AppRole.fromDb(metaRole == 'penerima' ? metaRole : (dbRole ?? metaRole));
+    final avatarPath = row?['avatar_path'] as String?;
+    var avatarUrl = row?['avatar_url'] as String?;
+    if ((avatarUrl == null || avatarUrl.isEmpty) && avatarPath != null && avatarPath.isNotEmpty) {
+      avatarUrl = _client!.storage.from(profilePicturesBucket).getPublicUrl(avatarPath);
+    }
     return RemoteProfile(
       id: user.id,
       email: user.email ?? '',
@@ -115,7 +124,8 @@ class AuthService {
       verified: row?['terverifikasi'] as bool?,
       signupId: meta['pendaftaran_id'] as String?,
       signupDone: meta['pendaftaran_selesai'] == true,
-      avatarUrl: row?['avatar_url'] as String?,
+      avatarUrl: avatarUrl,
+      avatarPath: avatarPath,
     );
   }
 
@@ -192,29 +202,56 @@ class AuthService {
     }
   }
 
-  /// Unggah foto profil ke bucket `avatars` di folder akun sendiri (aturan Storage:
-  /// folder pertama = auth.uid()), simpan URL publiknya ke `profiles.avatar_url`.
-  /// Nama file unik per unggahan agar foto lama tidak tertahan cache.
+  /// Unggah foto profil ke bucket `profile-pictures` di folder akun sendiri
+  /// (aturan Storage: folder pertama = auth.uid()), simpan URL publik & path-nya
+  /// ke `profiles.avatar_url` & `profiles.avatar_path`. File lama dihapus agar bersih.
   Future<String> uploadAvatar(XFile file) async {
     final uid = _client!.auth.currentUser!.id;
+    String? oldPath;
+    try {
+      final row = await _client.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
+      oldPath = row?['avatar_path'] as String?;
+    } catch (_) {}
+
     final bytes = await file.readAsBytes();
-    final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+    final lowerName = file.name.toLowerCase();
+    final (ext, mime) = lowerName.endsWith('.png')
+        ? ('png', 'image/png')
+        : lowerName.endsWith('.webp')
+            ? ('webp', 'image/webp')
+            : ('jpg', 'image/jpeg');
     final path = '$uid/avatar-${DateTime.now().millisecondsSinceEpoch}.$ext';
-    final storage = _client.storage.from('avatars');
+    final storage = _client.storage.from(profilePicturesBucket);
     await storage.uploadBinary(
       path,
       bytes,
-      fileOptions: FileOptions(upsert: true, contentType: ext == 'png' ? 'image/png' : 'image/jpeg'),
+      fileOptions: FileOptions(upsert: true, contentType: mime),
     );
     final url = storage.getPublicUrl(path);
-    await _client.from('profiles').update({'avatar_url': url}).eq('id', uid);
+    await _client.from('profiles').update({'avatar_url': url, 'avatar_path': path}).eq('id', uid);
+
+    if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
+      try {
+        await storage.remove([oldPath]);
+      } catch (_) {}
+    }
     return url;
   }
 
-  /// Hapus foto profil (kembali ke inisial nama).
+  /// Hapus foto profil dari database dan bucket `profile-pictures` (kembali ke avatar default).
   Future<void> removeAvatar() async {
     final uid = _client!.auth.currentUser!.id;
-    await _client.from('profiles').update({'avatar_url': null}).eq('id', uid);
+    String? oldPath;
+    try {
+      final row = await _client.from('profiles').select('avatar_path').eq('id', uid).maybeSingle();
+      oldPath = row?['avatar_path'] as String?;
+    } catch (_) {}
+    await _client.from('profiles').update({'avatar_url': null, 'avatar_path': null}).eq('id', uid);
+    if (oldPath != null && oldPath.isNotEmpty) {
+      try {
+        await _client.storage.from(profilePicturesBucket).remove([oldPath]);
+      } catch (_) {}
+    }
   }
 
   Future<void> signOut() async {
