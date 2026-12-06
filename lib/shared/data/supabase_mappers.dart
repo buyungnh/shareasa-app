@@ -56,9 +56,10 @@ abstract final class DbMap {
   }
 
   static String _defaultFoodImage(String category) => switch (category) {
-        'Sayur & Lauk' => 'assets/images/food/food_sayur_lodeh.svg',
+        'Sayur & Lauk' || 'Pecel & Rawon' || 'Warung Prasmanan' => 'assets/images/food/food_sayur_lodeh.svg',
         'Roti & Kue' || 'Roti dan Kue' => 'assets/images/food/food_roti_kue.svg',
-        'Sarapan' => 'assets/images/food/food_bubur_ayam.svg',
+        'Sarapan' || 'Mie & Bakso' || 'Mie Ayam' || 'Bakso & Mie Ayam' => 'assets/images/food/food_bubur_ayam.svg',
+        'Nasi Campur' || 'Nasi Padang' => 'assets/images/food/food_nasi_kuning.svg',
         _ => 'assets/images/food/food_nasi_ayam.svg',
       };
 

@@ -9,7 +9,7 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/local_area.dart';
 import '../../../shared/widgets/user_location_banner.dart';
 
-const foodCategoryChips = ['Semua', 'Nasi Box', 'Sayur & Lauk', 'Roti & Kue', 'Sarapan'];
+const foodCategoryChips = ['Semua', 'Nasi Box', 'Sayur & Lauk', 'Mie & Bakso', 'Sarapan', 'Roti & Kue'];
 
 /// Filter & urutkan katalog donatur — dipisah agar bisa dites.
 /// Hanya paket dari UMKM di kota profil donatur.
@@ -65,6 +65,14 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
         title: 'Jelajahi Donasi Makanan',
         back: false,
         actions: [
+          ShButton(
+            label: 'Peta',
+            icon: Icons.map_outlined,
+            variant: ShButtonVariant.secondary,
+            small: true,
+            onPressed: () => context.push('/map'),
+          ),
+          const SizedBox(width: 6),
           ShButton(
             label: 'Donasi',
             icon: Icons.add_rounded,

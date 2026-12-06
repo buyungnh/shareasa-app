@@ -202,6 +202,29 @@ class AppStore extends Notifier<AppData> {
   void _sync(String label, Future<void> Function(SupabaseRepository repo) op, {bool refresh = true}) =>
       _syncer.push(label, op, refreshAfter: refresh);
 
+  /// Gabungkan katalog UMKM & menu publik dari Supabase ke state saat ini
+  /// (dipakai agar daftar 13+ UMKM nyata Surabaya Timur & menunya langsung tampil
+  /// dari Supabase bahkan sebelum login penuh / saat mode demo).
+  void mergeRemoteCatalog(List<Umkm> remoteUmkms, List<FoodProduct> remoteProducts) {
+    if (remoteUmkms.isEmpty) return;
+    final remoteIds = {for (final u in remoteUmkms) u.id};
+    final remoteProductIds = {for (final p in remoteProducts) p.id};
+    final mergedUmkms = [
+      ...remoteUmkms,
+      for (final u in state.umkms)
+        if (!remoteIds.contains(u.id)) u,
+    ];
+    final mergedProducts = [
+      ...remoteProducts,
+      for (final p in state.products)
+        if (!remoteProductIds.contains(p.id)) p,
+    ];
+    state = state.copyWith(
+      umkms: _withDistances(mergedUmkms),
+      products: mergedProducts,
+    );
+  }
+
   /// Ganti data dengan hasil muat dari Supabase (draf & pengaturan dipertahankan).
   void applyRemote(RemoteSnapshot s, AppRole role) {
     var profiles = state.profiles;

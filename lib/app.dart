@@ -14,6 +14,8 @@ class ShareasaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Muat katalog UMKM & menu publik dari Supabase saat aplikasi dibuka.
+    ref.watch(publicCatalogBootstrapProvider);
     // Notifikasi baru dari Supabase (Realtime) → muat ulang data + notifikasi sistem.
     ref.watch(notificationRealtimeProvider);
 
