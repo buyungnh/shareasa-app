@@ -59,7 +59,12 @@ void main() {
       filterBeneficiaryFoods(data, const BeneficiaryFilters(dietary: 'Vegetarian')).map((p) => p.id),
       unorderedEquals(['food-02', 'food-04']),
     );
-    expect(filterBeneficiaryFoods(data, const BeneficiaryFilters(maxDistance: 1)).map((p) => p.umkmId).toSet(), {'umkm-01'});
+    // Tanpa lokasi pengguna: jarak belum diketahui → filter jarak tidak menyembunyikan apa pun.
+    expect(filterBeneficiaryFoods(data, const BeneficiaryFilters(maxDistance: 1)).length, 5);
+    // Dengan lokasi GPS dekat toko umkm-01 (Rungkut), hanya toko itu yang ≤ 1 km.
+    final near = data.withUserLocation(-7.3210, 112.7750);
+    expect(filterBeneficiaryFoods(near, const BeneficiaryFilters(maxDistance: 1)).map((p) => p.umkmId).toSet(), {'umkm-01'});
+    expect(filterBeneficiaryFoods(near, const BeneficiaryFilters(sortBy: 'nearest')).first.umkmId, 'umkm-01');
     final byStock = filterBeneficiaryFoods(data, const BeneficiaryFilters(sortBy: 'stock'));
     expect(byStock.first.id, 'food-02');
     expect(const BeneficiaryFilters(category: 'Sarapan', maxDistance: 3).activeCount, 2);

@@ -79,6 +79,8 @@ abstract final class DbMap {
       phone: _s(r['no_hp']),
       verified: _b(r['terverifikasi']),
       halal: _b(r['halal']),
+      lat: (r['lat'] as num?)?.toDouble(),
+      lng: (r['lng'] as num?)?.toDouble(),
       description: _s(r['deskripsi']),
       image: _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']),
     );

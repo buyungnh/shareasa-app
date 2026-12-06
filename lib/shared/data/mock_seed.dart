@@ -22,6 +22,8 @@ abstract final class MockSeed {
     id: 'usr-umkm-01',
     role: AppRole.umkm,
     umkmId: 'umkm-01',
+    storeLat: -7.3203, // data contoh, sama dengan toko umkm-01
+    storeLng: 112.7757,
     verified: true,
     name: 'Ibu Sari Rahmawati',
     storeName: 'Warung Nasi Ibu Sari',
@@ -65,7 +67,8 @@ abstract final class MockSeed {
       category: 'Masakan Rumahan',
       address: 'Jl. Rungkut Madya No. 118, Surabaya',
       area: 'Rungkut, Surabaya',
-      distanceKm: 0.8,
+      lat: -7.3203, // data contoh: Jl. Rungkut Madya
+      lng: 112.7757,
       rating: 4.9,
       totalDistributed: 486,
       openHours: '07.00 – 20.00 WIB',
@@ -83,7 +86,8 @@ abstract final class MockSeed {
       category: 'Nasi Box & Katering',
       address: 'Jl. Kedungdoro No. 27, Surabaya',
       area: 'Tegalsari, Surabaya',
-      distanceKm: 1.6,
+      lat: -7.2603, // data contoh: Jl. Kedungdoro
+      lng: 112.7326,
       rating: 4.8,
       totalDistributed: 342,
       openHours: '08.00 – 21.00 WIB',
@@ -101,7 +105,8 @@ abstract final class MockSeed {
       category: 'Warteg & Sayur',
       address: 'Jl. Raya Darmo No. 14, Wonokromo',
       area: 'Wonokromo, Surabaya',
-      distanceKm: 2.1,
+      lat: -7.2869, // data contoh: Jl. Raya Darmo
+      lng: 112.7389,
       rating: 4.9,
       totalDistributed: 615,
       openHours: '06.30 – 21.30 WIB',
@@ -119,7 +124,8 @@ abstract final class MockSeed {
       category: 'Roti & Kue',
       address: 'Jl. Dharmahusada No. 92, Gubeng, Surabaya',
       area: 'Gubeng, Surabaya',
-      distanceKm: 3.4,
+      lat: -7.2664, // data contoh: Jl. Dharmahusada
+      lng: 112.7676,
       rating: 4.7,
       totalDistributed: 228,
       openHours: '07.00 – 19.30 WIB',

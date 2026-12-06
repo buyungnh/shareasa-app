@@ -6,7 +6,9 @@ class Umkm {
     this.category = '',
     this.address = '',
     this.area = '',
-    this.distanceKm = 0,
+    this.distanceKm,
+    this.lat,
+    this.lng,
     this.rating = 0,
     this.totalDistributed = 0,
     this.openHours = '',
@@ -23,7 +25,15 @@ class Umkm {
   final String category;
   final String address;
   final String area;
-  final double distanceKm;
+  /// Jarak dari lokasi pengguna (km), dihitung dari koordinat toko & GPS pengguna.
+  /// `null` bila salah satunya belum diketahui (jarak tidak ditampilkan).
+  final double? distanceKm;
+
+  /// Koordinat toko (`umkm.lat`/`lng`). `null` bila penjual belum menyimpan lokasi toko.
+  final double? lat;
+  final double? lng;
+
+  bool get hasLocation => lat != null && lng != null;
   final double rating;
   final int totalDistributed;
   final String openHours;
@@ -46,6 +56,10 @@ class Umkm {
     bool? halal,
     String? description,
     int? totalDistributed,
+    double? lat,
+    double? lng,
+    double? distanceKm,
+    bool clearDistance = false,
   }) {
     return Umkm(
       id: id,
@@ -54,7 +68,9 @@ class Umkm {
       category: category ?? this.category,
       address: address ?? this.address,
       area: area ?? this.area,
-      distanceKm: distanceKm,
+      distanceKm: clearDistance ? null : (distanceKm ?? this.distanceKm),
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
       rating: rating,
       totalDistributed: totalDistributed ?? this.totalDistributed,
       openHours: openHours ?? this.openHours,

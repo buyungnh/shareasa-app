@@ -21,6 +21,8 @@ class UserProfile {
     this.halalCertified = false,
     this.category = '',
     this.avatarUrl,
+    this.storeLat,
+    this.storeLng,
   });
 
   final String id;
@@ -52,6 +54,10 @@ class UserProfile {
   /// `null` → avatar berupa inisial nama.
   final String? avatarUrl;
 
+  /// UMKM: koordinat toko (`umkm.lat`/`lng`) untuk jarak ke pembeli/penerima.
+  final double? storeLat;
+  final double? storeLng;
+
   UserProfile copyWith({
     String? name,
     String? email,
@@ -71,6 +77,8 @@ class UserProfile {
     String? category,
     String? avatarUrl,
     bool clearAvatar = false,
+    double? storeLat,
+    double? storeLng,
   }) {
     return UserProfile(
       id: id,
@@ -92,6 +100,8 @@ class UserProfile {
       halalCertified: halalCertified ?? this.halalCertified,
       category: category ?? this.category,
       avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
+      storeLat: storeLat ?? this.storeLat,
+      storeLng: storeLng ?? this.storeLng,
     );
   }
 }

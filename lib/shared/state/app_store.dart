@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../core/utils/geo.dart' as geo;
 import '../data/mock_seed.dart';
 import '../data/supabase_repository.dart';
 import '../data/surabaya_directory.dart';
@@ -26,6 +27,7 @@ class AppData {
     this.beneficiaryFilters = const BeneficiaryFilters(),
     this.donorFilters = const DonorFilters(),
     this.settings = const AppSettings(),
+    this.userLocation,
   });
 
   factory AppData.seed() => AppData(
@@ -59,6 +61,9 @@ class AppData {
   final BeneficiaryFilters beneficiaryFilters;
   final DonorFilters donorFilters;
   final AppSettings settings;
+
+  /// Lokasi GPS pengguna (setelah diizinkan). Dipakai menghitung `Umkm.distanceKm`.
+  final ({double lat, double lng})? userLocation;
 
   UserProfile profileOf(AppRole role) => profiles[role]!;
 
@@ -96,6 +101,21 @@ class AppData {
     return key.isEmpty ? '' : key.split(' ').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' ');
   }
 
+  /// Salinan dengan lokasi GPS pengguna dan jarak ke tiap UMKM (seperti ShopeeFood).
+  AppData withUserLocation(double lat, double lng) {
+    final loc = (lat: lat, lng: lng);
+    return copyWith(userLocation: loc, umkms: umkmsWithDistance(umkms, loc));
+  }
+
+  /// Jarak dari [me] ke tiap UMKM yang sudah punya koordinat toko; selain itu kosong.
+  static List<Umkm> umkmsWithDistance(List<Umkm> list, ({double lat, double lng})? me) => [
+        for (final u in list)
+          if (me != null && u.hasLocation)
+            u.copyWith(distanceKm: geo.distanceKm(me.lat, me.lng, u.lat!, u.lng!))
+          else
+            u.copyWith(clearDistance: true),
+      ];
+
   Umkm? umkmById(String? id) => _firstWhere(umkms, (u) => u.id == id);
   FoodProduct? foodById(String? id) => _firstWhere(products, (p) => p.id == id);
   Donation? donationById(String? id) => _firstWhere(donations, (d) => d.id == id);
@@ -129,6 +149,7 @@ class AppData {
     BeneficiaryFilters? beneficiaryFilters,
     DonorFilters? donorFilters,
     AppSettings? settings,
+    ({double lat, double lng})? userLocation,
   }) {
     return AppData(
       profiles: profiles ?? this.profiles,
@@ -145,6 +166,7 @@ class AppData {
       beneficiaryFilters: beneficiaryFilters ?? this.beneficiaryFilters,
       donorFilters: donorFilters ?? this.donorFilters,
       settings: settings ?? this.settings,
+      userLocation: userLocation ?? this.userLocation,
     );
   }
 
@@ -169,7 +191,11 @@ class AppStore extends Notifier<AppData> {
   @override
   AppData build() => AppData.seed();
 
-  void resetDemo() => state = AppData.seed();
+  void resetDemo() {
+    final loc = state.userLocation;
+    final seed = AppData.seed();
+    state = loc == null ? seed : seed.withUserLocation(loc.lat, loc.lng);
+  }
 
   SyncService get _syncer => ref.read(syncServiceProvider);
 
@@ -196,13 +222,15 @@ class AppStore extends Notifier<AppData> {
                 verified: store.verified,
                 address: store.address.isEmpty ? old.address : store.address,
                 city: store.area.isEmpty ? old.city : store.area,
+                storeLat: store.lat,
+                storeLng: store.lng,
               ),
       };
     }
     final firstFood = s.products.where((p) => p.isAvailable).firstOrNull;
     state = state.copyWith(
       profiles: profiles,
-      umkms: s.umkms,
+      umkms: _withDistances(s.umkms),
       products: s.products,
       donations: s.donations,
       requests: s.requests,
@@ -260,13 +288,21 @@ class AppStore extends Notifier<AppData> {
               phone: updated.phone,
               halal: updated.halalCertified,
               description: updated.bio,
+              lat: updated.storeLat,
+              lng: updated.storeLng,
             )
           else
             u,
       ];
+      umkms = _withDistances(umkms);
     }
     state = state.copyWith(profiles: {...state.profiles, role: updated}, umkms: umkms);
   }
+
+  /// Simpan lokasi GPS pengguna lalu hitung ulang jarak ke semua UMKM (seperti ShopeeFood).
+  void setUserLocation(double lat, double lng) => state = state.withUserLocation(lat, lng);
+
+  List<Umkm> _withDistances(List<Umkm> list) => AppData.umkmsWithDistance(list, state.userLocation);
 
   void toggleHideBalance() => updateProfile(AppRole.donor, (p) => p.copyWith(hideBalance: !p.hideBalance));
 

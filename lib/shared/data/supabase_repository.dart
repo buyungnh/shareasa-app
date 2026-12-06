@@ -139,6 +139,8 @@ class SupabaseRepository {
           'no_hp': p.phone,
           'deskripsi': p.bio,
           'halal': p.halalCertified,
+          'lat': ?p.storeLat,
+          'lng': ?p.storeLng,
         })
         .select('id')
         .single();
@@ -166,6 +168,8 @@ class SupabaseRepository {
         'no_hp': p.phone,
         'deskripsi': p.bio,
         'halal': p.halalCertified,
+        'lat': ?p.storeLat,
+        'lng': ?p.storeLng,
       }).eq('id', p.umkmId!);
     }
   }

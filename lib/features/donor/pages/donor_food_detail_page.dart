@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
@@ -110,7 +111,7 @@ class DonorFoodDetailPage extends ConsumerWidget {
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              Text('${umkm.area} · ${umkm.distanceKm} km · ★ ${umkm.rating}', style: AppText.caption),
+                              Text([umkm.area, ?formatDistanceOrNull(umkm.distanceKm), '★ ${umkm.rating}'].join(' · '), style: AppText.caption),
                             ],
                           ),
                         ),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/services/system_notifications.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/sync_service.dart';
@@ -288,6 +289,28 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       : CatalogOptions.umkmCategories.first;
   bool _saving = false;
 
+  /// UMKM: lokasi toko (GPS saat penjual berada di toko) → `umkm.lat/lng` di Supabase.
+  late double? _storeLat = _p.storeLat;
+  late double? _storeLng = _p.storeLng;
+  bool _locating = false;
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    try {
+      final loc = await ref.read(locationServiceProvider).current();
+      if (!mounted) return;
+      setState(() {
+        _storeLat = loc.lat;
+        _storeLng = loc.lng;
+      });
+      showShToast(context, 'Lokasi toko diambil. Tekan Simpan untuk menyimpan.', ToastType.success);
+    } on LocationFailure catch (e) {
+      if (mounted) showShToast(context, e.message, ToastType.error);
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   bool get _isUmkm => widget.role == AppRole.umkm;
   bool get _isBen => widget.role == AppRole.beneficiary;
 
@@ -315,6 +338,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         openHours: _isUmkm ? _hours.text.trim() : null,
         category: _isUmkm ? _category : null,
         householdSize: _isBen ? (int.tryParse(_household.text) ?? 1) : null,
+        storeLat: _isUmkm ? _storeLat : null,
+        storeLng: _isUmkm ? _storeLng : null,
       );
       return updated;
     });
@@ -394,6 +419,36 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                 value: _category,
                 items: CatalogOptions.umkmCategories,
                 onChanged: (v) => setState(() => _category = v),
+              ),
+              gap,
+              // Koordinat toko: dipakai menghitung jarak toko ke pembeli/penerima.
+              ShCard(
+                soft: true,
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Lokasi Toko', style: AppText.bodySm.w700),
+                    const SizedBox(height: 4),
+                    Text(
+                      _storeLat == null || _storeLng == null
+                          ? 'Belum diatur. Tekan tombol di bawah saat Anda berada di toko agar pembeli dan '
+                              'penerima bisa melihat jaraknya.'
+                          : 'Tersimpan: ${_storeLat!.toStringAsFixed(6)}, ${_storeLng!.toStringAsFixed(6)}',
+                      style: AppText.caption,
+                    ),
+                    const SizedBox(height: 10),
+                    ShButton(
+                      label: 'Pakai Lokasi Saat Ini sebagai Lokasi Toko',
+                      icon: Icons.my_location_rounded,
+                      variant: ShButtonVariant.outline,
+                      small: true,
+                      block: true,
+                      loading: _locating,
+                      onPressed: _useCurrentLocation,
+                    ),
+                  ],
+                ),
               ),
             ],
             if (_isBen) ...[

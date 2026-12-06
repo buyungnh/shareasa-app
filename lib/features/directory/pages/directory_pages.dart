@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/vendor_coordinates.dart';
+import '../../../core/utils/geo.dart' show formatDistance;
+import '../../../core/utils/geo.dart' as geo;
 import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
@@ -190,7 +193,7 @@ class _DirectoryPageState extends State<DirectoryPage> {
   }
 }
 
-class RecipientTile extends StatelessWidget {
+class RecipientTile extends ConsumerWidget {
   const RecipientTile({super.key, required this.recipient, required this.onTap, this.selected = false});
 
   final RecipientInstitution recipient;
@@ -198,8 +201,9 @@ class RecipientTile extends StatelessWidget {
   final bool selected;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final r = recipient;
+    final me = ref.watch(appStoreProvider.select((d) => d.userLocation));
     final katering = SurabayaDirectory.nearestOf(r, VendorCategory.katering);
     return ShCard(
       onTap: onTap,
@@ -223,6 +227,12 @@ class RecipientTile extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     StatusBadge(_kindChip(r.kind), tone: BadgeTone.forest),
+                    if (me != null)
+                      StatusBadge(
+                        '${formatDistance(geo.distanceKm(me.lat, me.lng, r.lat, r.lng))} dari kamu',
+                        tone: BadgeTone.info,
+                        icon: Icons.my_location_rounded,
+                      ),
                     if (katering != null)
                       StatusBadge('Katering ${formatKm(katering.$2)}', tone: BadgeTone.orange, icon: Icons.near_me_outlined),
                   ],
@@ -240,14 +250,17 @@ class RecipientTile extends StatelessWidget {
   }
 }
 
-class _VendorTile extends StatelessWidget {
+class _VendorTile extends ConsumerWidget {
   const _VendorTile({required this.vendor});
 
   final DirectoryVendor vendor;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final served = SurabayaDirectory.servedBy(vendor.id).length;
+    final me = ref.watch(appStoreProvider.select((d) => d.userLocation));
+    final at = vendor.location;
+    final distance = me == null || at == null ? null : geo.distanceKm(me.lat, me.lng, at.lat, at.lng);
     return ShCard(
       onTap: () => context.push('/directory/vendors/${vendor.id}'),
       padding: const EdgeInsets.all(14),
@@ -267,6 +280,10 @@ class _VendorTile extends StatelessWidget {
                       : '${vendor.category.label} · terdekat untuk $served lembaga',
                   style: AppText.caption,
                 ),
+                if (distance != null) ...[
+                  const SizedBox(height: 6),
+                  StatusBadge('${formatDistance(distance)} dari kamu', tone: BadgeTone.info, icon: Icons.my_location_rounded),
+                ],
               ],
             ),
           ),

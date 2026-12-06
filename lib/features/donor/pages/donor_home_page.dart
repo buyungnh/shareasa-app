@@ -9,6 +9,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/local_area.dart';
+import '../../../shared/widgets/user_location_banner.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
@@ -227,6 +228,8 @@ class DonorHomePage extends ConsumerWidget {
                         ),
                       ),
                     ],
+                    // Jarak ke UMKM dari lokasi GPS pengguna (seperti aplikasi pesan-antar).
+                    const UserLocationBanner(padding: EdgeInsets.only(top: 16)),
                     const SizedBox(height: 20),
                     SectionHeader(
                       title: 'Paket Donasi UMKM',

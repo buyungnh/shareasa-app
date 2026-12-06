@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/maps.dart';
+import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
@@ -90,7 +91,8 @@ class UmkmDetailPage extends ConsumerWidget {
                     Expanded(
                       child: KpiCard(
                         label: 'Jarak Lokasi',
-                        value: '${umkm.distanceKm} km',
+                        // Perlu lokasi pengguna & lokasi toko; bila belum ada, tampil "-".
+                        value: formatDistanceOrNull(umkm.distanceKm) ?? '-',
                         valueColor: AppColors.orange600,
                       ),
                     ),

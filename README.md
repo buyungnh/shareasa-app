@@ -9,7 +9,7 @@ Kebutuhan: Flutter 3.47+ (Dart 3.13+), Android SDK atau emulator.
 ```bash
 flutter pub get
 flutter run                 # mode data contoh (default)
-flutter test                # 50 test widget & unit
+flutter test                # 54 test widget & unit
 flutter analyze
 ```
 
@@ -151,6 +151,8 @@ Lembaga dan vendor ditandai **belum terverifikasi / belum bergabung**. Vendor be
 - **Scope: Surabaya saja** (proyek tugas). Form Daftar memilih dari 31 kecamatan Surabaya (disimpan sebagai "<Kecamatan>, Surabaya"), pilihan wilayah donatur hanya Surabaya Pusat/Utara/Timur/Selatan/Barat, dan data contoh (toko, makanan, profil demo) berlokasi di Surabaya.
 - **Daftar sesuai kota.** Beranda, katalog, form donasi, dan pilihan UMKM fidyah hanya menampilkan UMKM & paket di kota profil pengguna. Bila belum ada mitra, tampil "Belum Ada Mitra UMKM di Surabaya" dengan arahan ke vendor di Direktori. Per 6 Des 2026 UMKM di database server masih tercatat Bandung/kosong, jadi akun asli belum melihat paket sampai ada penjual Surabaya yang mendaftar.
 - **Google Maps sungguhan tanpa API key** (`lib/core/utils/maps.dart`, URL resmi `google.com/maps/dir`/`search`): tombol rute di Live Tracking (UMKM → lembaga tujuan), detail lembaga (rute dari lokasi GPS pengguna), detail vendor, detail toko UMKM, dan info pengambilan penerima. Membuka aplikasi Google Maps bila terpasang, atau web Google Maps.
+- **Jarak seperti ShopeeFood.** Tombol **Gunakan Lokasi** (Beranda Donatur, Katalog, Beranda Penerima) mengambil GPS pengguna (geolocator), lalu tiap UMKM menampilkan jarak garis lurus ("850 m", "1,2 km") dan katalog bisa diurutkan dari yang terdekat. Koordinat toko diisi penjual sendiri lewat **Edit Informasi UMKM → Pakai Lokasi Saat Ini sebagai Lokasi Toko** (`umkm.lat`/`lng`). Toko tanpa koordinat tampil tanpa jarak; filter jarak penerima tidak menyembunyikannya.
+- **Koordinat 47 vendor Direktori** belum ada di dokumen tim. Tim mengisinya dari Google Maps di [docs/vendor_koordinat.csv](docs/vendor_koordinat.csv), lalu dimasukkan ke [lib/shared/data/vendor_coordinates.dart](lib/shared/data/vendor_coordinates.dart); setelah itu kartu vendor menampilkan jarak dari pengguna. Kartu lembaga sudah menampilkan jarak karena koordinatnya ada di dokumen.
 - **Belum ada:** peta Google di dalam aplikasi (butuh API key + billing Google Cloud) dan lokasi kurir bergerak sungguhan (butuh fitur bagikan GPS dari penjual/relawan). Peta di halaman Live Tracking masih ilustrasi simulasi.
 
 ## Keputusan bisnis yang belum dikonfirmasi
@@ -188,4 +190,4 @@ flutter test
 | `test/supabase_mappers_test.dart` | pemetaan kolom & status database ↔ model |
 | `test/directory_test.dart` | keutuhan data direktori, filter, simpan tujuan di catatan, alur donasi ke lembaga |
 | `test/signup_otp_test.dart` | daftar 2 langkah: form → halaman verifikasi, kode salah, peran terkunci, kata sandi tersimpan lalu masuk dengan sandi, email terdaftar ditolak (dengan & tanpa RPC), pendaftaran tertunda bisa diulang, akun demo, lupa kata sandi dengan kode |
-| `test/local_area_test.dart` | kunci kota, tautan Google Maps, filter UMKM per kota & arahan Direktori |
+| `test/local_area_test.dart` | kunci kota, tautan Google Maps, filter UMKM per kota & arahan Direktori , jarak haversine, lokasi toko, templat koordinat vendor |

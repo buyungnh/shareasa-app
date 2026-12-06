@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/local_area.dart';
+import '../../../shared/widgets/user_location_banner.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
@@ -17,11 +19,14 @@ import '../../donor/pages/donor_home_page.dart' show OverlayBanner;
 /// `getFilteredFoods()` prototipe — hanya makanan aktif dengan stok > 0.
 /// Hanya dari UMKM di kota profil penerima.
 List<FoodProduct> filterBeneficiaryFoods(AppData data, BeneficiaryFilters f) {
-  double dist(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm ?? 9;
+  // Jarak dari lokasi GPS penerima; `null` bila lokasi penerima/toko belum diketahui.
+  double? known(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm;
+  double dist(FoodProduct p) => known(p) ?? 999; // tanpa jarak → urutan terakhir
   var list = data.productsIn(data.profileOf(AppRole.beneficiary).city).where((p) => p.isClaimable).toList();
   if (f.category != 'Semua') list = list.where((p) => p.category == f.category).toList();
   if (f.dietary != 'Semua') list = list.where((p) => p.dietary == f.dietary).toList();
-  list = list.where((p) => dist(p) <= f.maxDistance).toList();
+  // Filter jarak hanya untuk toko yang jaraknya diketahui; yang belum tetap tampil.
+  list = list.where((p) => (known(p) ?? 0) <= f.maxDistance).toList();
   final q = f.query.trim().toLowerCase();
   if (q.isNotEmpty) {
     list = list.where((p) {
@@ -214,6 +219,7 @@ class BeneficiaryHomePage extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const UserLocationBanner(padding: EdgeInsets.only(top: 16)),
                 const SizedBox(height: 20),
                 SectionHeader(
                   title: 'Makanan Tersedia Hari Ini',
@@ -258,10 +264,10 @@ class BeneficiaryHomePage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SectionHeader(title: 'Mitra UMKM Terdekat'),
-                for (final u in ([...data.umkmsIn(prof.city)]..sort((a, b) => a.distanceKm.compareTo(b.distanceKm))).take(2)) ...[
+                for (final u in ([...data.umkmsIn(prof.city)]..sort((a, b) => (a.distanceKm ?? 999).compareTo(b.distanceKm ?? 999))).take(2)) ...[
                   OverlayBanner(
                     image: u.image,
-                    badge: '${u.distanceKm} km · ${u.category}',
+                    badge: [?formatDistanceOrNull(u.distanceKm), u.category].join(' · '),
                     title: u.name,
                     subtitle: '${u.area} · ${u.openHours}',
                     onTap: () => context.push('/beneficiary/umkm/${u.id}'),
@@ -622,7 +628,7 @@ class BeneficiaryFoodDetailPage extends ConsumerWidget {
                             children: [
                               Text(umkm.name, style: AppText.cardTitle),
                               const SizedBox(height: 4),
-                              Text('${umkm.address} (${umkm.distanceKm} km)', style: AppText.caption),
+                              Text([umkm.address, if (formatDistanceOrNull(umkm.distanceKm) case final d?) '($d)'].join(' '), style: AppText.caption),
                             ],
                           ),
                         ),

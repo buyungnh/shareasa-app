@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/utils/formatters.dart';
+import '../../core/utils/geo.dart';
 import '../../core/widgets/widgets.dart';
 import '../models/models.dart';
 import 'status.dart';
@@ -107,7 +108,7 @@ class CatalogMiniCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${food.stockAvailable} porsi · ${umkm != null ? '${umkm!.distanceKm} km' : ''}',
+                    ['${food.stockAvailable} porsi', ?formatDistanceOrNull(umkm?.distanceKm)].join(' · '),
                     style: AppText.micro.copyWith(color: const Color(0xD1FFFFFF)),
                   ),
                 ],
@@ -179,7 +180,7 @@ class FoodListCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  umkm == null ? '' : '${umkm!.name} · ${umkm!.distanceKm} km',
+                  umkm == null ? '' : [umkm!.name, ?formatDistanceOrNull(umkm!.distanceKm)].join(' · '),
                   style: AppText.caption,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

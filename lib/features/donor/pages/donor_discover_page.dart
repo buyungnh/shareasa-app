@@ -7,6 +7,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/local_area.dart';
+import '../../../shared/widgets/user_location_banner.dart';
 
 const foodCategoryChips = ['Semua', 'Nasi Box', 'Sayur & Lauk', 'Roti & Kue', 'Sarapan'];
 
@@ -22,7 +23,7 @@ List<FoodProduct> filterDonorFoods(AppData data, DonorFilters f) {
       return p.name.toLowerCase().contains(q) || (u?.name.toLowerCase().contains(q) ?? false);
     }).toList();
   }
-  double dist(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm ?? 9;
+  double dist(FoodProduct p) => data.umkmById(p.umkmId)?.distanceKm ?? 999; // tanpa jarak → terakhir
   switch (f.sortBy) {
     case 'price_asc':
       list.sort((a, b) => a.pricePerPortion.compareTo(b.pricePerPortion));
@@ -100,6 +101,7 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
               ),
             ],
           ),
+          const UserLocationBanner(padding: EdgeInsets.fromLTRB(16, 12, 16, 0)),
           const SizedBox(height: 12),
           if (data.productsIn(data.profileOf(AppRole.donor).city).isEmpty)
             Padding(
