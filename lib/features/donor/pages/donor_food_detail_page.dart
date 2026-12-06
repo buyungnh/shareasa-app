@@ -97,7 +97,7 @@ class DonorFoodDetailPage extends ConsumerWidget {
                     onTap: () => context.push('/donor/umkm/${umkm.id}'),
                     child: Row(
                       children: [
-                        const IconBox(icon: Icons.storefront_outlined),
+                        FoodImage(umkm.image, width: 46, height: 46, radius: AppRadius.md),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

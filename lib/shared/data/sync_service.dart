@@ -32,6 +32,14 @@ class SyncErrorNotifier extends Notifier<String?> {
 
 final syncServiceProvider = Provider<SyncService>(SyncService.new);
 
+/// Memuat katalog UMKM & menu publik dari Supabase sekali saat aplikasi dibuka
+/// (tidak jalan di widget test karena `supabaseRepositoryProvider == null`).
+final publicCatalogBootstrapProvider = Provider<void>((ref) {
+  final repo = ref.watch(supabaseRepositoryProvider);
+  if (repo == null) return;
+  Future.microtask(() => ref.read(syncServiceProvider).loadPublicCatalog());
+});
+
 /// Antrean operasi tulis ke Supabase. Perubahan sudah tampil di aplikasi lebih dulu
 /// (optimistic); bila server menolak, pesan galat ditampilkan & data dimuat ulang.
 class SyncService {
@@ -57,6 +65,18 @@ class SyncService {
         } catch (_) {}
       }
     });
+  }
+
+  /// Muat katalog UMKM & produk publik dari Supabase (tanpa perlu menunggu login penuh).
+  Future<void> loadPublicCatalog() async {
+    final repo = _repo;
+    if (repo == null) return;
+    try {
+      final catalog = await repo.loadPublicCatalog();
+      _ref.read(appStoreProvider.notifier).mergeRemoteCatalog(catalog.umkms, catalog.products);
+    } catch (_) {
+      // Abaikan jika offline; data lokal tetap bisa dipakai.
+    }
   }
 
   /// Muat ulang seluruh data pengguna dari server.

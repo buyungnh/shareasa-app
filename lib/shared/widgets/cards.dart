@@ -6,6 +6,18 @@ import '../../core/widgets/widgets.dart';
 import '../models/models.dart';
 import 'status.dart';
 
+/// Ringkas nama wilayah UMKM agar tampil rapi sebagai pembeda antar tempat
+/// (mis. "Keputih, Sukolilo, Surabaya" → "Keputih, Sukolilo").
+String shortAreaOf(Umkm? umkm) {
+  final raw = (umkm?.area ?? '').trim();
+  if (raw.isEmpty) return '';
+  final parts = raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  if (parts.length > 1 && parts.last.toLowerCase() == 'surabaya') {
+    return parts.sublist(0, parts.length - 1).join(', ');
+  }
+  return raw;
+}
+
 /// `Cards.featuredFood` — kartu horizontal 224px dengan progress pendanaan.
 class FeaturedFoodCard extends StatelessWidget {
   const FeaturedFoodCard({super.key, required this.food, this.umkm, required this.onTap});
@@ -16,6 +28,10 @@ class FeaturedFoodCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final area = shortAreaOf(umkm);
+    final dist = formatDistanceOrNull(umkm?.distanceKm);
+    final locLine = [if (area.isNotEmpty) area, ?dist].join(' · ');
+
     return SizedBox(
       width: 224,
       child: ShCard(
@@ -25,7 +41,7 @@ class FeaturedFoodCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 112,
+              height: 118,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -40,8 +56,25 @@ class FeaturedFoodCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(food.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Text(umkm?.name ?? '', style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 3),
+                  Text(umkm?.name ?? '', style: AppText.caption.w600, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (locLine.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 11, color: AppColors.textMuted),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            locLine,
+                            style: AppText.micro.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   ShProgressBar(value: food.fundingProgress),
                   const SizedBox(height: 8),
@@ -76,6 +109,8 @@ class CatalogMiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final area = shortAreaOf(umkm);
+    final dist = formatDistanceOrNull(umkm?.distanceKm);
     return SizedBox(
       width: 148,
       child: ShCard(
@@ -106,9 +141,18 @@ class CatalogMiniCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (area.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      area,
+                      style: AppText.micro.copyWith(color: const Color(0xB8FFFFFF), fontSize: 10),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                   const SizedBox(height: 2),
                   Text(
-                    ['${food.stockAvailable} porsi', ?formatDistanceOrNull(umkm?.distanceKm)].join(' · '),
+                    ['${food.stockAvailable} porsi', ?dist].join(' · '),
                     style: AppText.micro.copyWith(color: const Color(0xD1FFFFFF)),
                   ),
                 ],
@@ -140,6 +184,10 @@ class FoodListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final area = shortAreaOf(umkm);
+    final dist = formatDistanceOrNull(umkm?.distanceKm);
+    final locLine = [if (area.isNotEmpty) area, ?dist].join(' · ');
+
     final Widget meta = switch (mode) {
       FoodListMode.donor => Text.rich(
           TextSpan(
@@ -163,7 +211,7 @@ class FoodListCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          FoodImage(food.image, width: 68, height: 68, radius: AppRadius.md),
+          FoodImage(food.image, width: 72, height: 72, radius: AppRadius.md),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -178,14 +226,31 @@ class FoodListCard extends StatelessWidget {
                     if (mode != FoodListMode.donor) ...[const SizedBox(width: 8), meta],
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
-                  umkm == null ? '' : [umkm!.name, ?formatDistanceOrNull(umkm!.distanceKm)].join(' · '),
-                  style: AppText.caption,
+                  umkm?.name ?? '',
+                  style: AppText.caption.w600,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 8),
+                if (locLine.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 12, color: AppColors.forest700),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          locLine,
+                          style: AppText.micro.muted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     const Icon(Icons.schedule_rounded, size: 12, color: AppColors.textMuted),

@@ -27,6 +27,7 @@ import '../../features/fidyah/pages/fidyah_pages.dart';
 import '../../features/info/pages/info_pages.dart';
 import '../../features/notification/pages/notification_pages.dart';
 import '../../features/directory/pages/directory_pages.dart';
+import '../../features/map/pages/umkm_map_page.dart';
 import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
@@ -142,6 +143,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       _page('/directory/recipients/:id', (s) => RecipientDetailPage(recipientId: s.pathParameters['id']!)),
       _page('/directory/vendors/:id', (s) => VendorDetailPage(vendorId: s.pathParameters['id']!)),
+      _page('/map', (s) => UmkmMapPage(focusUmkmId: s.uri.queryParameters['umkmId'])),
       _page('/help', (_) => const HelpPage()),
       _page('/about', (_) => const AboutPage()),
       _page('/terms', (_) => const TermsPage()),

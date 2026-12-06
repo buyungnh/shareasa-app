@@ -57,6 +57,18 @@ class SupabaseRepository {
   }
 
   // ---------------------------------------------------------------- muat
+  /// Muat katalog publik (`umkm` & `products`) dari Supabase — bisa dipanggil tanpa
+  /// akun penuh (RLS mengizinkan SELECT publik) sehingga data UMKM nyata Surabaya
+  /// dan menunya langsung tampil di beranda, katalog, dan peta.
+  Future<({List<Umkm> umkms, List<FoodProduct> products})> loadPublicCatalog() async {
+    final umkmRows = await _c.from('umkm').select().order('nama_umkm');
+    final productRows = await _c.from('products').select().order('created_at', ascending: false);
+    return (
+      umkms: [for (final r in umkmRows) DbMap.umkm(r)],
+      products: [for (final r in productRows) DbMap.product(r)],
+    );
+  }
+
   Future<RemoteSnapshot> loadAll(AppRole role) async {
     final umkmRows = await _c.from('umkm').select();
     final umkms = [for (final r in umkmRows) DbMap.umkm(r)];

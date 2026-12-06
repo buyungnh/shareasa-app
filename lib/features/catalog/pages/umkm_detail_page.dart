@@ -9,6 +9,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../map/pages/umkm_map_page.dart';
 
 /// DON-04 & PEN-06 — Profil Mitra UMKM (dipakai Donatur & Penerima).
 class UmkmDetailPage extends ConsumerWidget {
@@ -60,7 +61,7 @@ class UmkmDetailPage extends ConsumerWidget {
                     children: [
                       Text(umkm.name, style: AppText.title.white),
                       Text(
-                        'Oleh ${umkm.owner} · ${umkm.category}',
+                        umkm.owner.isNotEmpty ? 'Oleh ${umkm.owner} · ${umkm.category}' : umkm.category,
                         style: AppText.caption.copyWith(color: const Color(0xD1FFFFFF)),
                       ),
                       const SizedBox(height: 8),
@@ -69,8 +70,12 @@ class UmkmDetailPage extends ConsumerWidget {
                         runSpacing: 6,
                         children: [
                           StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white),
-                          if (umkm.halal || umkm.verified)
-                            const StatusBadge('Halal & Terverifikasi', tone: BadgeTone.success),
+                          if (shortAreaOf(umkm).isNotEmpty)
+                            StatusBadge(shortAreaOf(umkm), icon: Icons.location_on_outlined, tone: BadgeTone.white),
+                          if (umkm.halal && umkm.verified)
+                            const StatusBadge('Halal & Terverifikasi', tone: BadgeTone.success)
+                          else if (umkm.halal)
+                            const StatusBadge('Halal', tone: BadgeTone.success),
                         ],
                       ),
                     ],
@@ -103,16 +108,32 @@ class UmkmDetailPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (!umkm.image.endsWith('.svg') && umkm.image.isNotEmpty) ...[
+                        FoodImage(umkm.image, width: double.infinity, height: 170, radius: AppRadius.md),
+                        const SizedBox(height: 12),
+                      ],
                       Text('Informasi UMKM', style: AppText.cardTitle),
                       const SizedBox(height: 8),
                       Text(umkm.description, style: AppText.bodySm.secondary),
                       const SizedBox(height: 12),
                       KvRow(label: 'Alamat', value: umkm.address),
-                      KvRow(label: 'Jam Operasional', value: umkm.openHours),
-                      KvRow(label: 'Kontak', value: umkm.phone, last: true),
+                      KvRow(label: 'Jam Operasional', value: umkm.openHours.isEmpty ? '-' : umkm.openHours),
+                      KvRow(label: 'Kontak', value: umkm.phone.isEmpty ? '-' : umkm.phone, last: true),
+                      if (umkm.hasLocation) ...[
+                        const SizedBox(height: 12),
+                        UmkmMiniMap(
+                          umkm: umkm,
+                          userLocation: data.userLocation,
+                          onExpand: () => context.push('/map?umkmId=${umkm.id}'),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       GoogleMapsButton(
-                        uri: GoogleMaps.route(destination: '${umkm.name}, ${umkm.address}, ${umkm.area}'),
+                        uri: GoogleMaps.route(
+                          destination: umkm.hasLocation
+                              ? GoogleMaps.coords(umkm.lat!, umkm.lng!)
+                              : '${umkm.name}, ${umkm.address}, ${umkm.area}',
+                        ),
                         label: 'Rute ke Toko (Google Maps)',
                         small: true,
                       ),

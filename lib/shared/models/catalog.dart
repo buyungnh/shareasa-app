@@ -167,10 +167,18 @@ class FoodProduct {
 
 /// Kategori & opsi tetap dari prototipe.
 abstract final class CatalogOptions {
-  static const foodCategories = ['Nasi Box', 'Sayur & Lauk', 'Roti & Kue', 'Sarapan'];
+  static const foodCategories = ['Nasi Box', 'Sayur & Lauk', 'Mie & Bakso', 'Sarapan', 'Roti & Kue'];
   static const dietary = ['Halal', 'Vegetarian'];
   static const umkmCategories = [
     'Masakan Rumahan',
+    'Warung Makan',
+    'Warung Nasi',
+    'Warung Prasmanan',
+    'Nasi Campur',
+    'Nasi Padang',
+    'Mie Ayam',
+    'Bakso & Mie Ayam',
+    'Pecel & Rawon',
     'Nasi Box & Katering',
     'Warteg & Sayur',
     'Roti & Kue',

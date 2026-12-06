@@ -21,7 +21,8 @@ abstract final class Env {
     defaultValue: 'sb_publishable_SnCHTjSVwjS3VCo_38w0aw_ov6kfhau',
   );
 
-  /// `true` → data katalog/donasi/permintaan memakai repository mock lokal.
-  /// Ubah ke `false` setelah migrasi Supabase (Fase 8) diterapkan.
-  static const useMockData = bool.fromEnvironment('USE_MOCK_DATA', defaultValue: true);
+  /// `false` → akun asli membaca & menulis data langsung ke Supabase (katalog UMKM,
+  /// menu, donasi, permintaan, notifikasi, chat). Ubah ke `true` lewat
+  /// `--dart-define=USE_MOCK_DATA=true` jika ingin memaksa mode mock offline.
+  static const useMockData = bool.fromEnvironment('USE_MOCK_DATA', defaultValue: false);
 }
