@@ -10,6 +10,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/payment_simulation.dart';
 import '../../directory/pages/directory_pages.dart';
 import '../../donation/pages/donation_confirm_page.dart';
 
@@ -503,7 +504,11 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const SimulationNotice(),
+                PaymentSimulationCard(
+                  method: f.paymentMethod,
+                  amount: total,
+                  recipientLabel: 'Fidyah · ${umkm.name}',
+                ),
                 const SizedBox(height: 16),
                 ShButton(label: 'Konfirmasi & Tunaikan Fidyah', block: true, onPressed: _confirm),
               ],

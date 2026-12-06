@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_simulation.dart';
 
 /// DON-07 — Konfirmasi Donasi → spinner → buat donasi → ke Status.
 class DonationConfirmPage extends ConsumerStatefulWidget {
@@ -55,52 +56,73 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                 title: 'Memproses Donasi Anda...',
                 subtitle: 'Menghubungkan dengan mitra UMKM lokal',
               )
-            : ShCard(
-                child: Column(
-                  children: [
-                    Container(
-                      width: 68,
-                      height: 68,
-                      decoration: BoxDecoration(color: AppColors.sage100, borderRadius: BorderRadius.circular(22)),
-                      child: const Icon(Icons.card_giftcard_rounded, size: 32, color: AppColors.forest700),
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isDirect) ...[
+                    PaymentSimulationCard(
+                      method: d.paymentMethod,
+                      amount: total,
+                      recipientLabel: umkm == null ? 'Donasi Shareasa' : 'Sponsor · ${umkm.name}',
                     ),
-                    const SizedBox(height: 12),
-                    Text('Konfirmasi Penyaluran Donasi', style: AppText.title, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    Text.rich(
-                      TextSpan(
-                        style: AppText.bodySm.secondary,
-                        children: [
-                          const TextSpan(text: 'Anda akan mendonasikan '),
-                          TextSpan(text: '${d.portions} porsi $foodName', style: AppText.bodySm.w700.withColor(AppColors.textPrimary)),
-                          if (isDirect)
-                            const TextSpan(text: ' melalui titik penjemputan Shareasa.')
-                          else ...[
-                            const TextSpan(text: ' melalui '),
-                            TextSpan(text: umkm?.name ?? '', style: AppText.bodySm.w700.withColor(AppColors.textPrimary)),
-                            const TextSpan(text: ' sebesar '),
-                            TextSpan(text: formatRupiah(total), style: AppText.bodySm.w700.forest),
-                            const TextSpan(text: '.'),
-                          ],
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    ShButton(
-                      label: isDirect ? 'Konfirmasi & Kirim Donasi' : 'Bayar Sekarang (${d.paymentMethod} · Simulasi)',
-                      block: true,
-                      onPressed: _submit,
-                    ),
-                    const SizedBox(height: 8),
-                    ShButton(
-                      label: 'Periksa Kembali',
-                      variant: ShButtonVariant.ghost,
-                      block: true,
-                      onPressed: () => context.pop(),
-                    ),
+                    const SizedBox(height: 14),
                   ],
-                ),
+                  ShCard(
+                    child: Column(
+                      children: [
+                        if (isDirect) ...[
+                          Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(color: AppColors.sage100, borderRadius: BorderRadius.circular(22)),
+                            child: const Icon(Icons.card_giftcard_rounded, size: 32, color: AppColors.forest700),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        Text('Konfirmasi Penyaluran Donasi', style: AppText.title, textAlign: TextAlign.center),
+                        const SizedBox(height: 10),
+                        Text.rich(
+                          TextSpan(
+                            style: AppText.bodySm.secondary,
+                            children: [
+                              const TextSpan(text: 'Anda akan mendonasikan '),
+                              TextSpan(
+                                text: '${d.portions} porsi $foodName',
+                                style: AppText.bodySm.w700.withColor(AppColors.textPrimary),
+                              ),
+                              if (isDirect)
+                                const TextSpan(text: ' melalui titik penjemputan Shareasa.')
+                              else ...[
+                                const TextSpan(text: ' melalui '),
+                                TextSpan(
+                                  text: umkm?.name ?? '',
+                                  style: AppText.bodySm.w700.withColor(AppColors.textPrimary),
+                                ),
+                                const TextSpan(text: ' sebesar '),
+                                TextSpan(text: formatRupiah(total), style: AppText.bodySm.w700.forest),
+                                const TextSpan(text: '.'),
+                              ],
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 18),
+                        ShButton(
+                          label: isDirect ? 'Konfirmasi & Kirim Donasi' : 'Bayar Sekarang (${d.paymentMethod} · Simulasi)',
+                          block: true,
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: 8),
+                        ShButton(
+                          label: 'Periksa Kembali',
+                          variant: ShButtonVariant.ghost,
+                          block: true,
+                          onPressed: () => context.pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
       ),
     );
