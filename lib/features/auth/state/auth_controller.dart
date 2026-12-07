@@ -450,6 +450,9 @@ class AuthController extends Notifier<AuthState> {
       } catch (_) {}
       // Bersihkan data akun sebelumnya agar tidak terbawa saat masuk akun lain.
       ref.read(appStoreProvider.notifier).resetDemo();
+      // resetDemo kembali ke data contoh → muat lagi katalog UMKM asli dari Supabase,
+      // supaya daftar UMKM tidak hilang sampai aplikasi dibuka ulang.
+      ref.read(syncServiceProvider).loadPublicCatalog();
     }
     state = AuthState(onboardingSeen: state.onboardingSeen);
   }

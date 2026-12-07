@@ -87,9 +87,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      StatusBadge(n.category),
-                                      const Spacer(),
+                                      // Label kategori mengecil di layar sempit agar jam tidak terdorong keluar.
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: StatusBadge(n.category),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
                                       Text(n.time, style: AppText.micro.muted),
                                     ],
                                   ),

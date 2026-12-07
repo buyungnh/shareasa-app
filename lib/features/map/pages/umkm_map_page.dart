@@ -564,7 +564,7 @@ class _UmkmMapCard extends StatelessWidget {
             Text('Menu Tersedia (${foods.length})', style: AppText.micro.w700.secondary),
             const SizedBox(height: 6),
             SizedBox(
-              height: 58,
+              height: 64,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: foods.length,
@@ -591,6 +591,8 @@ class _UmkmMapCard extends StatelessWidget {
                           Text(
                             isBen ? '${f.stockAvailable} porsi tersedia' : '${formatRupiah(f.pricePerPortion)} / porsi',
                             style: AppText.micro.w700.forest.num,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
