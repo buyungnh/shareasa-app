@@ -79,4 +79,21 @@ void main() {
     await settle(tester);
     expect(c.read(routerProvider).state.matchedLocation, '/beneficiary/home');
   });
+
+  testWidgets('Donatur: form donasi hanya paket UMKM, tanpa donasi makanan sendiri', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    // Draf lama bermode donasi langsung tetap dialihkan ke paket UMKM.
+    c.read(appStoreProvider.notifier).updateDonationDraft((d) => d.copyWith(mode: DonationMode.directFood));
+    await goTo(tester, c, '/donor/donate/new', push: true);
+    expect(find.text('Donasi Makanan Sendiri'), findsNothing);
+    expect(find.text('Nama / Jenis Makanan'), findsNothing);
+    expect(find.text('Pilih Paket Makanan UMKM'), findsOneWidget);
+    final next = find.textContaining('Lanjut ke Ringkasan');
+    await tester.scrollUntilVisible(next, 300, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
+    await tester.tap(next);
+    await settle(tester);
+    expect(c.read(appStoreProvider).donationDraft.mode, DonationMode.umkmSponsor);
+    expect(c.read(routerProvider).state.matchedLocation, '/donor/donate/summary');
+  });
 }
