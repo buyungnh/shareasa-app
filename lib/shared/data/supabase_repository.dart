@@ -18,6 +18,13 @@ class RemoteSnapshot {
     required this.orderIdByCode,
     required this.requestIdByCode,
     this.myUmkmId,
+    this.vouchers = const [],
+    this.reviews = const [],
+    this.returnRequests = const [],
+    this.communityPosts = const [],
+    this.wishlistIds = const {},
+    this.adminUsers = const [],
+    this.adminAnalytics,
   });
 
   final List<Umkm> umkms;
@@ -33,6 +40,14 @@ class RemoteSnapshot {
   /// Kode permintaan (`REQ-…`) → UUID baris `food_requests`.
   final Map<String, String> requestIdByCode;
   final String? myUmkmId;
+
+  final List<Voucher> vouchers;
+  final List<ProductReview> reviews;
+  final List<ReturnRequest> returnRequests;
+  final List<CommunityPost> communityPosts;
+  final Set<String> wishlistIds;
+  final List<AdminUserSummary> adminUsers;
+  final AdminAnalyticsSummary? adminAnalytics;
 }
 
 /// Semua akses data Supabase (selain Auth). UI tidak memanggil kelas ini langsung —
@@ -60,12 +75,36 @@ class SupabaseRepository {
   /// Muat katalog publik (`umkm` & `products`) dari Supabase — bisa dipanggil tanpa
   /// akun penuh (RLS mengizinkan SELECT publik) sehingga data UMKM nyata Surabaya
   /// dan menunya langsung tampil di beranda, katalog, dan peta.
-  Future<({List<Umkm> umkms, List<FoodProduct> products})> loadPublicCatalog() async {
+  Future<({
+    List<Umkm> umkms,
+    List<FoodProduct> products,
+    List<Voucher> vouchers,
+    List<ProductReview> reviews,
+    List<CommunityPost> posts,
+  })> loadPublicCatalog() async {
     final umkmRows = await _c.from('umkm').select().order('nama_umkm');
     final productRows = await _c.from('products').select().order('created_at', ascending: false);
+    List<Voucher> vouchers = const [];
+    List<ProductReview> reviews = const [];
+    List<CommunityPost> posts = const [];
+    try {
+      final vRows = await _c.from('vouchers').select().eq('aktif', true).order('created_at');
+      vouchers = [for (final r in vRows) DbMap.voucher(r)];
+    } catch (_) {}
+    try {
+      final rRows = await _c.from('product_reviews').select().order('created_at', ascending: false).limit(100);
+      reviews = [for (final r in rRows) DbMap.review(r)];
+    } catch (_) {}
+    try {
+      final cRows = await _c.from('community_posts').select().order('created_at', ascending: false).limit(50);
+      posts = [for (final r in cRows) DbMap.communityPost(r)];
+    } catch (_) {}
     return (
       umkms: [for (final r in umkmRows) DbMap.umkm(r)],
       products: [for (final r in productRows) DbMap.product(r)],
+      vouchers: vouchers,
+      reviews: reviews,
+      posts: posts,
     );
   }
 
@@ -119,6 +158,46 @@ class SupabaseRepository {
     ];
     final chats = await loadChats(role, donations: donations);
 
+    List<Voucher> vouchers = const [];
+    List<ProductReview> reviews = const [];
+    List<ReturnRequest> returnRequests = const [];
+    List<CommunityPost> communityPosts = const [];
+    Set<String> wishlistIds = const {};
+    List<AdminUserSummary> adminUsers = const [];
+    AdminAnalyticsSummary? adminAnalytics;
+
+    try {
+      final vRows = await _c.from('vouchers').select().order('created_at', ascending: false);
+      vouchers = [for (final r in vRows) DbMap.voucher(r)];
+    } catch (_) {}
+    try {
+      final revRows = await _c.from('product_reviews').select().order('created_at', ascending: false).limit(100);
+      reviews = [for (final r in revRows) DbMap.review(r)];
+    } catch (_) {}
+    try {
+      final retRows = await _c.from('return_requests').select().order('created_at', ascending: false).limit(100);
+      returnRequests = [for (final r in retRows) DbMap.returnRequest(r)];
+    } catch (_) {}
+    try {
+      final postRows = await _c.from('community_posts').select().order('created_at', ascending: false).limit(60);
+      communityPosts = [for (final r in postRows) DbMap.communityPost(r)];
+    } catch (_) {}
+    try {
+      final wRows = await _c.from('wishlists').select('product_id').eq('user_id', _uid);
+      wishlistIds = {for (final r in wRows) '${r['product_id']}'};
+    } catch (_) {}
+
+    if (role == AppRole.admin) {
+      try {
+        final profRows = await _c.from('profiles').select().order('created_at', ascending: false).limit(200);
+        adminUsers = [for (final r in profRows) DbMap.adminUser(r)];
+      } catch (_) {}
+      try {
+        final sum = await _c.rpc('get_admin_dashboard_summary');
+        if (sum is Map) adminAnalytics = DbMap.adminAnalytics(Map<String, dynamic>.from(sum));
+      } catch (_) {}
+    }
+
     return RemoteSnapshot(
       umkms: umkms,
       products: [for (final r in productRows) DbMap.product(r)],
@@ -129,6 +208,13 @@ class SupabaseRepository {
       orderIdByCode: Map.of(_orderIds),
       requestIdByCode: Map.of(_requestIds),
       myUmkmId: myUmkmId,
+      vouchers: vouchers,
+      reviews: reviews,
+      returnRequests: returnRequests,
+      communityPosts: communityPosts,
+      wishlistIds: wishlistIds,
+      adminUsers: adminUsers,
+      adminAnalytics: adminAnalytics,
     );
   }
 
@@ -263,31 +349,101 @@ class SupabaseRepository {
   }
 
   // ---------------------------------------------------------------- donasi & fidyah
+  Future<String> uploadPaymentProof(String source, String code) async {
+    final url = await _uploadIfLocal(source, bucket: 'payment-proofs', name: code);
+    return url ?? source;
+  }
+
   Future<void> createFoodDonation(Donation d) async {
-    final row = await _c.rpc('create_food_donation', params: {
-      'p_kode': d.id,
-      'p_product_id': d.foodId,
-      'p_porsi': d.portions,
-      'p_jadwal': d.scheduledDate,
-      'p_metode': d.paymentMethod,
-      'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
-    });
-    _orderIds[d.id] = '${(row as Map)['id']}';
+    String? proofUrl;
+    if (d.paymentProofUrl.isNotEmpty) {
+      proofUrl = await _uploadIfLocal(d.paymentProofUrl, bucket: 'payment-proofs', name: d.id) ?? d.paymentProofUrl;
+    }
+    try {
+      final row = await _c.rpc('create_food_donation_v2', params: {
+        'p_kode': d.id,
+        'p_product_id': d.foodId,
+        'p_porsi': d.portions,
+        'p_jadwal': d.scheduledDate,
+        'p_metode': d.paymentMethod,
+        'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
+        'p_alamat_penerima': d.deliveryAddress.isEmpty ? null : d.deliveryAddress,
+        'p_kurir': d.courier,
+        'p_ongkir': d.shippingFee,
+        'p_kode_voucher': d.voucherCode.isEmpty ? null : d.voucherCode,
+        'p_diskon': d.discountAmount,
+        'p_mata_uang': d.currency,
+        'p_gateway_ref': d.gatewayRef.isEmpty ? null : d.gatewayRef,
+        'p_bukti_bayar_url': proofUrl,
+        'p_catatan_bayar': d.paymentNote.isEmpty ? null : d.paymentNote,
+      });
+      _orderIds[d.id] = '${(row as Map)['id']}';
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      final row = await _c.rpc('create_food_donation', params: {
+        'p_kode': d.id,
+        'p_product_id': d.foodId,
+        'p_porsi': d.portions,
+        'p_jadwal': d.scheduledDate,
+        'p_metode': d.paymentMethod,
+        'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
+      });
+      _orderIds[d.id] = '${(row as Map)['id']}';
+    }
   }
 
   Future<void> createFidyah(Donation d, String phone) async {
-    final row = await _c.rpc('create_fidyah', params: {
-      'p_kode': d.id,
-      'p_umkm_id': d.umkmId,
-      'p_hari': d.fidyahDays,
-      'p_orang': d.fidyahPeople,
-      'p_tarif': d.ratePerDay,
-      'p_nama': d.donorName,
-      'p_hp': phone,
-      'p_niat': d.niat,
-      'p_metode': d.paymentMethod,
+    String? proofUrl;
+    if (d.paymentProofUrl.isNotEmpty) {
+      proofUrl = await _uploadIfLocal(d.paymentProofUrl, bucket: 'payment-proofs', name: d.id) ?? d.paymentProofUrl;
+    }
+    try {
+      final row = await _c.rpc('create_fidyah_v2', params: {
+        'p_kode': d.id,
+        'p_umkm_id': d.umkmId,
+        'p_hari': d.fidyahDays,
+        'p_orang': d.fidyahPeople,
+        'p_tarif': d.ratePerDay,
+        'p_nama': d.donorName,
+        'p_hp': phone,
+        'p_niat': d.niat,
+        'p_metode': d.paymentMethod,
+        'p_bukti_bayar_url': proofUrl,
+        'p_catatan_bayar': d.paymentNote.isEmpty ? null : d.paymentNote,
+      });
+      _orderIds[d.id] = '${(row as Map)['id']}';
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      final row = await _c.rpc('create_fidyah', params: {
+        'p_kode': d.id,
+        'p_umkm_id': d.umkmId,
+        'p_hari': d.fidyahDays,
+        'p_orang': d.fidyahPeople,
+        'p_tarif': d.ratePerDay,
+        'p_nama': d.donorName,
+        'p_hp': phone,
+        'p_niat': d.niat,
+        'p_metode': d.paymentMethod,
+      });
+      _orderIds[d.id] = '${(row as Map)['id']}';
+    }
+  }
+
+  Future<void> submitPaymentProof(
+    String orderCode, {
+    required String proofSource,
+    String note = '',
+  }) async {
+    final orderId = _orderIds[orderCode];
+    if (orderId == null) {
+      throw StateError('Transaksi belum tersinkronisasi ke server.');
+    }
+    final url = await uploadPaymentProof(proofSource, orderCode);
+    await _c.rpc('submit_payment_proof', params: {
+      'p_order': orderId,
+      'p_bukti_bayar_url': url,
+      'p_catatan_bayar': note.trim().isEmpty ? null : note.trim(),
     });
-    _orderIds[d.id] = '${(row as Map)['id']}';
   }
 
   Future<void> updateOrderStatus(String code, DonationStatus s) => _c.rpc('update_order_status', params: {
@@ -438,4 +594,124 @@ class SupabaseRepository {
         );
     return _c.storage.from(bucket).getPublicUrl(path);
   }
+
+  // ---------------------------------------------------------------- e-commerce: wishlist, ulasan, retur, komunitas, analitik
+  Future<void> toggleWishlist(String productId, bool add) async {
+    if (add) {
+      await _c.from('wishlists').upsert({'user_id': _uid, 'product_id': productId}, onConflict: 'user_id,product_id');
+    } else {
+      await _c.from('wishlists').delete().eq('user_id', _uid).eq('product_id', productId);
+    }
+  }
+
+  Future<void> submitReview(ProductReview r) async {
+    await _c.from('product_reviews').insert({
+      'product_id': r.productId,
+      'umkm_id': r.umkmId,
+      'user_id': _uid,
+      'nama_pengulas': r.authorName,
+      'rating': r.rating,
+      'komentar': r.comment,
+      'foto_url': r.photoUrl.isEmpty ? null : r.photoUrl,
+      'terverifikasi': true,
+    });
+  }
+
+  Future<void> submitReturnRequest(ReturnRequest req) async {
+    await _c.from('return_requests').insert({
+      'kode': req.code,
+      'order_id': _orderIds[req.orderCode],
+      'order_kode': req.orderCode,
+      'user_id': _uid,
+      'nama_pemohon': req.requesterName,
+      'alasan': req.reason,
+      'detail': req.detail,
+      'solusi_diminta': req.requestedSolution,
+      'status': req.status,
+    });
+  }
+
+  Future<void> createCommunityPost(CommunityPost post) async {
+    await _c.from('community_posts').insert({
+      'user_id': _uid,
+      'nama_penulis': post.authorName,
+      'peran_penulis': post.authorRole.dbValue,
+      'judul': post.title,
+      'isi': post.body,
+      'tag': post.tag,
+      'foto_url': post.photoUrl.isEmpty ? null : post.photoUrl,
+    });
+  }
+
+  Future<void> likeCommunityPost(String postId) async {
+    await _c.rpc('like_community_post', params: {'p_post_id': postId});
+  }
+
+  Future<void> logAnalyticsEvent(
+    String eventType, {
+    String pagePath = '',
+    String? productId,
+    int orderValue = 0,
+    Map<String, dynamic> metadata = const {},
+  }) async {
+    try {
+      await _c.from('analytics_events').insert({
+        'event_type': eventType,
+        'user_id': _c.auth.currentUser?.id,
+        'session_id': 'app-session',
+        'page_path': pagePath,
+        'product_id': productId,
+        'order_value': orderValue,
+        'metadata': metadata,
+      });
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- admin
+  Future<void> adminUpdateOrderLogistics(
+    String orderCode, {
+    required DonationStatus status,
+    String? courier,
+    String? trackingNumber,
+  }) async {
+    final orderId = _orderIds[orderCode];
+    if (orderId == null) return;
+    await _c.rpc('admin_update_order_logistics', params: {
+      'p_order': orderId,
+      'p_status': DbMap.donationStatusToDb(status),
+      'p_kurir': courier,
+      'p_nomor_resi': trackingNumber,
+    });
+  }
+
+  Future<void> adminConfirmPayment(
+    String orderCode, {
+    required bool approved,
+    String reason = '',
+  }) async {
+    final orderId = _orderIds[orderCode];
+    if (orderId == null) return;
+    await _c.rpc('admin_confirm_payment', params: {
+      'p_order': orderId,
+      'p_approved': approved,
+      'p_alasan': reason.trim().isEmpty ? null : reason.trim(),
+    });
+  }
+
+  Future<void> adminUpsertVoucher(Voucher v) => _c.from('vouchers').upsert(DbMap.voucherToDb(v));
+
+  Future<void> adminDeleteVoucher(String id) => _c.from('vouchers').delete().eq('id', id);
+
+  Future<void> adminUpdateReturnStatus(String id, String status, String adminNote) =>
+      _c.from('return_requests').update({'status': status, 'catatan_admin': adminNote}).eq('id', id);
+
+  Future<void> adminToggleUmkmVerified(String umkmId, bool verified) =>
+      _c.from('umkm').update({'terverifikasi': verified}).eq('id', umkmId);
+
+  Future<void> adminToggleUserVerified(String userId, bool verified) =>
+      _c.from('profiles').update({'terverifikasi': verified}).eq('id', userId);
+
+  Future<void> adminDeleteReview(String id) => _c.from('product_reviews').delete().eq('id', id);
+
+  Future<void> adminDeleteCommunityPost(String id) => _c.from('community_posts').delete().eq('id', id);
 }

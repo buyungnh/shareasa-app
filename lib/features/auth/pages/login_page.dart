@@ -54,6 +54,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       AppRole.umkm => 'UMKM',
       AppRole.beneficiary => 'Penerima',
       AppRole.donor => 'Donatur',
+      AppRole.admin => 'Admin',
     };
     showShToast(context, 'Masuk sebagai demo $label', ToastType.success);
     context.go(role.homeRoute);
@@ -156,13 +157,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                for (final r in AppRole.values) ...[
+                                for (final r in AppRole.publicRoles) ...[
                                   Expanded(
                                     child: ShButton(
                                       label: switch (r) {
                                         AppRole.donor => 'Donatur',
                                         AppRole.umkm => 'UMKM',
                                         AppRole.beneficiary => 'Penerima',
+                                        AppRole.admin => 'Admin',
                                       },
                                       variant: ShButtonVariant.glass,
                                       small: true,
@@ -170,7 +172,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       onPressed: () => _demo(r),
                                     ),
                                   ),
-                                  if (r != AppRole.values.last) const SizedBox(width: 8),
+                                  if (r != AppRole.publicRoles.last) const SizedBox(width: 8),
                                 ],
                               ],
                             ),
@@ -195,6 +197,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             onTap: () => context.push('/register'),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 18),
+                      Center(
+                        child: ShButton(
+                          label: 'Portal Khusus Administrator →',
+                          icon: Icons.admin_panel_settings_outlined,
+                          variant: ShButtonVariant.glass,
+                          small: true,
+                          onPressed: () => context.push('/admin/login'),
+                        ),
                       ),
                     ],
                   ),

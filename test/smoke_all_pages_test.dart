@@ -33,6 +33,8 @@ void main() {
       AppRole.donor => [
         '/donor/home',
         '/donor/discover',
+        '/donor/cart',
+        '/donor/wishlist',
         '/donor/fidyah',
         '/donor/fidyah/calculator',
         '/donor/fidyah/pay',
@@ -80,6 +82,13 @@ void main() {
         '/beneficiary/request/summary',
         if (request != null) ...['/beneficiary/request/$request/status', '/beneficiary/request/$request/pickup'],
         ...shared,
+      ],
+      AppRole.admin => [
+        '/admin/dashboard',
+        '/admin/products',
+        '/admin/orders',
+        '/admin/marketing',
+        '/admin/users',
       ],
     };
   }

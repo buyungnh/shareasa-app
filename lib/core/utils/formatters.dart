@@ -5,6 +5,17 @@ final _rupiah = NumberFormat.decimalPattern('id_ID');
 /// `Rp 18.000` — sama dengan `State.formatRupiah` di prototipe.
 String formatRupiah(num amount) => 'Rp ${_rupiah.format(amount.round())}';
 
+/// Format harga lintas mata uang (Global Reach: IDR, USD, SGD, MYR).
+String formatCurrency(num idrAmount, [String currency = 'IDR']) {
+  final code = currency.toUpperCase();
+  return switch (code) {
+    'USD' => '\$${(idrAmount / 15800).toStringAsFixed(2)}',
+    'SGD' => 'S\$${(idrAmount / 11800).toStringAsFixed(2)}',
+    'MYR' => 'RM ${(idrAmount / 3550).toStringAsFixed(2)}',
+    _ => formatRupiah(idrAmount),
+  };
+}
+
 /// Angka dengan pemisah ribuan Indonesia (`1.250`).
 String formatNumber(num value) => _rupiah.format(value);
 

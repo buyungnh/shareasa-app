@@ -1,5 +1,6 @@
 export 'app_role.dart';
 export 'catalog.dart';
+export 'commerce.dart';
 export 'donation.dart';
 export 'drafts.dart';
 export 'food_request.dart';

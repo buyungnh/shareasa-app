@@ -66,12 +66,19 @@ class ProfilePage extends ConsumerWidget {
         'Anggota Keluarga',
         '${prof.householdSize} Orang',
       ),
+      AppRole.admin => (
+        'Mitra UMKM',
+        '${data.umkms.length} Mitra',
+        'Total Pesanan',
+        '${data.donations.length} Transaksi',
+      ),
     };
 
     final badge = switch (role) {
       AppRole.umkm => prof.verified ? 'Mitra UMKM Terverifikasi' : 'Mitra UMKM · Belum Terverifikasi',
       AppRole.beneficiary => prof.verified ? 'Penerima Terverifikasi' : 'Penerima Manfaat',
       AppRole.donor => prof.tier,
+      AppRole.admin => 'Administrator Sistem',
     };
 
     Future<void> switchRole() => showShSheet<void>(
@@ -82,12 +89,13 @@ class ProfilePage extends ConsumerWidget {
         children: [
           Text('Pilih peran untuk menguji dasbor dan alur fitur masing-masing pengguna.', style: AppText.caption),
           const SizedBox(height: 12),
-          for (final r in AppRole.values) ...[
+          for (final r in AppRole.publicRoles) ...[
             ShButton(
               label: switch (r) {
                 AppRole.donor => 'Donatur (Nadia Kusuma)',
                 AppRole.umkm => 'Mitra UMKM (Warung Ibu Sari)',
                 AppRole.beneficiary => 'Penerima (Bapak Hendra)',
+                AppRole.admin => 'Administrator',
               },
               variant: r == role ? ShButtonVariant.primary : ShButtonVariant.secondary,
               block: true,
@@ -236,6 +244,12 @@ class ProfilePage extends ConsumerWidget {
                         icon: Icons.help_outline_rounded,
                         title: 'Bantuan & FAQ',
                         onTap: () => context.push('/help'),
+                      ),
+                      MenuRow(
+                        icon: Icons.assignment_return_outlined,
+                        title: 'Kebijakan & Pengajuan Retur',
+                        subtitle: 'Garansi penggantian & komplain penyaluran',
+                        onTap: () => context.push('/return-policy'),
                       ),
                       MenuRow(
                         icon: Icons.info_outline_rounded,
@@ -585,13 +599,35 @@ class SettingsPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          label('INFORMASI & LEGAL'),
+          label('MATA UANG & TAMPILAN'),
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Mata Uang Tampilan (Global Reach)', style: AppText.bodySm.w700),
+                const SizedBox(height: 4),
+                Text('Konversi harga otomatis untuk donatur lintas negara.', style: AppText.caption),
+                const SizedBox(height: 10),
+                ChipRow(
+                  options: const ['IDR', 'USD', 'SGD', 'MYR'],
+                  selected: s.currency,
+                  onSelected: (c) {
+                    store.setCurrency(c);
+                    showShToast(context, 'Mata uang diubah ke $c.', ToastType.success);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          label('KEAMANAN, INFORMASI & LEGAL'),
           MenuList(
             children: [
               link('Pusat Bantuan & FAQ', '/help'),
+              link('Kebijakan & Pengajuan Retur', '/return-policy'),
               link('Tentang Shareasa', '/about'),
               link('Syarat & Ketentuan', '/terms'),
-              link('Kebijakan Privasi', '/privacy'),
+              link('Kebijakan Privasi (SSL & RLS)', '/privacy'),
             ],
           ),
           // Reset hanya untuk data contoh — tidak tampil saat data server aktif.

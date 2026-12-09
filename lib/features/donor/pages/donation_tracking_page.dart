@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -218,18 +219,43 @@ class DonationTrackingPage extends ConsumerWidget {
           const SizedBox(height: 16),
           ShCard(
             soft: true,
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${d.id} · ${d.portions} Porsi', style: AppText.micro.muted),
-                      Text(d.foodName, style: AppText.bodySm.w700),
-                    ],
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${d.id} · ${d.portions} Porsi', style: AppText.micro.muted),
+                          Text(d.foodName, style: AppText.bodySm.w700),
+                        ],
+                      ),
+                    ),
+                    Text(formatRupiah(d.totalAmount), style: AppText.bodySm.w700.forest.num),
+                  ],
                 ),
-                Text(formatRupiah(d.totalAmount), style: AppText.bodySm.w700.forest.num),
+                const Divider(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Kurir: ${d.courier}${d.trackingNumber.isNotEmpty ? ' · Resi ${d.trackingNumber}' : ''}',
+                        style: AppText.micro.forest,
+                      ),
+                    ),
+                    if (d.trackingNumber.isNotEmpty)
+                      ShTextLink(
+                        'Salin Resi',
+                        style: AppText.micro,
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: d.trackingNumber));
+                          showShToast(context, 'Nomor resi disalin.', ToastType.success);
+                        },
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

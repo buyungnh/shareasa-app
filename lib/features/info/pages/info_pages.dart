@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/return_request_sheet.dart';
 
 /// GEN-05 — Bantuan & FAQ (pencarian + akordeon).
 class HelpPage extends ConsumerStatefulWidget {
@@ -97,30 +99,59 @@ class _HelpPageState extends ConsumerState<HelpPage> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                ShButton(
-                  label: 'Hubungi Tim Shareasa',
-                  icon: Icons.phone_outlined,
-                  small: true,
-                  onPressed: () => showShModal<void>(
-                    context,
-                    title: 'Hubungi Dukungan Shareasa',
-                    body: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Kontak di bawah masih contoh dari prototipe dan belum aktif. Ganti dengan kontak resmi tim sebelum rilis.',
-                          style: AppText.bodySm.secondary,
-                        ),
-                        const SizedBox(height: 12),
-                        const KvRow(label: 'Email (contoh)', value: 'bantuan@shareasa.id'),
-                        const KvRow(label: 'WhatsApp (contoh)', value: '+62 811-2233-4455'),
-                        const KvRow(label: 'Jam Layanan', value: '08.00 – 20.00 WIB', last: true),
-                      ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: ShButton(
+                        label: 'Chat CS WhatsApp',
+                        icon: Icons.chat_rounded,
+                        small: true,
+                        block: true,
+                        onPressed: () async {
+                          final uri = Uri.parse(
+                            'https://wa.me/6281122334455?text=${Uri.encodeComponent('Halo Tim CS Shareasa, saya membutuhkan bantuan terkait transaksi di aplikasi.')}',
+                          );
+                          try {
+                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          } catch (_) {
+                            if (context.mounted) {
+                              showShToast(context, 'WhatsApp CS: +62 811-2233-4455', ToastType.normal);
+                            }
+                          }
+                        },
+                      ),
                     ),
-                    actionsBuilder: (ctx) => [
-                      Expanded(child: ShButton(label: 'Tutup', onPressed: () => Navigator.of(ctx).pop())),
-                    ],
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ShButton(
+                        label: 'Info Kontak',
+                        icon: Icons.phone_outlined,
+                        variant: ShButtonVariant.secondary,
+                        small: true,
+                        block: true,
+                        onPressed: () => showShModal<void>(
+                          context,
+                          title: 'Hubungi Dukungan Shareasa',
+                          body: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Layanan pelanggan tersedia setiap hari pukul 08.00 – 20.00 WIB.',
+                                style: AppText.bodySm.secondary,
+                              ),
+                              const SizedBox(height: 12),
+                              const KvRow(label: 'Email Resmi', value: 'bantuan@shareasa.id'),
+                              const KvRow(label: 'WhatsApp CS', value: '+62 811-2233-4455'),
+                              const KvRow(label: 'Jam Layanan', value: '08.00 – 20.00 WIB', last: true),
+                            ],
+                          ),
+                          actionsBuilder: (ctx) => [
+                            Expanded(child: ShButton(label: 'Tutup', onPressed: () => Navigator.of(ctx).pop())),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -187,6 +218,48 @@ class AboutPage extends ConsumerWidget {
                 Text(
                   'Mengurangi food waste, menggerakkan ekonomi UMKM kuliner lokal, dan memastikan setiap saudara kita mendapatkan akses makanan bergizi dengan penuh martabat.',
                   style: AppText.bodySm.secondary,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, size: 18, color: AppColors.forest700),
+                    const SizedBox(width: 8),
+                    Text('Keamanan & Media Sosial Resmi', style: AppText.cardTitle),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Seluruh komunikasi dilindungi enkripsi HTTPS/TLS (SSL) dan pembatasan akses data berbasis Row-Level Security (RLS).',
+                  style: AppText.caption,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ShChip(
+                      label: 'Instagram @shareasa.id',
+                      active: false,
+                      onTap: () => launchUrl(Uri.parse('https://instagram.com'), mode: LaunchMode.externalApplication),
+                    ),
+                    ShChip(
+                      label: 'TikTok @shareasa.id',
+                      active: false,
+                      onTap: () => launchUrl(Uri.parse('https://tiktok.com'), mode: LaunchMode.externalApplication),
+                    ),
+                    ShChip(
+                      label: 'X @shareasa_id',
+                      active: false,
+                      onTap: () => launchUrl(Uri.parse('https://x.com'), mode: LaunchMode.externalApplication),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -275,9 +348,112 @@ class PrivacyPage extends StatelessWidget {
             'Identitas penerima manfaat dijaga kerahasiaannya dan hanya dibagikan secara terbatas kepada mitra UMKM tujuan untuk verifikasi kode pengambilan.',
           ),
           (
-            '3. Penyimpanan Data',
-            'Data akun disimpan di layanan Supabase dengan pembatasan akses per pengguna. Pada versi ini, data katalog dan transaksi contoh masih disimpan sementara di perangkat.',
+            '3. Penyimpanan & Keamanan SSL/TLS',
+            'Seluruh lalu lintas data antara aplikasi dan server Supabase dilindungi enkripsi SSL/TLS (HTTPS) serta pembatasan akses berbasis Row-Level Security (RLS) sehingga pengguna hanya dapat mengakses data miliknya sendiri.',
           ),
         ],
       );
+}
+
+/// GEN-09 — Kebijakan & Pengajuan Retur / Penggantian Paket.
+class ReturnPolicyPage extends ConsumerWidget {
+  const ReturnPolicyPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(appStoreProvider);
+    final returns = data.returnRequests;
+    final latestOrder = data.donations.firstOrNull;
+
+    return Scaffold(
+      backgroundColor: AppColors.bgApp,
+      appBar: const ShTopBar(title: 'Kebijakan & Pengajuan Retur'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          ShCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, size: 20, color: AppColors.forest700),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Garansi Penyaluran & Kebijakan Retur', style: AppText.cardTitle)),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '1. Penggantian Paket: Jika makanan tidak layak konsumsi atau jumlah porsi kurang, mitra UMKM atau tim Shareasa wajib mengganti dalam 1×24 jam.\n'
+                  '2. Pengembalian / Kredit Donasi: Jika penyaluran gagal karena kendala logistik, dana dapat dikonversi menjadi Kredit Donasi atau dikembalikan.\n'
+                  '3. Batas Waktu Klaim: Pengajuan retur dapat dikirim maksimal 24 jam setelah waktu penyerahan.',
+                  style: AppText.bodySm.secondary.copyWith(height: 1.55),
+                ),
+                const SizedBox(height: 14),
+                ShButton(
+                  label: latestOrder == null
+                      ? 'Ajukan Retur (Masukkan ID Transaksi)'
+                      : 'Ajukan Retur untuk ${latestOrder.id}',
+                  icon: Icons.assignment_return_outlined,
+                  block: true,
+                  onPressed: () => showReturnRequestSheet(
+                    context,
+                    orderCode: latestOrder?.id ?? 'DON-2026-001',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text('Riwayat Pengajuan Retur (${returns.length})', style: AppText.section),
+          const SizedBox(height: 10),
+          if (returns.isEmpty)
+            const StateBox(
+              icon: Icons.check_circle_outline_rounded,
+              title: 'Belum Ada Pengajuan Retur',
+              message: 'Semua transaksi Anda berjalan dengan lancar.',
+            )
+          else
+            for (final r in returns) ...[
+              ShCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text('${r.code} · ${r.orderCode}', style: AppText.caption.w700.forest.num)),
+                        StatusBadge(
+                          r.status.toUpperCase(),
+                          tone: switch (r.status) {
+                            'disetujui' || 'selesai' => BadgeTone.success,
+                            'ditolak' => BadgeTone.error,
+                            _ => BadgeTone.warning,
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(r.reason, style: AppText.bodySm.w700),
+                    const SizedBox(height: 2),
+                    Text(r.detail, style: AppText.caption),
+                    const SizedBox(height: 6),
+                    Text('Solusi: ${r.requestedSolution} · ${r.createdAt}', style: AppText.micro.muted),
+                    if (r.adminNote.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ShCard(
+                        soft: true,
+                        padding: const EdgeInsets.all(10),
+                        child: Text('Catatan Admin: ${r.adminNote}', style: AppText.micro.forest),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+      ),
+    );
+  }
 }

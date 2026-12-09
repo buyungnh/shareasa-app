@@ -43,3 +43,47 @@ class ChatInboxButton extends ConsumerWidget {
     );
   }
 }
+
+/// Tombol keranjang donasi dengan badge jumlah porsi.
+class CartIconButton extends ConsumerWidget {
+  const CartIconButton({super.key, this.glass = false});
+  final bool glass;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(appStoreProvider.select((s) => s.cartPortionsCount));
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ShIconButton(
+          icon: Icons.shopping_bag_outlined,
+          style: glass ? ShIconButtonStyle.glass : ShIconButtonStyle.soft,
+          iconSize: 18,
+          tooltip: 'Keranjang Donasi',
+          onTap: () => context.push('/donor/cart'),
+        ),
+        if (count > 0)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: IgnorePointer(
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 16),
+                height: 16,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.orange500,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: AppText.micro.copyWith(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.brown900),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

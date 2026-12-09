@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/payment_simulation.dart';
 
 /// DON-07 — Konfirmasi Donasi → spinner → buat donasi → ke Status.
@@ -26,9 +27,11 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     final donation = ref.read(appStoreProvider.notifier).confirmDonation();
     showShToast(
       context,
-      donation.isSimulated
-          ? 'Donasi tercatat (pembayaran simulasi).'
-          : 'Alhamdulillah, donasi berhasil dikirim!',
+      donation.hasPaymentProof
+          ? 'Donasi & bukti pembayaran dikirim ke Panel Admin untuk konfirmasi!'
+          : (donation.isSimulated
+              ? 'Donasi tercatat (pembayaran simulasi).'
+              : 'Alhamdulillah, donasi berhasil dikirim!'),
       ToastType.success,
     );
     // Ganti tumpukan alur donasi dengan layar status.
@@ -43,7 +46,11 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     final isDirect = d.mode == DonationMode.directFood;
     final food = data.foodById(d.foodId);
     final umkm = food == null ? null : data.umkmById(food.umkmId);
-    final total = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
+    final courier = CourierOption.byId(d.courierId);
+    final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
+    final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
+    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, courier.fee) ?? d.discountAmount);
+    final total = isDirect ? 0 : (subtotal - discount + courier.fee).clamp(0, 999999999);
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '');
 
     return Scaffold(
@@ -64,6 +71,17 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                       method: d.paymentMethod,
                       amount: total,
                       recipientLabel: umkm == null ? 'Donasi Shareasa' : 'Sponsor · ${umkm.name}',
+                    ),
+                    const SizedBox(height: 14),
+                    PaymentProofPicker(
+                      imagePath: d.paymentProofPath,
+                      note: d.paymentNote,
+                      onImageChanged: (path) => ref
+                          .read(appStoreProvider.notifier)
+                          .updateDonationDraft((x) => x.copyWith(paymentProofPath: path)),
+                      onNoteChanged: (note) => ref
+                          .read(appStoreProvider.notifier)
+                          .updateDonationDraft((x) => x.copyWith(paymentNote: note)),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -108,7 +126,11 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                         ),
                         const SizedBox(height: 18),
                         ShButton(
-                          label: isDirect ? 'Konfirmasi & Kirim Donasi' : 'Bayar Sekarang (${d.paymentMethod} · Simulasi)',
+                          label: isDirect
+                              ? 'Konfirmasi & Kirim Donasi'
+                              : (d.paymentProofPath.isNotEmpty
+                                  ? 'Kirim Donasi & Bukti Bayar (${d.paymentMethod})'
+                                  : 'Bayar Sekarang (${d.paymentMethod} · Simulasi)'),
                           block: true,
                           onPressed: _submit,
                         ),

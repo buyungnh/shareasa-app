@@ -101,10 +101,18 @@ class AuthService {
       // Tabel/kolom belum tersedia → pakai metadata saja.
     }
     final meta = user.userMetadata ?? const {};
-    // `penerima` disimpan di metadata sampai constraint `profiles.role` diperluas (Fase 8).
+    final appMeta = user.appMetadata;
+    // Keamanan: hak akses `admin` hanya dibaca dari `profiles.role` atau `app_metadata`,
+    // TIDAK PERNAH dari `user_metadata` (yang bisa diubah pengguna).
+    final appRole = appMeta['role'] as String?;
     final metaRole = meta['role'] as String?;
     final dbRole = row?['role'] as String?;
-    final role = AppRole.fromDb(metaRole == 'penerima' ? metaRole : (dbRole ?? metaRole));
+    final AppRole role;
+    if (dbRole == 'admin' || appRole == 'admin') {
+      role = AppRole.admin;
+    } else {
+      role = AppRole.fromDb(metaRole == 'penerima' ? metaRole : (dbRole ?? metaRole));
+    }
     final avatarPath = row?['avatar_path'] as String?;
     var avatarUrl = row?['avatar_url'] as String?;
     if ((avatarUrl == null || avatarUrl.isEmpty) && avatarPath != null && avatarPath.isNotEmpty) {

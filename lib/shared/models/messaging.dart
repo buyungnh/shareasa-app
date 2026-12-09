@@ -128,6 +128,7 @@ class ChatThread {
         AppRole.umkm => unreadForUmkm,
         AppRole.beneficiary => unreadForBeneficiary,
         AppRole.donor => unreadForDonor,
+        AppRole.admin => 0,
       };
 
   /// Apakah pengguna dengan peran [viewer] terlibat dalam kanal percakapan ini.
@@ -158,6 +159,7 @@ class ChatThread {
         AppRole.umkm => umkmName,
         AppRole.beneficiary => beneficiaryName.isNotEmpty ? beneficiaryName : 'Penerima Manfaat',
         AppRole.donor => donorName,
+        AppRole.admin => 'Admin Shareasa',
       };
 
   /// URL avatar pengirim berdasarkan peran di percakapan ini.
@@ -165,6 +167,7 @@ class ChatThread {
         AppRole.umkm => umkmAvatarUrl,
         AppRole.beneficiary => beneficiaryAvatarUrl,
         AppRole.donor => donorAvatarUrl,
+        AppRole.admin => null,
       };
 
   ChatThread copyWith({

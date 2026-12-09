@@ -129,9 +129,19 @@ class AuthController extends Notifier<AuthState> {
     final seen = prefs.getBool(_onboardingKey) ?? false;
     final session = ref.read(authServiceProvider).currentSession;
     if (session != null) {
-      // Sesi Supabase lama: peran dimuat di belakang layar.
+      // Sesi Supabase lama: tentukan peran awal secara sinkron dari metadata agar refresh tidak mental ke /donor/home.
+      final appMetaRole = session.user.appMetadata['role'] as String?;
+      final userMetaRole = session.user.userMetadata?['role'] as String?;
+      final initialRole = appMetaRole == 'admin'
+          ? AppRole.admin
+          : AppRole.fromDb(userMetaRole);
       Future.microtask(() => _restore(session.user));
-      return AuthState(isLoggedIn: true, onboardingSeen: seen, userId: session.user.id);
+      return AuthState(
+        isLoggedIn: true,
+        onboardingSeen: seen,
+        userId: session.user.id,
+        role: initialRole,
+      );
     }
     return AuthState(onboardingSeen: seen);
   }
@@ -185,7 +195,7 @@ class AuthController extends Notifier<AuthState> {
     state = state.copyWith(onboardingSeen: true);
   }
 
-  /// Akun demo prototipe → sesi lokal; selain itu → Supabase Auth.
+  /// Akun demo prototipe (hanya peran publik) → sesi lokal; selain itu → Supabase Auth.
   Future<AppRole> login(String email, String password) async {
     final demoRole = _demoRoleFor(email, password);
     if (demoRole != null) {
@@ -208,20 +218,66 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// Masuk khusus Portal Admin (`/admin/login`). Memverifikasi peran `admin` dari
+  /// `profiles.role` / `app_metadata` Supabase; akun biasa ditolak & langsung logout.
+  Future<void> loginAdmin(String email, String password) async {
+    final trimmedEmail = email.trim().toLowerCase();
+    final service = ref.read(authServiceProvider);
+    if (trimmedEmail == MockSeed.adminProfile.email.toLowerCase() &&
+        password == MockSeed.demoPassword) {
+      if (service.currentSession != null) {
+        await service.signOut();
+      }
+      loginDemoAdmin();
+      return;
+    }
+    if (!service.isAvailable) {
+      throw const AuthFailure('Server belum tersedia. Gunakan Mode Demo Admin.');
+    }
+    try {
+      if (service.currentSession != null) {
+        await service.signOut();
+      }
+      final profile = await service.signIn(email.trim(), password);
+      if (profile.role != AppRole.admin) {
+        await service.signOut();
+        throw const AuthFailure('Akses ditolak. Akun ini bukan Administrator Shareasa.');
+      }
+      _applyRemoteProfile(profile);
+      await completeOnboarding();
+    } on AuthFailure {
+      rethrow;
+    } on AuthException catch (e) {
+      throw AuthFailure(_translate(e.message));
+    } catch (_) {
+      throw const AuthFailure('Tidak dapat terhubung. Periksa koneksi internet Anda.');
+    }
+  }
+
   void loginDemo(AppRole role) {
-    state = state.copyWith(isLoggedIn: true, isDemo: true, role: role, onboardingSeen: true);
+    final safeRole = role.isAdmin ? AppRole.donor : role;
+    state = state.copyWith(isLoggedIn: true, isDemo: true, role: safeRole, onboardingSeen: true);
+    ref.read(sharedPreferencesProvider).setBool(_onboardingKey, true);
+  }
+
+  void loginDemoAdmin() {
+    state = state.copyWith(isLoggedIn: true, isDemo: true, role: AppRole.admin, onboardingSeen: true);
     ref.read(sharedPreferencesProvider).setBool(_onboardingKey, true);
   }
 
   AppRole? _demoRoleFor(String email, String password) {
     if (password != MockSeed.demoPassword) return null;
-    for (final entry in MockSeed.profiles.entries) {
-      if (entry.value.email.toLowerCase() == email.trim().toLowerCase()) return entry.key;
+    for (final role in AppRole.publicRoles) {
+      final profile = MockSeed.profiles[role];
+      if (profile != null && profile.email.toLowerCase() == email.trim().toLowerCase()) return role;
     }
     return null;
   }
 
-  bool _isDemoEmail(String email) => _demoRoleFor(email, MockSeed.demoPassword) != null;
+  bool _isDemoEmail(String email) {
+    if (email.trim().toLowerCase() == MockSeed.adminProfile.email.toLowerCase()) return true;
+    return _demoRoleFor(email, MockSeed.demoPassword) != null;
+  }
 
   /// Daftar langkah 1 (AUTH-04): pastikan email belum dipakai akun lain, buat akun
   /// (nama, HP, peran & penanda pendaftaran di metadata), kirim kode OTP ke email itu,
@@ -439,8 +495,11 @@ class AuthController extends Notifier<AuthState> {
     ref.read(appStoreProvider.notifier).updateProfile(role, (p) => p.copyWith(clearAvatar: true), sync: false);
   }
 
-  /// Ganti peran (hanya untuk sesi demo — sesuai tombol "Ganti Peran Demo").
-  void switchDemoRole(AppRole role) => state = state.copyWith(role: role, isLoggedIn: true);
+  /// Ganti peran (hanya untuk sesi demo peran publik — tidak mencakup Admin).
+  void switchDemoRole(AppRole role) {
+    if (role.isAdmin) return;
+    state = state.copyWith(role: role, isLoggedIn: true);
+  }
 
   Future<void> logout() async {
     final wasDemo = state.isDemo;

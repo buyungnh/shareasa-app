@@ -17,7 +17,11 @@ final supabaseRepositoryProvider = Provider<SupabaseRepository?>((ref) {
 final syncEnabledProvider = Provider<bool>((ref) {
   if (Env.useMockData) return false;
   final auth = ref.watch(authControllerProvider);
-  return auth.isLoggedIn && !auth.isDemo && ref.watch(supabaseRepositoryProvider) != null;
+  final client = ref.watch(supabaseClientProvider);
+  return auth.isLoggedIn &&
+      !auth.isDemo &&
+      client?.auth.currentSession != null &&
+      ref.watch(supabaseRepositoryProvider) != null;
 });
 
 /// Pesan galat sinkronisasi terakhir (ditampilkan sebagai snackbar global).
@@ -73,7 +77,13 @@ class SyncService {
     if (repo == null) return;
     try {
       final catalog = await repo.loadPublicCatalog();
-      _ref.read(appStoreProvider.notifier).mergeRemoteCatalog(catalog.umkms, catalog.products);
+      _ref.read(appStoreProvider.notifier).mergeRemoteCatalog(
+            catalog.umkms,
+            catalog.products,
+            vouchers: catalog.vouchers,
+            reviews: catalog.reviews,
+            posts: catalog.posts,
+          );
     } catch (_) {
       // Abaikan jika offline; data lokal tetap bisa dipakai.
     }

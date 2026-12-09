@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/pages/admin_dashboard_page.dart';
+import '../../features/admin/pages/admin_login_page.dart';
+import '../../features/admin/pages/admin_marketing_page.dart';
+import '../../features/admin/pages/admin_orders_page.dart';
+import '../../features/admin/pages/admin_products_page.dart';
+import '../../features/admin/pages/admin_users_page.dart';
+import '../../features/admin/widgets/admin_shell.dart';
 import '../../features/auth/pages/forgot_password_page.dart';
 import '../../features/auth/pages/login_page.dart';
 import '../../features/auth/pages/onboarding_page.dart';
@@ -13,6 +20,9 @@ import '../../features/beneficiary/pages/beneficiary_catalog_pages.dart';
 import '../../features/beneficiary/pages/beneficiary_request_pages.dart';
 import '../../features/catalog/pages/umkm_detail_page.dart';
 import '../../features/chat/pages/chat_pages.dart';
+import '../../features/community/pages/community_page.dart';
+import '../../features/directory/pages/directory_pages.dart';
+import '../../features/donation/pages/cart_page.dart';
 import '../../features/donation/pages/donation_confirm_page.dart';
 import '../../features/donation/pages/donation_form_page.dart';
 import '../../features/donation/pages/donation_summary_page.dart';
@@ -23,10 +33,10 @@ import '../../features/donor/pages/donor_discover_page.dart';
 import '../../features/donor/pages/donor_food_detail_page.dart';
 import '../../features/donor/pages/donor_history_page.dart';
 import '../../features/donor/pages/donor_home_page.dart';
+import '../../features/donor/pages/wishlist_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
 import '../../features/info/pages/info_pages.dart';
 import '../../features/notification/pages/notification_pages.dart';
-import '../../features/directory/pages/directory_pages.dart';
 import '../../features/map/pages/umkm_map_page.dart';
 import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
@@ -43,6 +53,7 @@ const _publicRoutes = {
   '/splash',
   '/onboarding',
   '/login',
+  '/admin/login',
   '/register/verify',
   '/register',
   '/forgot-password',
@@ -50,6 +61,7 @@ const _publicRoutes = {
   '/about',
   '/terms',
   '/privacy',
+  '/return-policy',
 };
 
 class _AuthRefresh extends ChangeNotifier {
@@ -72,11 +84,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       final isPublic = _publicRoutes.contains(loc);
 
-      if (!auth.isLoggedIn) return isPublic ? null : '/login';
+      if (!auth.isLoggedIn) {
+        if (isPublic) return null;
+        return loc.startsWith('/admin') ? '/admin/login' : '/login';
+      }
+      if (auth.role == AppRole.admin) {
+        if (!loc.startsWith('/admin/') || loc == '/admin/login') return '/admin/dashboard';
+        return null;
+      }
+      // Tetap izinkan pengguna biasa membuka halaman /admin/login untuk berpindah akun ke Administrator.
+      if (loc == '/admin/login') return null;
+      if (loc == '/admin' || loc.startsWith('/admin/')) return auth.role.homeRoute;
       if (loc == '/home' || loc == '/login' || loc == '/onboarding') return auth.role.homeRoute;
 
       // Pembatasan akses per peran.
-      for (final role in AppRole.values) {
+      for (final role in AppRole.publicRoles) {
         if (loc.startsWith('/${role.path}/') && role != auth.role) {
           // Bukti penyaluran boleh dibuka UMKM penyalur (seperti prototipe).
           final proofForUmkm = auth.role == AppRole.umkm && loc.endsWith('/proof');
@@ -100,12 +122,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
+      GoRoute(path: '/admin/login', builder: (_, _) => const AdminLoginPage()),
+      GoRoute(path: '/admin', redirect: (_, _) => '/admin/dashboard'),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/register/verify', builder: (_, _) => const SignupVerifyPage()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordPage()),
       GoRoute(path: '/home', redirect: (_, _) => '/login'),
       ..._roleShells(),
       // ---- Donatur (layar penuh, tanpa bottom nav)
+      _page('/donor/cart', (_) => const CartPage()),
+      _page('/donor/wishlist', (_) => const WishlistPage()),
       _page('/donor/food/:id', (s) => DonorFoodDetailPage(foodId: s.pathParameters['id']!)),
       _page('/donor/umkm/:id', (s) => UmkmDetailPage(umkmId: s.pathParameters['id']!, viewer: AppRole.donor)),
       _page('/donor/donate/new', (_) => const DonationFormPage()),
@@ -131,8 +157,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/beneficiary/request/:id/status', (s) => RequestStatusPage(requestId: s.pathParameters['id']!)),
       _page('/beneficiary/request/:id/pickup', (s) => PickupInfoPage(requestId: s.pathParameters['id']!)),
       // ---- Pengaturan per peran
-      for (final role in AppRole.values) _page('/${role.path}/settings', (_) => const SettingsPage()),
+      for (final role in AppRole.publicRoles) _page('/${role.path}/settings', (_) => const SettingsPage()),
       // ---- Bersama
+      _page('/community', (_) => const CommunityPage()),
+      _page('/return-policy', (_) => const ReturnPolicyPage()),
       _page('/notifications', (_) => const NotificationsPage()),
       _page('/notifications/:id', (s) => NotificationDetailPage(notificationId: s.pathParameters['id']!)),
       _page('/chat', (_) => const ChatInboxPage()),
@@ -219,6 +247,16 @@ List<RouteBase> _roleShells() {
         tab('/beneficiary/catalog', const BeneficiaryCatalogPage()),
         tab('/beneficiary/history', const BeneficiaryHistoryPage()),
         tab('/beneficiary/profile', const ProfilePage(role: AppRole.beneficiary), [_editProfile(AppRole.beneficiary)]),
+      ],
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (_, _, shell) => AdminShell(shell: shell),
+      branches: [
+        tab('/admin/dashboard', const AdminDashboardPage()),
+        tab('/admin/products', const AdminProductsPage()),
+        tab('/admin/orders', const AdminOrdersPage()),
+        tab('/admin/marketing', const AdminMarketingPage()),
+        tab('/admin/users', const AdminUsersPage()),
       ],
     ),
   ];

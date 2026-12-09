@@ -10,6 +10,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/payment_simulation.dart';
 import '../../directory/pages/directory_pages.dart';
 import '../../donation/pages/donation_confirm_page.dart';
@@ -440,7 +441,13 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
     await Future<void>.delayed(const Duration(milliseconds: 750));
     if (!mounted) return;
     final tx = ref.read(appStoreProvider.notifier).confirmFidyah();
-    showShToast(context, 'Fidyah tercatat (pembayaran simulasi).', ToastType.success);
+    showShToast(
+      context,
+      tx.hasPaymentProof
+          ? 'Fidyah & bukti pembayaran dikirim ke Panel Admin untuk verifikasi!'
+          : 'Fidyah tercatat (pembayaran simulasi).',
+      ToastType.success,
+    );
     context.go('/donor/fidyah');
     context.push('/donor/fidyah/status/${tx.id}');
   }
@@ -510,7 +517,24 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                   recipientLabel: 'Fidyah · ${umkm.name}',
                 ),
                 const SizedBox(height: 16),
-                ShButton(label: 'Konfirmasi & Tunaikan Fidyah', block: true, onPressed: _confirm),
+                PaymentProofPicker(
+                  imagePath: f.paymentProofPath,
+                  note: f.paymentNote,
+                  onImageChanged: (path) => ref
+                      .read(appStoreProvider.notifier)
+                      .updateFidyahDraft((x) => x.copyWith(paymentProofPath: path)),
+                  onNoteChanged: (note) => ref
+                      .read(appStoreProvider.notifier)
+                      .updateFidyahDraft((x) => x.copyWith(paymentNote: note)),
+                ),
+                const SizedBox(height: 16),
+                ShButton(
+                  label: f.paymentProofPath.isNotEmpty
+                      ? 'Kirim Fidyah & Bukti Bayar'
+                      : 'Konfirmasi & Tunaikan Fidyah',
+                  block: true,
+                  onPressed: _confirm,
+                ),
               ],
             ),
     );
@@ -553,8 +577,16 @@ class FidyahStatusPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 StatusBadge(
-                  tx.isSimulated ? 'Pembayaran Tercatat (Simulasi)' : 'Pembayaran Berhasil',
-                  tone: tx.isSimulated ? BadgeTone.info : BadgeTone.success,
+                  tx.hasPaymentProof ||
+                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed ||
+                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.rejected
+                      ? tx.paymentConfirmationStatus.label
+                      : (tx.isSimulated ? 'Pembayaran Tercatat (Simulasi)' : 'Pembayaran Berhasil'),
+                  tone: tx.hasPaymentProof ||
+                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed ||
+                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.rejected
+                      ? paymentBadgeTone(tx.paymentConfirmationStatus)
+                      : (tx.isSimulated ? BadgeTone.info : BadgeTone.success),
                 ),
                 const SizedBox(height: 8),
                 Text('Alhamdulillah, Fidyah Tercatat', style: AppText.title, textAlign: TextAlign.center),
@@ -585,7 +617,13 @@ class FidyahStatusPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (tx.isSimulated) ...[const SizedBox(height: 16), const SimulationNotice()],
+          if (tx.isSimulated && !tx.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
+          const SizedBox(height: 16),
+          PaymentProofStatusBanner(
+            donation: tx,
+            onUpload: () => showUploadPaymentProofSheet(context, ref, tx),
+            onPreview: () => showPaymentProofPreview(context, tx),
+          ),
           const SizedBox(height: 16),
           if (done)
             ShButton(

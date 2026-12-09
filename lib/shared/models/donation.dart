@@ -4,6 +4,46 @@ enum DonationMode { umkmSponsor, directFood }
 
 enum DonationStatus { pending, accepted, preparing, ready, completed, cancelled }
 
+enum PaymentConfirmationStatus {
+  simulated,
+  awaitingUpload,
+  awaitingConfirmation,
+  confirmed,
+  rejected,
+  notRequired;
+
+  static PaymentConfirmationStatus fromDb(String? raw, {bool hasProof = false}) {
+    switch (raw) {
+      case 'menunggu_konfirmasi':
+        return PaymentConfirmationStatus.awaitingConfirmation;
+      case 'lunas':
+        return PaymentConfirmationStatus.confirmed;
+      case 'gagal':
+        return PaymentConfirmationStatus.rejected;
+      case 'tidak_perlu':
+        return PaymentConfirmationStatus.notRequired;
+      case 'menunggu':
+        return hasProof
+            ? PaymentConfirmationStatus.awaitingConfirmation
+            : PaymentConfirmationStatus.awaitingUpload;
+      case 'simulasi':
+      default:
+        return hasProof
+            ? PaymentConfirmationStatus.awaitingConfirmation
+            : PaymentConfirmationStatus.simulated;
+    }
+  }
+
+  String get label => switch (this) {
+        PaymentConfirmationStatus.simulated => 'Simulasi',
+        PaymentConfirmationStatus.awaitingUpload => 'Belum Unggah Bukti',
+        PaymentConfirmationStatus.awaitingConfirmation => 'Menunggu Konfirmasi Admin',
+        PaymentConfirmationStatus.confirmed => 'Lunas · Terkonfirmasi',
+        PaymentConfirmationStatus.rejected => 'Ditolak Admin',
+        PaymentConfirmationStatus.notRequired => 'Tidak Perlu Bayar',
+      };
+}
+
 class TimelineStep {
   const TimelineStep({
     required this.key,
@@ -144,6 +184,20 @@ class Donation {
     this.umkmAvatarUrl = '',
     this.beneficiaryName = '',
     this.beneficiaryAvatarUrl = '',
+    this.courier = 'Relawan Shareasa',
+    this.shippingFee = 0,
+    this.trackingNumber = '',
+    this.deliveryAddress = '',
+    this.voucherCode = '',
+    this.discountAmount = 0,
+    this.currency = 'IDR',
+    this.gatewayRef = '',
+    this.paymentProofUrl = '',
+    this.paymentNote = '',
+    this.paymentStatusDb = 'simulasi',
+    this.paymentUploadedAt = '',
+    this.paymentConfirmedAt = '',
+    this.paymentRejectionReason = '',
   });
 
   final String id;
@@ -191,6 +245,32 @@ class Donation {
   final String beneficiaryName;
   final String beneficiaryAvatarUrl;
 
+  /// Logistik, voucher, mata uang, dan referensi payment gateway.
+  final String courier;
+  final int shippingFee;
+  final String trackingNumber;
+  final String deliveryAddress;
+  final String voucherCode;
+  final int discountAmount;
+  final String currency;
+  final String gatewayRef;
+
+  /// Bukti pembayaran donatur & status konfirmasi Admin.
+  final String paymentProofUrl;
+  final String paymentNote;
+  final String paymentStatusDb;
+  final String paymentUploadedAt;
+  final String paymentConfirmedAt;
+  final String paymentRejectionReason;
+
+  bool get hasPaymentProof => paymentProofUrl.isNotEmpty;
+  PaymentConfirmationStatus get paymentConfirmationStatus =>
+      PaymentConfirmationStatus.fromDb(paymentStatusDb, hasProof: hasPaymentProof);
+  bool get needsPaymentUpload =>
+      !isDirect &&
+      paymentConfirmationStatus != PaymentConfirmationStatus.confirmed &&
+      paymentConfirmationStatus != PaymentConfirmationStatus.notRequired;
+
   bool get hasBeneficiary => beneficiaryName.isNotEmpty;
 
   bool get isFidyah => type == DonationType.fidyah;
@@ -207,6 +287,20 @@ class Donation {
     String? umkmAvatarUrl,
     String? beneficiaryName,
     String? beneficiaryAvatarUrl,
+    String? courier,
+    int? shippingFee,
+    String? trackingNumber,
+    String? deliveryAddress,
+    String? voucherCode,
+    int? discountAmount,
+    String? currency,
+    String? gatewayRef,
+    String? paymentProofUrl,
+    String? paymentNote,
+    String? paymentStatusDb,
+    String? paymentUploadedAt,
+    String? paymentConfirmedAt,
+    String? paymentRejectionReason,
   }) {
     return Donation(
       id: id,
@@ -242,6 +336,20 @@ class Donation {
       umkmAvatarUrl: umkmAvatarUrl ?? this.umkmAvatarUrl,
       beneficiaryName: beneficiaryName ?? this.beneficiaryName,
       beneficiaryAvatarUrl: beneficiaryAvatarUrl ?? this.beneficiaryAvatarUrl,
+      courier: courier ?? this.courier,
+      shippingFee: shippingFee ?? this.shippingFee,
+      trackingNumber: trackingNumber ?? this.trackingNumber,
+      deliveryAddress: deliveryAddress ?? this.deliveryAddress,
+      voucherCode: voucherCode ?? this.voucherCode,
+      discountAmount: discountAmount ?? this.discountAmount,
+      currency: currency ?? this.currency,
+      gatewayRef: gatewayRef ?? this.gatewayRef,
+      paymentProofUrl: paymentProofUrl ?? this.paymentProofUrl,
+      paymentNote: paymentNote ?? this.paymentNote,
+      paymentStatusDb: paymentStatusDb ?? this.paymentStatusDb,
+      paymentUploadedAt: paymentUploadedAt ?? this.paymentUploadedAt,
+      paymentConfirmedAt: paymentConfirmedAt ?? this.paymentConfirmedAt,
+      paymentRejectionReason: paymentRejectionReason ?? this.paymentRejectionReason,
     );
   }
 }

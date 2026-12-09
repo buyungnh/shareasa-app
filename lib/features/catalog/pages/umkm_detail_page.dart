@@ -9,6 +9,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/social_share_sheet.dart';
 import '../../map/pages/umkm_map_page.dart';
 
 /// DON-04 & PEN-06 — Profil Mitra UMKM (dipakai Donatur & Penerima).
@@ -32,10 +33,28 @@ class UmkmDetailPage extends ConsumerWidget {
     }
     final isBen = viewer == AppRole.beneficiary;
     final foods = data.products.where((p) => p.umkmId == umkm.id && p.isAvailable).toList();
+    final reviews = data.reviewsForUmkm(umkm.id);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
-      appBar: const ShTopBar(title: 'Profil Mitra UMKM', dark: true),
+      appBar: ShTopBar(
+        title: 'Profil Mitra UMKM',
+        dark: true,
+        actions: [
+          ShIconButton(
+            icon: Icons.share_outlined,
+            style: ShIconButtonStyle.glass,
+            iconSize: 18,
+            tooltip: 'Bagikan Profil UMKM',
+            onTap: () => showSocialShareSheet(
+              context,
+              ref,
+              title: umkm.name,
+              description: '${umkm.category} di ${umkm.area} · ${umkm.totalDistributed} porsi tersalurkan melalui Shareasa.',
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [
@@ -159,6 +178,30 @@ class UmkmDetailPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
+                if (reviews.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text('Ulasan Terverifikasi (${reviews.length})', style: AppText.section),
+                  const SizedBox(height: 10),
+                  for (final rev in reviews.take(4)) ...[
+                    ShCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(rev.authorName, style: AppText.bodySm.w700)),
+                              StatusBadge('★ ${rev.rating}', tone: BadgeTone.orange),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(rev.comment, style: AppText.caption.withColor(AppColors.textPrimary)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
               ],
             ),
           ),

@@ -87,9 +87,21 @@ abstract final class DbMap {
     );
   }
 
+  static List<String> _strList(Object? v) {
+    if (v is List) return [for (final e in v) '$e'].where((s) => s.isNotEmpty).toList();
+    return const [];
+  }
+
+  static Map<String, String> _strMap(Object? v) {
+    if (v is Map) return {for (final e in v.entries) '${e.key}': '${e.value}'};
+    return const {};
+  }
+
   // ------------------------------------------------------------ produk
   static FoodProduct product(Map<String, dynamic> r) {
     final category = _s(r['kategori'], 'Nasi Box');
+    final primaryImg = _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']);
+    final gallery = _strList(r['galeri_url']);
     return FoodProduct(
       id: _s(r['id']),
       umkmId: _s(r['umkm_id']),
@@ -106,11 +118,14 @@ abstract final class DbMap {
       expiryTime: _s(r['batas_layak']),
       pickupWindow: _s(r['jam_ambil']),
       description: _s(r['deskripsi']),
-      image: _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']),
+      image: primaryImg,
+      galleryImages: gallery.isEmpty ? [primaryImg] : gallery,
+      videoUrl: _s(r['video_url']),
+      specs: _strMap(r['spesifikasi']),
     );
   }
 
-  /// Kolom yang boleh ditulis UMKM pemilik (RLS `products`).
+  /// Kolom yang boleh ditulis UMKM pemilik / Admin (RLS `products`).
   static Map<String, dynamic> productToDb(FoodProduct p) => {
         'id': p.id,
         'umkm_id': p.umkmId,
@@ -127,6 +142,9 @@ abstract final class DbMap {
         'jam_ambil': p.pickupWindow,
         'deskripsi': p.description,
         'foto_url': p.image.startsWith('http') ? p.image : null,
+        'galeri_url': p.galleryImages,
+        'video_url': p.videoUrl.isEmpty ? null : p.videoUrl,
+        'spesifikasi': p.specs,
       };
 
   // ------------------------------------------------------------ donasi / fidyah
@@ -190,6 +208,20 @@ abstract final class DbMap {
       ratePerDay: _i(r['tarif_per_hari']),
       niat: _s(r['niat']),
       isSimulated: r['status_bayar'] == 'simulasi',
+      courier: _s(r['kurir'], 'Relawan Shareasa'),
+      shippingFee: _i(r['ongkir']),
+      trackingNumber: _s(r['nomor_resi']),
+      deliveryAddress: _s(r['alamat_penerima']),
+      voucherCode: _s(r['kode_voucher']),
+      discountAmount: _i(r['diskon']),
+      currency: _s(r['mata_uang'], 'IDR'),
+      gatewayRef: _s(r['gateway_ref']),
+      paymentProofUrl: _s(r['bukti_bayar_url']),
+      paymentNote: _s(r['catatan_bayar']),
+      paymentStatusDb: _s(r['status_bayar'], 'simulasi'),
+      paymentUploadedAt: _when(r['waktu_unggah_bayar']),
+      paymentConfirmedAt: _when(r['waktu_konfirmasi_bayar']),
+      paymentRejectionReason: _s(r['alasan_tolak_bayar']),
       timeline: [
         for (final s in steps.whereType<Map>())
           TimelineStep(
@@ -287,6 +319,7 @@ abstract final class DbMap {
       AppRole.umkm => umkmName,
       AppRole.beneficiary => beneficiaryName,
       AppRole.donor => donorName,
+      AppRole.admin => 'Admin Shareasa',
     };
     return ChatMessage(
       id: _s(r['id']),
@@ -361,6 +394,115 @@ abstract final class DbMap {
       unreadForBeneficiary: viewerRole == AppRole.beneficiary ? unread : 0,
       lastMessageAt: lastAt,
       messages: sorted,
+    );
+  }
+
+  // ------------------------------------------------------------ voucher, ulasan, retur, komunitas, admin
+  static Voucher voucher(Map<String, dynamic> r) => Voucher(
+        id: _s(r['id']),
+        code: _s(r['kode']).toUpperCase(),
+        title: _s(r['judul']),
+        description: _s(r['deskripsi']),
+        discountType: _s(r['tipe_diskon'], 'fixed'),
+        value: _i(r['nilai']),
+        maxDiscount: _i(r['maks_diskon']),
+        minOrder: _i(r['min_belanja']),
+        quota: _i(r['kuota']),
+        usedCount: _i(r['terpakai']),
+        active: r['aktif'] != false,
+        expiresAt: _when(r['berlaku_hingga']),
+      );
+
+  static Map<String, dynamic> voucherToDb(Voucher v) => {
+        'id': v.id,
+        'kode': v.code.trim().toUpperCase(),
+        'judul': v.title.trim(),
+        'deskripsi': v.description.trim(),
+        'tipe_diskon': v.discountType,
+        'nilai': v.value,
+        'maks_diskon': v.maxDiscount,
+        'min_belanja': v.minOrder,
+        'kuota': v.quota,
+        'aktif': v.active,
+      };
+
+  static ProductReview review(Map<String, dynamic> r) => ProductReview(
+        id: _s(r['id']),
+        productId: _s(r['product_id']),
+        umkmId: _s(r['umkm_id']),
+        userId: _s(r['user_id']),
+        authorName: _s(r['nama_pengulas'], 'Pengguna Shareasa'),
+        rating: _i(r['rating']).clamp(1, 5),
+        comment: _s(r['komentar']),
+        photoUrl: _s(r['foto_url']),
+        verified: r['terverifikasi'] != false,
+        createdAt: _when(r['created_at']),
+      );
+
+  static ReturnRequest returnRequest(Map<String, dynamic> r) => ReturnRequest(
+        id: _s(r['id']),
+        code: _s(r['kode'], _s(r['id'])),
+        orderCode: _s(r['order_kode']),
+        userId: _s(r['user_id']),
+        requesterName: _s(r['nama_pemohon'], 'Pengguna'),
+        reason: _s(r['alasan']),
+        detail: _s(r['detail']),
+        requestedSolution: _s(r['solusi_diminta'], 'Penggantian Paket'),
+        status: _s(r['status'], 'diajukan'),
+        adminNote: _s(r['catatan_admin']),
+        createdAt: _when(r['created_at']),
+      );
+
+  static CommunityPost communityPost(Map<String, dynamic> r) => CommunityPost(
+        id: _s(r['id']),
+        userId: _s(r['user_id']),
+        authorName: _s(r['nama_penulis'], 'Pengguna Shareasa'),
+        authorRole: AppRole.fromDb(_s(r['peran_penulis'])),
+        title: _s(r['judul']),
+        body: _s(r['isi']),
+        tag: _s(r['tag'], 'Cerita Berbagi'),
+        photoUrl: _s(r['foto_url']),
+        likesCount: _i(r['likes_count']),
+        createdAt: _when(r['created_at']),
+      );
+
+  static AdminUserSummary adminUser(Map<String, dynamic> r) => AdminUserSummary(
+        id: _s(r['id']),
+        name: _s(r['nama_lengkap'], 'Tanpa Nama'),
+        email: _s(r['email'], '-'),
+        phone: _s(r['no_hp'], '-'),
+        role: AppRole.fromDb(_s(r['role'])),
+        city: _s(r['kota']),
+        points: _i(r['poin']),
+        verified: _b(r['terverifikasi']),
+        createdAt: _when(r['created_at']),
+      );
+
+  static AdminAnalyticsSummary adminAnalytics(Map<String, dynamic> r) {
+    Map<String, int> intMap(Object? raw) {
+      if (raw is! Map) return const {};
+      return {for (final e in raw.entries) '${e.key}': _i(e.value)};
+    }
+
+    return AdminAnalyticsSummary(
+      trafficViews: _i(r['traffic_views']),
+      uniqueSessions: _i(r['unique_sessions']),
+      productViews: _i(r['product_views']),
+      addToCartCount: _i(r['add_to_cart']),
+      checkoutStarts: _i(r['checkout_starts']),
+      completedOrders: _i(r['completed_orders']),
+      conversionRate: _d(r['conversion_rate']),
+      aov: _i(r['aov']),
+      totalGmv: _i(r['total_gmv']),
+      totalPortions: _i(r['total_portions']),
+      totalUsers: _i(r['total_users']),
+      totalUmkm: _i(r['total_umkm']),
+      totalProducts: _i(r['total_products']),
+      lowStockProducts: _i(r['low_stock_products']),
+      pendingReturns: _i(r['pending_returns']),
+      pendingPayments: _i(r['pending_payments']),
+      ordersByStatus: intMap(r['orders_by_status']),
+      ordersByPayment: intMap(r['orders_by_payment']),
     );
   }
 }

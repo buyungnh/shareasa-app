@@ -54,6 +54,7 @@ class Umkm {
     String? openHours,
     String? phone,
     bool? halal,
+    bool? verified,
     String? description,
     int? totalDistributed,
     double? lat,
@@ -75,7 +76,7 @@ class Umkm {
       totalDistributed: totalDistributed ?? this.totalDistributed,
       openHours: openHours ?? this.openHours,
       phone: phone ?? this.phone,
-      verified: verified,
+      verified: verified ?? this.verified,
       halal: halal ?? this.halal,
       description: description ?? this.description,
       image: image,
@@ -101,6 +102,11 @@ class FoodProduct {
     this.pickupWindow = '',
     this.description = '',
     this.image = 'assets/images/food/food_nasi_ayam.svg',
+    this.galleryImages = const [],
+    this.videoUrl = '',
+    this.specs = const {},
+    this.rating = 4.8,
+    this.reviewCount = 0,
   });
 
   final String id;
@@ -119,6 +125,16 @@ class FoodProduct {
   final String pickupWindow;
   final String description;
   final String image;
+  final List<String> galleryImages;
+  final String videoUrl;
+  final Map<String, String> specs;
+  final double rating;
+  final int reviewCount;
+
+  List<String> get allPhotos {
+    final list = <String>[image, ...galleryImages].where((e) => e.trim().isNotEmpty).toList();
+    return list.toSet().toList();
+  }
 
   /// Progres pendanaan harian 0..1 (bar hijau di kartu donatur).
   double get fundingProgress =>
@@ -143,6 +159,11 @@ class FoodProduct {
     String? pickupWindow,
     String? description,
     String? image,
+    List<String>? galleryImages,
+    String? videoUrl,
+    Map<String, String>? specs,
+    double? rating,
+    int? reviewCount,
   }) {
     return FoodProduct(
       id: id,
@@ -161,6 +182,11 @@ class FoodProduct {
       pickupWindow: pickupWindow ?? this.pickupWindow,
       description: description ?? this.description,
       image: image ?? this.image,
+      galleryImages: galleryImages ?? this.galleryImages,
+      videoUrl: videoUrl ?? this.videoUrl,
+      specs: specs ?? this.specs,
+      rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
     );
   }
 }

@@ -8,6 +8,8 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
+import '../../../shared/widgets/return_request_sheet.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
 
@@ -136,10 +138,18 @@ class DonorHistoryDetailPage extends ConsumerWidget {
                 KvRow(label: 'ID Transaksi', value: d.id),
                 KvRow(label: 'Mitra UMKM', value: d.umkmName),
                 ?targetRecipientKv(context, d.targetRecipientId),
+                if (d.deliveryAddress.isNotEmpty) KvRow(label: 'Alamat Penyaluran', value: d.deliveryAddress),
                 KvRow(label: 'Jumlah Porsi', value: '${d.portions} Porsi'),
+                KvRow(label: 'Kurir', value: d.courier),
+                if (d.trackingNumber.isNotEmpty)
+                  KvRow(label: 'Nomor Resi', value: d.trackingNumber, valueStyle: AppText.bodySm.w700.forest.num),
+                if (d.shippingFee > 0) KvRow(label: 'Ongkir', value: formatRupiah(d.shippingFee)),
+                if (d.discountAmount > 0)
+                  KvRow(label: 'Diskon (${d.voucherCode})', value: '-${formatRupiah(d.discountAmount)}'),
                 if (d.fidyahDays > 0)
                   KvRow(label: 'Hari Fidyah', value: '${d.fidyahDays} Hari × ${d.fidyahPeople > 0 ? d.fidyahPeople : 1} Orang'),
                 KvRow(label: 'Metode Bayar', value: d.paymentMethod),
+                KvRow(label: 'Status Bayar', value: d.paymentConfirmationStatus.label),
                 KvRow(
                   label: 'Total Pembayaran',
                   value: formatRupiah(d.totalAmount),
@@ -151,7 +161,13 @@ class DonorHistoryDetailPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (d.isSimulated) ...[const SizedBox(height: 16), const SimulationNotice()],
+          if (d.isSimulated && !d.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
+          const SizedBox(height: 16),
+          PaymentProofStatusBanner(
+            donation: d,
+            onUpload: () => showUploadPaymentProofSheet(context, ref, d),
+            onPreview: () => showPaymentProofPreview(context, d),
+          ),
           const SizedBox(height: 16),
           if (done) ...[
             ShButton(
@@ -202,6 +218,14 @@ class DonorHistoryDetailPage extends ConsumerWidget {
                 context.push('/donor/donate/new');
               }
             },
+          ),
+          const SizedBox(height: 8),
+          ShButton(
+            label: 'Ajukan Retur / Komplain',
+            icon: Icons.assignment_return_outlined,
+            variant: ShButtonVariant.ghost,
+            block: true,
+            onPressed: () => showReturnRequestSheet(context, orderCode: d.id),
           ),
         ],
       ),

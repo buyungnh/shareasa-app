@@ -116,12 +116,13 @@ void main() {
   });
 
   testWidgets('Semua tab utama setiap peran dapat dibuka tanpa galat', (tester) async {
-    for (final role in AppRole.values) {
+    for (final role in AppRole.publicRoles) {
       final c = await loginAs(tester, role);
       final tabs = switch (role) {
         AppRole.donor => ['home', 'discover', 'fidyah', 'history', 'profile', 'settings'],
         AppRole.umkm => ['home', 'products', 'requests', 'distributions', 'profile', 'availability', 'history', 'settings'],
         AppRole.beneficiary => ['home', 'catalog', 'history', 'profile', 'search', 'filters', 'settings'],
+        AppRole.admin => <String>[],
       };
       for (final t in tabs) {
         await goTo(tester, c, '/${role.path}/$t');

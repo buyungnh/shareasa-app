@@ -39,18 +39,21 @@ String demoAutoReply(String text, Donation? tx) {
       AppRole.umkm => isFidyah ? (AppColors.orange100, AppColors.orange600) : (AppColors.forest700, AppColors.white),
       AppRole.donor => (AppColors.orange100, AppColors.orange600),
       AppRole.beneficiary => (AppColors.sage100, AppColors.forest700),
+      AppRole.admin => (AppColors.forest900, AppColors.orange500),
     };
 
 String _roleLabel(AppRole role) => switch (role) {
       AppRole.umkm => 'Mitra UMKM',
       AppRole.donor => 'Donatur',
       AppRole.beneficiary => 'Penerima',
+      AppRole.admin => 'Admin',
     };
 
 BadgeTone _roleTone(AppRole role) => switch (role) {
       AppRole.umkm => BadgeTone.forest,
       AppRole.donor => BadgeTone.orange,
       AppRole.beneficiary => BadgeTone.info,
+      AppRole.admin => BadgeTone.forest,
     };
 
 /// CHAT-01 — Kotak Chat Transaksi 3 Pihak (Donatur, UMKM, Penerima).
@@ -248,7 +251,7 @@ class _ChatInboxPageState extends ConsumerState<ChatInboxPage> {
 
     final total = chats.length;
     final labels = switch (role) {
-      AppRole.donor => ['Semua ($total)', 'Donasi', 'Fidyah', 'Penerima'],
+      AppRole.donor || AppRole.admin => ['Semua ($total)', 'Donasi', 'Fidyah', 'Penerima'],
       AppRole.umkm => ['Semua ($total)', 'Donatur', 'Penerima'],
       AppRole.beneficiary => ['Semua ($total)', 'UMKM', 'Donatur'],
     };
@@ -267,7 +270,7 @@ class _ChatInboxPageState extends ConsumerState<ChatInboxPage> {
     }
 
     final title = switch (role) {
-      AppRole.donor => 'Chat Mitra UMKM',
+      AppRole.donor || AppRole.admin => 'Chat Mitra UMKM',
       AppRole.umkm => 'Chat Donatur & Penerima',
       AppRole.beneficiary => 'Chat Transaksi',
     };
@@ -568,7 +571,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
           ? ('Kelola', '/umkm/distributions/${req.id}/status')
           : ('Kelola', '/umkm/distributions/${tx?.id ?? widget.txId}/status'),
       AppRole.beneficiary => ('Detail', '/beneficiary/request/${req?.id ?? widget.txId}/status'),
-      AppRole.donor => tx?.status == DonationStatus.completed
+      AppRole.donor || AppRole.admin => tx?.status == DonationStatus.completed
           ? ('Lihat Bukti', '/donor/donation/${tx!.id}/proof')
           : ('Lacak Live', '/donor/donation/${tx?.id ?? widget.txId}/track'),
     };
@@ -595,7 +598,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               'Saya sedang dalam perjalanan menuju lokasi UMKM',
               'Terima kasih banyak atas bantuannya!',
             ],
-      AppRole.donor => channel == ChatChannelType.donorBeneficiary
+      AppRole.donor || AppRole.admin => channel == ChatChannelType.donorBeneficiary
           ? const [
               'Semoga paket makanannya bermanfaat ya!',
               'Apakah paket makanannya sudah diterima dengan baik?',

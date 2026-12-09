@@ -52,6 +52,17 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
   }
 
   bool get _isQris => widget.method.toLowerCase().contains('qris');
+  bool get _isCod => widget.method.toLowerCase().contains('cod');
+  bool get _isEwallet {
+    final l = widget.method.toLowerCase();
+    return l.contains('gopay') || l.contains('ovo') || l.contains('dana') || l.contains('shopeepay');
+  }
+
+  String get _gatewayRef {
+    final code = widget.method.replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase();
+    final prefix = code.length >= 3 ? code.substring(0, 3) : 'SBX';
+    return 'SBX-$prefix-${widget.amount % 9999 + 1000}';
+  }
 
   String get _countdown {
     final m = (_remaining ~/ 60).toString().padLeft(2, '0');
@@ -63,7 +74,7 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
     final lower = widget.method.toLowerCase();
     if (lower.contains('bca')) return '3901 0812 3456 7890';
     if (lower.contains('mandiri')) return '8890 8081 2345 6789';
-    if (lower.contains('gopay')) return '0812-3456-7890';
+    if (lower.contains('gopay') || lower.contains('ovo') || lower.contains('dana')) return '0812-3456-7890';
     return '7001 0812 3456 7890';
   }
 
@@ -93,11 +104,17 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isQris ? 'Pembayaran QRIS' : widget.method,
+                      _isQris
+                          ? 'Pembayaran QRIS (Gateway Sandbox)'
+                          : _isCod
+                              ? 'COD · Bayar di Tempat'
+                              : _isEwallet
+                                  ? '${widget.method} (E-Wallet Sandbox)'
+                                  : '${widget.method} (Gateway Sandbox)',
                       style: AppText.cardTitle,
                     ),
                     Text(
-                      widget.recipientLabel,
+                      '${widget.recipientLabel} · Ref $_gatewayRef',
                       style: AppText.caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -146,7 +163,48 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
           ),
           const SizedBox(height: 16),
 
-          if (_isQris) ...[
+          if (_isCod) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.sage50,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.sage400),
+              ),
+              child: Row(
+                children: [
+                  const IconBox(
+                    icon: Icons.payments_outlined,
+                    bg: AppColors.forest700,
+                    fg: AppColors.white,
+                    size: 40,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('CASH ON DELIVERY (COD)', style: AppText.micro.forest),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Siapkan uang tunai ${formatRupiah(widget.amount)} saat paket dijemput/serah terima dengan kurir atau mitra UMKM.',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const _PaymentSteps(
+              steps: [
+                'Tidak ada pembayaran di muka (saldo tidak terpotong).',
+                'Pesanan langsung diteruskan ke dapur UMKM untuk disiapkan.',
+                'Bayar tunai langsung ke kurir/relawan saat serah terima paket.',
+              ],
+            ),
+          ] else if (_isQris) ...[
             Center(
               child: Container(
                 padding: const EdgeInsets.all(14),

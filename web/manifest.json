@@ -1,11 +1,11 @@
 {
-    "name": "shareasa_app",
-    "short_name": "shareasa_app",
+    "name": "Shareasa — Berbagi Makanan & UMKM Lokal",
+    "short_name": "Shareasa",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#163B2C",
+    "theme_color": "#163B2C",
+    "description": "Platform berbagi makanan, donasi pangan, fidyah online, dan pemberdayaan UMKM kuliner lokal.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

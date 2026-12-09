@@ -93,7 +93,11 @@ Future<void> tapText(WidgetTester tester, String text) async {
 /// Masuk sebagai demo [role] lalu buka beranda peran tersebut.
 Future<ProviderContainer> loginAs(WidgetTester tester, AppRole role) async {
   final c = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
-  c.read(authControllerProvider.notifier).loginDemo(role);
+  if (role == AppRole.admin) {
+    c.read(authControllerProvider.notifier).loginDemoAdmin();
+  } else {
+    c.read(authControllerProvider.notifier).loginDemo(role);
+  }
   c.read(routerProvider).go(role.homeRoute);
   await settle(tester);
   return c;

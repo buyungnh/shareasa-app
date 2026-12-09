@@ -9,7 +9,15 @@ import '../../../shared/state/app_store.dart';
 import '../../directory/pages/directory_pages.dart';
 
 const scheduleOptions = ['Hari Ini, 12.00 WIB', 'Hari Ini, 16.00 WIB', 'Besok, 11.30 WIB', 'Jumat Berkah, 11.00 WIB'];
-const donationPaymentMethods = ['QRIS', 'BCA Virtual Account', 'GoPay', 'Mandiri Virtual Account'];
+const donationPaymentMethods = [
+  'QRIS',
+  'BCA Virtual Account',
+  'GoPay',
+  'OVO',
+  'DANA',
+  'Mandiri Virtual Account',
+  'COD (Bayar di Tempat)',
+];
 
 /// DON-05 — Buat Donasi Makanan. Donatur hanya membeli (sponsor) paket makanan dari
 /// mitra UMKM; pilihan donasi makanan buatan sendiri sengaja tidak disediakan.
@@ -22,25 +30,63 @@ class DonationFormPage extends ConsumerStatefulWidget {
 
 class _DonationFormPageState extends ConsumerState<DonationFormPage> {
   late final TextEditingController _note;
+  late final TextEditingController _address;
+  late final TextEditingController _voucher;
 
   @override
   void initState() {
     super.initState();
-    _note = TextEditingController(text: ref.read(appStoreProvider).donationDraft.note);
+    final d = ref.read(appStoreProvider).donationDraft;
+    final prof = ref.read(appStoreProvider).profileOf(AppRole.donor);
+    _note = TextEditingController(text: d.note);
+    _address = TextEditingController(text: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : prof.address);
+    _voucher = TextEditingController(text: d.voucherCode);
   }
 
   @override
   void dispose() {
     _note.dispose();
+    _address.dispose();
+    _voucher.dispose();
     super.dispose();
   }
 
+  void _applyVoucher(int subtotal, int shipping) {
+    final code = _voucher.text.trim().toUpperCase();
+    final store = ref.read(appStoreProvider.notifier);
+    if (code.isEmpty) {
+      store.updateDonationDraft((d) => d.copyWith(voucherCode: '', discountAmount: 0));
+      return;
+    }
+    final v = ref.read(appStoreProvider).voucherByCode(code);
+    if (v == null) {
+      showShToast(context, 'Voucher "$code" tidak valid atau habis.', ToastType.error);
+      return;
+    }
+    if (subtotal < v.minOrder) {
+      showShToast(context, 'Min. belanja untuk ${v.code} adalah ${formatRupiah(v.minOrder)}.', ToastType.warning);
+      return;
+    }
+    final disc = v.calculateDiscount(subtotal, shipping);
+    store.updateDonationDraft((d) => d.copyWith(voucherCode: v.code, discountAmount: disc));
+    showShToast(context, 'Voucher ${v.code} diterapkan (-${formatRupiah(disc)}).', ToastType.success);
+  }
+
   void _submit(FoodProduct selected) {
+    final d = ref.read(appStoreProvider).donationDraft;
+    final courierOpt = CourierOption.byId(d.courierId);
+    final subtotal = selected.pricePerPortion * d.portions;
+    final v = ref.read(appStoreProvider).voucherByCode(_voucher.text.trim());
+    final discount = v?.calculateDiscount(subtotal, courierOpt.fee) ?? 0;
     ref.read(appStoreProvider.notifier).updateDonationDraft(
           (d) => d.copyWith(
             // Selalu sponsor paket UMKM (draf lama bermode donasi langsung ikut dialihkan).
             mode: DonationMode.umkmSponsor,
             foodId: selected.id,
+            deliveryAddress: _address.text.trim(),
+            shippingFee: courierOpt.fee,
+            voucherCode: v?.code ?? '',
+            discountAmount: discount,
             note: _note.text.trim(),
           ),
         );
@@ -55,7 +101,11 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
     // Paket dari UMKM di kota donatur.
     final foods = data.productsIn(data.profileOf(AppRole.donor).city).where((p) => p.isAvailable).toList();
     final selected = foods.where((f) => f.id == draft.foodId).firstOrNull ?? (foods.isEmpty ? null : foods.first);
-    final total = (selected?.pricePerPortion ?? 0) * draft.portions;
+    final subtotal = (selected?.pricePerPortion ?? 0) * draft.portions;
+    final courierOpt = CourierOption.byId(draft.courierId);
+    final voucher = draft.voucherCode.isEmpty ? null : data.voucherByCode(draft.voucherCode);
+    final discount = voucher?.calculateDiscount(subtotal, courierOpt.fee) ?? 0;
+    final total = (subtotal - discount + courierOpt.fee).clamp(0, 999999999);
     const gap = SizedBox(height: 12);
 
     return Scaffold(
@@ -121,12 +171,75 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
             onChanged: (id) => store.updateDonationDraft((d) => d.copyWith(targetRecipientId: id)),
           ),
           gap,
+          ShTextField(
+            label: 'Alamat Penyaluran / Pengiriman',
+            controller: _address,
+            hint: 'Jalan, Kecamatan, Kota, atau tujuan pengiriman',
+            maxLines: 2,
+            minLines: 2,
+          ),
+          gap,
+          ShDropdown<String>(
+            label: 'Kurir & Ongkos Kirim',
+            value: CourierOption.options.any((c) => c.id == draft.courierId) ? draft.courierId : 'relawan',
+            items: [for (final c in CourierOption.options) c.id],
+            itemLabel: (id) {
+              final c = CourierOption.byId(id);
+              return '${c.name} (${c.eta}) — ${c.fee == 0 ? 'Gratis (Rp 0)' : formatRupiah(c.fee)}';
+            },
+            onChanged: (id) {
+              final c = CourierOption.byId(id);
+              store.updateDonationDraft((d) => d.copyWith(courierId: id, shippingFee: c.fee));
+            },
+          ),
+          gap,
           ShDropdown<String>(
             label: 'Jadwal Penyaluran',
             value: draft.scheduledDate,
             items: scheduleOptions,
             onChanged: (v) => store.updateDonationDraft((d) => d.copyWith(scheduledDate: v)),
           ),
+          gap,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: ShTextField(
+                  label: 'Kode Voucher Promo (Opsional)',
+                  controller: _voucher,
+                  hint: 'Misal: BERBAGI10',
+                ),
+              ),
+              const SizedBox(width: 8),
+              ShButton(
+                label: 'Pakai',
+                variant: ShButtonVariant.secondary,
+                small: true,
+                onPressed: () => _applyVoucher(subtotal, courierOpt.fee),
+              ),
+            ],
+          ),
+          if (data.vouchers.where((v) => v.isAvailable).isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final v in data.vouchers.where((v) => v.isAvailable)) ...[
+                    ShChip(
+                      label: '${v.code} · ${v.badgeText}',
+                      active: draft.voucherCode == v.code,
+                      onTap: () {
+                        _voucher.text = v.code;
+                        _applyVoucher(subtotal, courierOpt.fee);
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+          ],
           gap,
           const ShFieldLabel('Metode Pembayaran (Simulasi)'),
           const SizedBox(height: 8),

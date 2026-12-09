@@ -15,6 +15,13 @@ class DonationDraft {
     this.paymentMethod = 'QRIS',
     this.note = '',
     this.targetRecipientId = '',
+    this.deliveryAddress = '',
+    this.courierId = 'relawan',
+    this.voucherCode = '',
+    this.discountAmount = 0,
+    this.shippingFee = 0,
+    this.paymentProofPath = '',
+    this.paymentNote = '',
   });
 
   final DonationMode mode;
@@ -31,6 +38,13 @@ class DonationDraft {
 
   /// Lembaga tujuan dari direktori Surabaya; `''` = tidak dipilih.
   final String targetRecipientId;
+  final String deliveryAddress;
+  final String courierId;
+  final String voucherCode;
+  final int discountAmount;
+  final int shippingFee;
+  final String paymentProofPath;
+  final String paymentNote;
 
   DonationDraft copyWith({
     DonationMode? mode,
@@ -45,6 +59,13 @@ class DonationDraft {
     String? paymentMethod,
     String? note,
     String? targetRecipientId,
+    String? deliveryAddress,
+    String? courierId,
+    String? voucherCode,
+    int? discountAmount,
+    int? shippingFee,
+    String? paymentProofPath,
+    String? paymentNote,
   }) =>
       DonationDraft(
         mode: mode ?? this.mode,
@@ -59,6 +80,13 @@ class DonationDraft {
         paymentMethod: paymentMethod ?? this.paymentMethod,
         note: note ?? this.note,
         targetRecipientId: targetRecipientId ?? this.targetRecipientId,
+        deliveryAddress: deliveryAddress ?? this.deliveryAddress,
+        courierId: courierId ?? this.courierId,
+        voucherCode: voucherCode ?? this.voucherCode,
+        discountAmount: discountAmount ?? this.discountAmount,
+        shippingFee: shippingFee ?? this.shippingFee,
+        paymentProofPath: paymentProofPath ?? this.paymentProofPath,
+        paymentNote: paymentNote ?? this.paymentNote,
       );
 }
 
@@ -73,6 +101,8 @@ class FidyahDraft {
     this.paymentMethod = 'QRIS',
     this.umkmId = 'umkm-03',
     this.targetRecipientId = '',
+    this.paymentProofPath = '',
+    this.paymentNote = '',
   });
 
   final int days;
@@ -86,6 +116,8 @@ class FidyahDraft {
 
   /// Lembaga tujuan dari direktori Surabaya; `''` = tidak dipilih.
   final String targetRecipientId;
+  final String paymentProofPath;
+  final String paymentNote;
 
   FidyahDraft copyWith({
     int? days,
@@ -97,6 +129,8 @@ class FidyahDraft {
     String? paymentMethod,
     String? umkmId,
     String? targetRecipientId,
+    String? paymentProofPath,
+    String? paymentNote,
   }) =>
       FidyahDraft(
         days: days ?? this.days,
@@ -108,6 +142,8 @@ class FidyahDraft {
         paymentMethod: paymentMethod ?? this.paymentMethod,
         umkmId: umkmId ?? this.umkmId,
         targetRecipientId: targetRecipientId ?? this.targetRecipientId,
+        paymentProofPath: paymentProofPath ?? this.paymentProofPath,
+        paymentNote: paymentNote ?? this.paymentNote,
       );
 }
 
@@ -175,18 +211,56 @@ class BeneficiaryFilters {
 }
 
 class DonorFilters {
-  const DonorFilters({this.query = '', this.category = 'Semua', this.sortBy = 'popular'});
+  const DonorFilters({
+    this.query = '',
+    this.category = 'Semua',
+    this.sortBy = 'popular',
+    this.dietary = 'Semua',
+    this.maxPrice = 0,
+    this.onlyInStock = false,
+    this.viewMode = 'umkm',
+    this.globalCatalog = false,
+  });
 
   final String query;
   final String category;
 
-  /// `popular` | `cheapest` | `nearest`
+  /// `popular` | `price_asc` | `price_desc` | `rating` | `nearest`
   final String sortBy;
+  final String dietary;
+  final int maxPrice;
+  final bool onlyInStock;
 
-  DonorFilters copyWith({String? query, String? category, String? sortBy}) => DonorFilters(
+  /// `umkm` | `products`
+  final String viewMode;
+  final bool globalCatalog;
+
+  int get activeFilterCount =>
+      (category != 'Semua' ? 1 : 0) +
+      (dietary != 'Semua' ? 1 : 0) +
+      (maxPrice > 0 ? 1 : 0) +
+      (onlyInStock ? 1 : 0) +
+      (globalCatalog ? 1 : 0);
+
+  DonorFilters copyWith({
+    String? query,
+    String? category,
+    String? sortBy,
+    String? dietary,
+    int? maxPrice,
+    bool? onlyInStock,
+    String? viewMode,
+    bool? globalCatalog,
+  }) =>
+      DonorFilters(
         query: query ?? this.query,
         category: category ?? this.category,
         sortBy: sortBy ?? this.sortBy,
+        dietary: dietary ?? this.dietary,
+        maxPrice: maxPrice ?? this.maxPrice,
+        onlyInStock: onlyInStock ?? this.onlyInStock,
+        viewMode: viewMode ?? this.viewMode,
+        globalCatalog: globalCatalog ?? this.globalCatalog,
       );
 }
 
@@ -196,23 +270,27 @@ class AppSettings {
     this.donationUpdates = true,
     this.nearbyFoodAlerts = true,
     this.compactCards = false,
+    this.currency = 'IDR',
   });
 
   final bool pushNotifications;
   final bool donationUpdates;
   final bool nearbyFoodAlerts;
   final bool compactCards;
+  final String currency;
 
   AppSettings copyWith({
     bool? pushNotifications,
     bool? donationUpdates,
     bool? nearbyFoodAlerts,
     bool? compactCards,
+    String? currency,
   }) =>
       AppSettings(
         pushNotifications: pushNotifications ?? this.pushNotifications,
         donationUpdates: donationUpdates ?? this.donationUpdates,
         nearbyFoodAlerts: nearbyFoodAlerts ?? this.nearbyFoodAlerts,
         compactCards: compactCards ?? this.compactCards,
+        currency: currency ?? this.currency,
       );
 }

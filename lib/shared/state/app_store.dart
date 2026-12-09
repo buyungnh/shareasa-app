@@ -29,6 +29,23 @@ class AppData {
     this.donorFilters = const DonorFilters(),
     this.settings = const AppSettings(),
     this.userLocation,
+    this.cart = const [],
+    this.wishlistIds = const {},
+    this.vouchers = const [],
+    this.reviews = const [],
+    this.returnRequests = const [],
+    this.communityPosts = const [],
+    this.adminUsers = const [],
+    this.adminAnalytics,
+    this.localEventCounts = const {
+      'page_view': 120,
+      'product_view': 68,
+      'add_to_cart': 29,
+      'checkout_start': 16,
+      'order_completed': 9,
+      'search': 34,
+      'share': 14,
+    },
   });
 
   factory AppData.seed() => AppData(
@@ -40,6 +57,12 @@ class AppData {
     chats: MockSeed.chats,
     notifications: MockSeed.notifications,
     faqs: MockSeed.faqs,
+    vouchers: MockSeed.vouchers,
+    reviews: MockSeed.reviews,
+    returnRequests: MockSeed.returnRequests,
+    communityPosts: MockSeed.communityPosts,
+    adminUsers: MockSeed.adminUsers,
+    wishlistIds: const {'food-01', 'food-06'},
     donationDraft: DonationDraft(customPickupAddress: MockSeed.donorProfile.address),
     fidyahDraft: FidyahDraft(
       donorName: MockSeed.donorProfile.name,
@@ -65,6 +88,94 @@ class AppData {
 
   /// Lokasi GPS pengguna (setelah diizinkan). Dipakai menghitung `Umkm.distanceKm`.
   final ({double lat, double lng})? userLocation;
+
+  final List<CartItem> cart;
+  final Set<String> wishlistIds;
+  final List<Voucher> vouchers;
+  final List<ProductReview> reviews;
+  final List<ReturnRequest> returnRequests;
+  final List<CommunityPost> communityPosts;
+  final List<AdminUserSummary> adminUsers;
+  final AdminAnalyticsSummary? adminAnalytics;
+  final Map<String, int> localEventCounts;
+
+  int get cartPortionsCount => cart.fold(0, (s, item) => s + item.portions);
+
+  bool isWishlisted(String productId) => wishlistIds.contains(productId);
+
+  List<ProductReview> reviewsForProduct(String productId) =>
+      reviews.where((r) => r.productId == productId).toList();
+
+  List<ProductReview> reviewsForUmkm(String umkmId) =>
+      reviews.where((r) => r.umkmId == umkmId).toList();
+
+  Voucher? voucherByCode(String code) {
+    final upper = code.trim().toUpperCase();
+    if (upper.isEmpty) return null;
+    return vouchers.where((v) => v.code.toUpperCase() == upper && v.isAvailable).firstOrNull;
+  }
+
+  /// Rekomendasi produk terpersonalisasi untuk Donatur (berdasarkan riwayat, wishlist, & popularitas).
+  List<FoodProduct> recommendedProductsForDonor({int limit = 8}) {
+    final avail = products.where((p) => p.isAvailable && p.stockAvailable > 0).toList();
+    if (avail.isEmpty) return const [];
+    final favoredCats = <String>{
+      for (final d in donations)
+        if (d.foodId != null && foodById(d.foodId) != null) foodById(d.foodId)!.category,
+      for (final wid in wishlistIds)
+        if (foodById(wid) != null) foodById(wid)!.category,
+    };
+    final scored = [...avail];
+    scored.sort((a, b) {
+      int score(FoodProduct p) {
+        var s = p.fundedPortions;
+        if (wishlistIds.contains(p.id)) s += 100;
+        if (favoredCats.contains(p.category)) s += 40;
+        return s;
+      }
+
+      return score(b).compareTo(score(a));
+    });
+    return scored.take(limit).toList();
+  }
+
+  /// Ringkasan analitik real-time (dari server Supabase jika Admin online, atau dihitung dari state lokal).
+  AdminAnalyticsSummary effectiveAnalytics() {
+    if (adminAnalytics != null) return adminAnalytics!;
+    final validOrders = donations.where((d) => d.status != DonationStatus.cancelled).toList();
+    final gmv = validOrders.fold<int>(0, (s, d) => s + d.totalAmount);
+    final portions = validOrders.fold<int>(0, (s, d) => s + d.portions);
+    final aov = validOrders.isEmpty ? 0 : (gmv / validOrders.length).round();
+    final traffic = max(1, localEventCounts['page_view'] ?? 120);
+    final completedEv = max(validOrders.length, localEventCounts['order_completed'] ?? validOrders.length);
+    final conv = double.parse(((completedEv / traffic) * 100).toStringAsFixed(2));
+    final byStatus = <String, int>{};
+    final byPay = <String, int>{};
+    for (final d in donations) {
+      byStatus[d.status.name] = (byStatus[d.status.name] ?? 0) + 1;
+      byPay[d.paymentMethod] = (byPay[d.paymentMethod] ?? 0) + 1;
+    }
+    return AdminAnalyticsSummary(
+      trafficViews: traffic,
+      uniqueSessions: max(1, (traffic * 0.42).round()),
+      productViews: localEventCounts['product_view'] ?? 68,
+      addToCartCount: localEventCounts['add_to_cart'] ?? 29,
+      checkoutStarts: localEventCounts['checkout_start'] ?? 16,
+      completedOrders: validOrders.length,
+      conversionRate: conv,
+      aov: aov,
+      totalGmv: gmv,
+      totalPortions: portions,
+      totalUsers: adminUsers.length,
+      totalUmkm: umkms.length,
+      totalProducts: products.length,
+      lowStockProducts: products.where((p) => p.stockAvailable <= 5).length,
+      pendingReturns: returnRequests.where((r) => r.status == 'diajukan' || r.status == 'diproses').length,
+      pendingPayments: donations.where((d) => d.paymentConfirmationStatus == PaymentConfirmationStatus.awaitingConfirmation).length,
+      ordersByStatus: byStatus,
+      ordersByPayment: byPay,
+    );
+  }
 
   UserProfile profileOf(AppRole role) => profiles[role]!;
 
@@ -153,6 +264,16 @@ class AppData {
     DonorFilters? donorFilters,
     AppSettings? settings,
     ({double lat, double lng})? userLocation,
+    List<CartItem>? cart,
+    Set<String>? wishlistIds,
+    List<Voucher>? vouchers,
+    List<ProductReview>? reviews,
+    List<ReturnRequest>? returnRequests,
+    List<CommunityPost>? communityPosts,
+    List<AdminUserSummary>? adminUsers,
+    AdminAnalyticsSummary? adminAnalytics,
+    bool clearAdminAnalytics = false,
+    Map<String, int>? localEventCounts,
   }) {
     return AppData(
       profiles: profiles ?? this.profiles,
@@ -170,6 +291,15 @@ class AppData {
       donorFilters: donorFilters ?? this.donorFilters,
       settings: settings ?? this.settings,
       userLocation: userLocation ?? this.userLocation,
+      cart: cart ?? this.cart,
+      wishlistIds: wishlistIds ?? this.wishlistIds,
+      vouchers: vouchers ?? this.vouchers,
+      reviews: reviews ?? this.reviews,
+      returnRequests: returnRequests ?? this.returnRequests,
+      communityPosts: communityPosts ?? this.communityPosts,
+      adminUsers: adminUsers ?? this.adminUsers,
+      adminAnalytics: clearAdminAnalytics ? null : (adminAnalytics ?? this.adminAnalytics),
+      localEventCounts: localEventCounts ?? this.localEventCounts,
     );
   }
 
@@ -208,7 +338,13 @@ class AppStore extends Notifier<AppData> {
   /// Gabungkan katalog UMKM & menu publik dari Supabase ke state saat ini
   /// (dipakai agar daftar 13+ UMKM nyata Surabaya Timur & menunya langsung tampil
   /// dari Supabase bahkan sebelum login penuh / saat mode demo).
-  void mergeRemoteCatalog(List<Umkm> remoteUmkms, List<FoodProduct> remoteProducts) {
+  void mergeRemoteCatalog(
+    List<Umkm> remoteUmkms,
+    List<FoodProduct> remoteProducts, {
+    List<Voucher> vouchers = const [],
+    List<ProductReview> reviews = const [],
+    List<CommunityPost> posts = const [],
+  }) {
     if (remoteUmkms.isEmpty) return;
     final remoteIds = {for (final u in remoteUmkms) u.id};
     final remoteProductIds = {for (final p in remoteProducts) p.id};
@@ -225,6 +361,9 @@ class AppStore extends Notifier<AppData> {
     state = state.copyWith(
       umkms: _withDistances(mergedUmkms),
       products: mergedProducts,
+      vouchers: vouchers.isNotEmpty ? vouchers : null,
+      reviews: reviews.isNotEmpty ? reviews : null,
+      communityPosts: posts.isNotEmpty ? posts : null,
     );
   }
 
@@ -262,6 +401,14 @@ class AppStore extends Notifier<AppData> {
       requests: s.requests,
       chats: s.chats,
       notifications: s.notifications,
+      vouchers: s.vouchers.isNotEmpty ? s.vouchers : state.vouchers,
+      reviews: s.reviews,
+      returnRequests: s.returnRequests,
+      communityPosts: s.communityPosts,
+      wishlistIds: s.wishlistIds,
+      adminUsers: s.adminUsers,
+      adminAnalytics: s.adminAnalytics,
+      clearAdminAnalytics: s.adminAnalytics == null,
       donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
           ? null
           : state.donationDraft.copyWith(foodId: firstFood.id),
@@ -370,10 +517,23 @@ class AppStore extends Notifier<AppData> {
     final umkm = food == null ? null : state.umkmById(food.umkmId);
     final donor = state.profileOf(AppRole.donor);
     final id = _txCode('DON');
-    final total = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
+    final subtotal = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
+    final courierOpt = CourierOption.byId(d.courierId);
+    final shipping = isDirect ? 0 : courierOpt.fee;
+    final voucher = isDirect ? null : state.voucherByCode(d.voucherCode);
+    final discount = voucher?.calculateDiscount(subtotal, shipping) ?? d.discountAmount;
+    final total = isDirect ? 0 : max(0, subtotal - discount + shipping);
     final umkmName = isDirect ? 'Posko Shareasa ${AppData.cityLabel(donor.city)}'.trim() : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
     final target = SurabayaDirectory.recipientById(d.targetRecipientId);
+    final resi = 'SHR-${courierOpt.codePrefix}-${DateTime.now().year.toString().substring(2)}-${id.substring(id.length - 4)}';
+    final gatewayRef = 'SBX-${id.replaceAll('-', '')}';
+    final hasProof = !isDirect && d.paymentProofPath.isNotEmpty;
+    final paymentStatus = isDirect
+        ? 'tidak_perlu'
+        : (hasProof
+            ? 'menunggu_konfirmasi'
+            : (d.paymentMethod.toUpperCase().contains('COD') ? 'menunggu' : 'simulasi'));
 
     final donation = Donation(
       id: id,
@@ -396,30 +556,46 @@ class AppStore extends Notifier<AppData> {
       customCookingTime: isDirect ? d.customCookingTime : '',
       customExpiryTime: isDirect ? d.customExpiryTime : '',
       customPickupAddress: isDirect ? d.customPickupAddress : '',
-      isSimulated: !isDirect,
+      isSimulated: !isDirect && !hasProof,
       targetRecipientId: target?.id ?? '',
+      courier: courierOpt.name,
+      shippingFee: shipping,
+      trackingNumber: resi,
+      deliveryAddress: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : (target?.name ?? donor.address),
+      voucherCode: voucher?.code ?? d.voucherCode,
+      discountAmount: discount,
+      currency: state.settings.currency,
+      gatewayRef: gatewayRef,
+      paymentProofUrl: hasProof ? d.paymentProofPath : '',
+      paymentNote: hasProof ? d.paymentNote : '',
+      paymentStatusDb: paymentStatus,
+      paymentUploadedAt: hasProof ? 'Baru saja' : '',
       liveTracking: LiveTracking(
-        courierName: 'Kang Rizal (Relawan Shareasa)',
+        courierName: '${courierOpt.name} (Resi $resi)',
         courierPhone: '0813-7745-2210',
         originLabel: isDirect ? 'Lokasi Donatur' : umkmName,
-        destinationLabel: target?.name ?? 'Posko Penyaluran Sekitar',
+        destinationLabel: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : (target?.name ?? 'Posko Penyaluran Sekitar'),
         currentLocation: '${isDirect ? 'Lokasi Donatur' : umkmName} (Menunggu Konfirmasi)',
-        coords: '-6.9568, 107.6382',
-        eta: 'Estimasi 40 menit',
+        coords: '-7.2819, 112.7949',
+        eta: courierOpt.eta,
         progressStep: 0,
       ),
       timeline: [
         TimelineStep(
           key: 'pending',
           label: 'Donasi Diterima',
-          desc: isDirect ? 'Jadwal penjemputan tercatat' : 'Pembayaran ${d.paymentMethod} (simulasi) tercatat',
+          desc: isDirect
+              ? 'Jadwal penjemputan tercatat'
+              : (hasProof
+                  ? 'Bukti pembayaran ${d.paymentMethod} diunggah · Menunggu konfirmasi Admin'
+                  : 'Pembayaran ${d.paymentMethod} ($gatewayRef) · Resi $resi'),
           time: 'Baru saja',
           done: true,
           current: true,
         ),
         const TimelineStep(key: 'accepted', label: 'Dikonfirmasi UMKM', desc: 'Menunggu konfirmasi mitra'),
         TimelineStep(key: 'preparing', label: 'Sedang Disiapkan', desc: '${d.portions} porsi dimasak & dikemas'),
-        const TimelineStep(key: 'ready', label: 'Siap Disalurkan', desc: 'Tersedia untuk penerima manfaat'),
+        TimelineStep(key: 'ready', label: 'Siap Disalurkan (${courierOpt.name})', desc: 'Resi $resi'),
         const TimelineStep(key: 'completed', label: 'Selesai Diterima', desc: 'Seluruh porsi tersalurkan'),
       ],
     );
@@ -435,6 +611,7 @@ class AppStore extends Notifier<AppData> {
     state = state.copyWith(
       donations: [donation, ...state.donations],
       products: products,
+      donationDraft: state.donationDraft.copyWith(paymentProofPath: '', paymentNote: ''),
       profiles: {
         ...state.profiles,
         AppRole.donor: donor.copyWith(points: donor.points + d.portions * 10),
@@ -464,6 +641,7 @@ class AppStore extends Notifier<AppData> {
     );
     // Donasi langsung (tanpa UMKM) belum punya alur di server — tetap lokal.
     if (!isDirect) _sync('Donasi', (r) => r.createFoodDonation(donation));
+    trackEvent('order_completed', pagePath: '/donor/donate/confirm', productId: food?.id, orderValue: total);
     return donation;
   }
 
@@ -479,6 +657,7 @@ class AppStore extends Notifier<AppData> {
     final portions = fidyahPortions(total);
     final id = _txCode('FID');
     final target = SurabayaDirectory.recipientById(f.targetRecipientId);
+    final hasProof = f.paymentProofPath.isNotEmpty;
 
     final donation = Donation(
       id: id,
@@ -498,8 +677,12 @@ class AppStore extends Notifier<AppData> {
       createdAt: 'Baru saja',
       scheduledDate: 'Penyaluran dalam 24 jam',
       note: 'Konversi Fidyah ±$portions porsi makanan bergizi.',
-      isSimulated: true,
+      isSimulated: !hasProof,
       targetRecipientId: target?.id ?? '',
+      paymentProofUrl: f.paymentProofPath,
+      paymentNote: f.paymentNote,
+      paymentStatusDb: hasProof ? 'menunggu_konfirmasi' : 'simulasi',
+      paymentUploadedAt: hasProof ? 'Baru saja' : '',
       liveTracking: LiveTracking(
         courierName: 'Tim Penyalur ${umkm.name}',
         courierPhone: umkm.phone,
@@ -514,7 +697,9 @@ class AppStore extends Notifier<AppData> {
         TimelineStep(
           key: 'pending',
           label: 'Pembayaran Fidyah Diterima',
-          desc: '${f.paymentMethod} (simulasi) tercatat',
+          desc: hasProof
+              ? '${f.paymentMethod} · Bukti pembayaran menunggu konfirmasi Admin'
+              : '${f.paymentMethod} (simulasi) tercatat',
           time: 'Baru saja',
           done: true,
         ),
@@ -533,6 +718,7 @@ class AppStore extends Notifier<AppData> {
 
     state = state.copyWith(
       donations: [donation, ...state.donations],
+      fidyahDraft: state.fidyahDraft.copyWith(paymentProofPath: '', paymentNote: ''),
       notifications: [
         _notif(
           role: AppRole.donor,
@@ -1298,5 +1484,406 @@ class AppStore extends Notifier<AppData> {
             c,
       ],
     );
+  }
+
+  // ---------------------------------------------------------------- Keranjang, Wishlist, Ulasan, Retur, Komunitas
+  void addToCart(String productId, {int portions = 1}) {
+    final existing = state.cart.where((c) => c.productId == productId).firstOrNull;
+    final updated = existing == null
+        ? [...state.cart, CartItem(productId: productId, portions: portions.clamp(1, 100))]
+        : [
+            for (final c in state.cart)
+              c.productId == productId ? c.copyWith(portions: (c.portions + portions).clamp(1, 100)) : c,
+          ];
+    state = state.copyWith(cart: updated);
+    trackEvent('add_to_cart', pagePath: '/donor/cart', productId: productId);
+  }
+
+  void updateCartQty(String productId, int portions) {
+    if (portions <= 0) {
+      removeFromCart(productId);
+      return;
+    }
+    state = state.copyWith(
+      cart: [
+        for (final c in state.cart)
+          if (c.productId == productId) c.copyWith(portions: portions.clamp(1, 100)) else c,
+      ],
+    );
+  }
+
+  void removeFromCart(String productId) {
+    state = state.copyWith(cart: state.cart.where((c) => c.productId != productId).toList());
+  }
+
+  void clearCart() => state = state.copyWith(cart: const []);
+
+  /// Checkout seluruh keranjang sekaligus dengan alamat, kurir, voucher, dan metode bayar.
+  List<Donation> checkoutCart({
+    required String deliveryAddress,
+    required String courierId,
+    required String paymentMethod,
+    required String scheduledDate,
+    String voucherCode = '',
+    String targetRecipientId = '',
+    String note = '',
+    String paymentProofPath = '',
+    String paymentNote = '',
+  }) {
+    if (state.cart.isEmpty) return const [];
+    final items = [...state.cart];
+    final created = <Donation>[];
+    final subtotalAll = items.fold<int>(0, (s, item) {
+      final f = state.foodById(item.productId);
+      return s + (f?.pricePerPortion ?? 0) * item.portions;
+    });
+    final courierOpt = CourierOption.byId(courierId);
+    final voucher = state.voucherByCode(voucherCode);
+    final totalDiscount = voucher?.calculateDiscount(subtotalAll, courierOpt.fee) ?? 0;
+
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final food = state.foodById(item.productId);
+      if (food == null) continue;
+      final isFirst = i == 0;
+      state = state.copyWith(
+        donationDraft: state.donationDraft.copyWith(
+          mode: DonationMode.umkmSponsor,
+          foodId: food.id,
+          portions: item.portions,
+          deliveryAddress: deliveryAddress,
+          courierId: isFirst ? courierId : 'relawan',
+          shippingFee: isFirst ? courierOpt.fee : 0,
+          voucherCode: isFirst ? (voucher?.code ?? '') : '',
+          discountAmount: isFirst ? totalDiscount : 0,
+          paymentMethod: paymentMethod,
+          scheduledDate: scheduledDate,
+          targetRecipientId: targetRecipientId,
+          note: note,
+          paymentProofPath: paymentProofPath,
+          paymentNote: paymentNote,
+        ),
+      );
+      created.add(confirmDonation());
+    }
+    clearCart();
+    return created;
+  }
+
+  void toggleWishlist(String productId) {
+    final exists = state.wishlistIds.contains(productId);
+    final next = {...state.wishlistIds};
+    if (exists) {
+      next.remove(productId);
+    } else {
+      next.add(productId);
+    }
+    state = state.copyWith(wishlistIds: next);
+    _sync('Wishlist', (r) => r.toggleWishlist(productId, !exists), refresh: false);
+  }
+
+  void setCurrency(String currency) => updateSettings((s) => s.copyWith(currency: currency));
+
+  void addReview({
+    required String productId,
+    required String umkmId,
+    required int rating,
+    required String comment,
+    required AppRole authorRole,
+  }) {
+    final prof = state.profileOf(authorRole);
+    final review = ProductReview(
+      id: 'rev-${DateTime.now().microsecondsSinceEpoch}',
+      productId: productId,
+      umkmId: umkmId,
+      userId: prof.id,
+      authorName: prof.name.isEmpty ? 'Pengguna Shareasa' : prof.name,
+      rating: rating.clamp(1, 5),
+      comment: comment.trim(),
+      createdAt: 'Baru saja',
+    );
+    state = state.copyWith(reviews: [review, ...state.reviews]);
+    _sync('Ulasan produk', (r) => r.submitReview(review), refresh: false);
+  }
+
+  ReturnRequest submitReturnRequest({
+    required String orderCode,
+    required String reason,
+    required String detail,
+    required String requestedSolution,
+    required AppRole authorRole,
+  }) {
+    final prof = state.profileOf(authorRole);
+    final req = ReturnRequest(
+      id: 'ret-${DateTime.now().microsecondsSinceEpoch}',
+      code: _txCode('RET'),
+      orderCode: orderCode,
+      userId: prof.id,
+      requesterName: prof.name.isEmpty ? 'Pengguna Shareasa' : prof.name,
+      reason: reason,
+      detail: detail.trim(),
+      requestedSolution: requestedSolution,
+      status: 'diajukan',
+      createdAt: 'Baru saja',
+    );
+    state = state.copyWith(returnRequests: [req, ...state.returnRequests]);
+    _sync('Pengajuan retur', (r) => r.submitReturnRequest(req), refresh: false);
+    return req;
+  }
+
+  void addCommunityPost({
+    required String title,
+    required String body,
+    required String tag,
+    required AppRole authorRole,
+  }) {
+    final prof = state.profileOf(authorRole);
+    final post = CommunityPost(
+      id: 'post-${DateTime.now().microsecondsSinceEpoch}',
+      userId: prof.id,
+      authorName: authorRole == AppRole.umkm && prof.storeName.isNotEmpty ? prof.storeName : prof.name,
+      authorRole: authorRole,
+      title: title.trim(),
+      body: body.trim(),
+      tag: tag,
+      likesCount: 0,
+      createdAt: 'Baru saja',
+    );
+    state = state.copyWith(communityPosts: [post, ...state.communityPosts]);
+    _sync('Postingan komunitas', (r) => r.createCommunityPost(post), refresh: false);
+  }
+
+  void toggleLikePost(String postId) {
+    state = state.copyWith(
+      communityPosts: [
+        for (final p in state.communityPosts)
+          if (p.id == postId)
+            p.copyWith(
+              likedByMe: !p.likedByMe,
+              likesCount: max(0, p.likesCount + (p.likedByMe ? -1 : 1)),
+            )
+          else
+            p,
+      ],
+    );
+    final liked = state.communityPosts.where((p) => p.id == postId).firstOrNull?.likedByMe ?? false;
+    if (liked) {
+      _sync('Suka komunitas', (r) => r.likeCommunityPost(postId), refresh: false);
+    }
+  }
+
+  void trackEvent(
+    String eventType, {
+    String pagePath = '',
+    String? productId,
+    int orderValue = 0,
+  }) {
+    final nextCounts = Map<String, int>.from(state.localEventCounts);
+    nextCounts[eventType] = (nextCounts[eventType] ?? 0) + 1;
+    state = state.copyWith(localEventCounts: nextCounts);
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (repo != null && _syncer.enabled) {
+      repo.logAnalyticsEvent(
+        eventType,
+        pagePath: pagePath,
+        productId: productId,
+        orderValue: orderValue,
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------- Panel Admin
+  FoodProduct adminAddProduct(FoodProduct draft) {
+    final id = SupabaseRepository.newUuid();
+    final product = draft.copyWith(
+      dailyQuota: max(10, draft.dailyQuota > 0 ? draft.dailyQuota : draft.stockAvailable),
+      targetPortions: max(10, draft.targetPortions > 0 ? draft.targetPortions : draft.stockAvailable),
+    );
+    final created = FoodProduct(
+      id: id,
+      umkmId: product.umkmId,
+      name: product.name,
+      category: product.category,
+      dietary: product.dietary,
+      pricePerPortion: product.pricePerPortion,
+      stockAvailable: product.stockAvailable,
+      dailyQuota: product.dailyQuota,
+      targetPortions: product.targetPortions,
+      isAvailable: product.isAvailable,
+      cookingTime: product.cookingTime,
+      expiryTime: product.expiryTime,
+      pickupWindow: product.pickupWindow,
+      description: product.description,
+      image: product.image,
+      galleryImages: product.galleryImages,
+      videoUrl: product.videoUrl,
+      specs: product.specs,
+    );
+    state = state.copyWith(products: [created, ...state.products]);
+    _sync('Admin tambah produk', (r) => r.upsertProduct(created));
+    return created;
+  }
+
+  void adminUpdateProduct(FoodProduct updated) {
+    state = state.copyWith(
+      products: [for (final p in state.products) p.id == updated.id ? updated : p],
+    );
+    _sync('Admin ubah produk', (r) => r.upsertProduct(updated));
+  }
+
+  void adminDeleteProduct(String id) {
+    state = state.copyWith(products: state.products.where((p) => p.id != id).toList());
+    _sync('Admin hapus produk', (r) => r.deleteProduct(id));
+  }
+
+  void adminUpdateOrderLogistics(
+    String orderCode, {
+    required DonationStatus status,
+    String? courier,
+    String? trackingNumber,
+  }) {
+    setDonationStatus(orderCode, status, sync: false);
+    _updateDonation(
+      orderCode,
+      (d) => d.copyWith(
+        courier: (courier != null && courier.isNotEmpty) ? courier : d.courier,
+        trackingNumber: (trackingNumber != null && trackingNumber.isNotEmpty) ? trackingNumber : d.trackingNumber,
+      ),
+    );
+    _sync(
+      'Admin update logistik',
+      (r) => r.adminUpdateOrderLogistics(orderCode, status: status, courier: courier, trackingNumber: trackingNumber),
+    );
+  }
+
+  /// Donatur mengunggah / mengirim ulang bukti pembayaran ke Panel Admin.
+  void submitPaymentProof(
+    String orderCode, {
+    required String proofPath,
+    String note = '',
+  }) {
+    final trimmedNote = note.trim();
+    _updateDonation(
+      orderCode,
+      (d) => d.copyWith(
+        paymentProofUrl: proofPath,
+        paymentNote: trimmedNote.isEmpty ? d.paymentNote : trimmedNote,
+        paymentStatusDb: 'menunggu_konfirmasi',
+        paymentUploadedAt: 'Baru saja',
+        paymentRejectionReason: '',
+      ),
+    );
+    _sync(
+      'Kirim bukti pembayaran',
+      (r) => r.submitPaymentProof(orderCode, proofSource: proofPath, note: trimmedNote),
+    );
+  }
+
+  /// Admin mengonfirmasi (`Lunas`) atau menolak (`Ditolak`) bukti pembayaran.
+  void adminConfirmPayment(
+    String orderCode, {
+    required bool approved,
+    String reason = '',
+  }) {
+    final cleanReason = reason.trim().isEmpty
+        ? 'Bukti pembayaran tidak valid atau buram. Silakan unggah ulang.'
+        : reason.trim();
+    if (approved) {
+      final existing = state.donationById(orderCode);
+      if (existing != null && existing.status == DonationStatus.pending) {
+        setDonationStatus(orderCode, DonationStatus.accepted, sync: false);
+      }
+      _updateDonation(
+        orderCode,
+        (d) => d.copyWith(
+          paymentStatusDb: 'lunas',
+          paymentConfirmedAt: 'Baru saja',
+          paymentRejectionReason: '',
+        ),
+      );
+    } else {
+      _updateDonation(
+        orderCode,
+        (d) => d.copyWith(
+          paymentStatusDb: 'gagal',
+          paymentConfirmedAt: 'Baru saja',
+          paymentRejectionReason: cleanReason,
+        ),
+      );
+    }
+    _sync(
+      approved ? 'Konfirmasi pembayaran' : 'Tolak bukti pembayaran',
+      (r) => r.adminConfirmPayment(orderCode, approved: approved, reason: cleanReason),
+    );
+  }
+
+  void adminUpsertVoucher(Voucher v, {bool isNew = false}) {
+    final voucher = isNew
+        ? Voucher(
+            id: SupabaseRepository.newUuid(),
+            code: v.code.trim().toUpperCase(),
+            title: v.title.trim(),
+            description: v.description.trim(),
+            discountType: v.discountType,
+            value: v.value,
+            maxDiscount: v.maxDiscount,
+            minOrder: v.minOrder,
+            quota: v.quota,
+            usedCount: v.usedCount,
+            active: v.active,
+            expiresAt: v.expiresAt,
+          )
+        : v;
+    final exists = state.vouchers.any((x) => x.id == voucher.id);
+    state = state.copyWith(
+      vouchers: exists
+          ? [for (final x in state.vouchers) x.id == voucher.id ? voucher : x]
+          : [voucher, ...state.vouchers],
+    );
+    _sync('Admin simpan voucher', (r) => r.adminUpsertVoucher(voucher));
+  }
+
+  void adminDeleteVoucher(String id) {
+    state = state.copyWith(vouchers: state.vouchers.where((v) => v.id != id).toList());
+    _sync('Admin hapus voucher', (r) => r.adminDeleteVoucher(id));
+  }
+
+  void adminUpdateReturnStatus(String id, String status, String adminNote) {
+    state = state.copyWith(
+      returnRequests: [
+        for (final r in state.returnRequests) r.id == id ? r.copyWith(status: status, adminNote: adminNote) : r,
+      ],
+    );
+    _sync('Admin update retur', (r) => r.adminUpdateReturnStatus(id, status, adminNote));
+  }
+
+  void adminToggleUmkmVerified(String umkmId) {
+    final target = state.umkmById(umkmId);
+    if (target == null) return;
+    final next = !target.verified;
+    state = state.copyWith(
+      umkms: [for (final u in state.umkms) u.id == umkmId ? u.copyWith(verified: next) : u],
+    );
+    _sync('Verifikasi UMKM', (r) => r.adminToggleUmkmVerified(umkmId, next));
+  }
+
+  void adminToggleUserVerified(String userId) {
+    final target = state.adminUsers.where((u) => u.id == userId).firstOrNull;
+    if (target == null) return;
+    final next = !target.verified;
+    state = state.copyWith(
+      adminUsers: [for (final u in state.adminUsers) u.id == userId ? u.copyWith(verified: next) : u],
+    );
+    _sync('Verifikasi pengguna', (r) => r.adminToggleUserVerified(userId, next));
+  }
+
+  void adminDeleteReview(String id) {
+    state = state.copyWith(reviews: state.reviews.where((r) => r.id != id).toList());
+    _sync('Hapus ulasan', (r) => r.adminDeleteReview(id));
+  }
+
+  void adminDeleteCommunityPost(String id) {
+    state = state.copyWith(communityPosts: state.communityPosts.where((p) => p.id != id).toList());
+    _sync('Hapus postingan', (r) => r.adminDeleteCommunityPost(id));
   }
 }

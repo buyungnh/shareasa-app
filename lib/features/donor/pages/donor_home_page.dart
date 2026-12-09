@@ -14,7 +14,7 @@ import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
 
-/// Pilihan wilayah donatur (scope aplikasi: Surabaya saja).
+/// Pilihan wilayah lokal (Surabaya) & lintas kota/global (Global Reach).
 const donorCities = [
   'Surabaya Pusat',
   'Surabaya Utara',
@@ -22,6 +22,17 @@ const donorCities = [
   'Surabaya Selatan',
   'Surabaya Barat',
 ];
+
+const globalCities = [
+  'DKI Jakarta (Nasional)',
+  'Kota Bandung (Nasional)',
+  'DI Yogyakarta (Nasional)',
+  'Denpasar, Bali (Nasional)',
+  'Singapura (Global)',
+  'Kuala Lumpur, Malaysia (Global)',
+];
+
+const supportedCurrencies = ['IDR', 'USD', 'SGD', 'MYR'];
 
 /// DON-01 — Dasbor Donatur.
 class DonorHomePage extends ConsumerWidget {
@@ -32,25 +43,78 @@ class DonorHomePage extends ConsumerWidget {
     final data = ref.watch(appStoreProvider);
     final store = ref.read(appStoreProvider.notifier);
     final prof = data.profileOf(AppRole.donor);
+    final currency = data.settings.currency;
     final totalDonated = data.donations.fold<int>(0, (s, d) => s + d.totalAmount);
     final active = data.donations.where((d) => d.isActive).firstOrNull;
-    // Hanya paket dari UMKM di kota profil donatur, dikelompokkan 1 kartu per UMKM.
-    final foods = data.productsIn(prof.city).where((p) => p.isAvailable).toList();
+    // Hanya paket dari UMKM di kota profil donatur (kecuali mode global aktif).
+    final foods = (data.donorFilters.globalCatalog ? data.products : data.productsIn(prof.city))
+        .where((p) => p.isAvailable)
+        .toList();
     final umkmGroups = groupProductsByUmkm(data, foods);
+    final recommended = data.recommendedProductsForDonor(limit: 6);
+    final activeVouchers = data.vouchers.where((v) => v.isAvailable).toList();
 
     void pickCity() => showShSheet<void>(
           context,
-          title: 'Pilih Wilayah Penyaluran',
+          title: 'Pilih Wilayah & Jangkauan',
           builder: (ctx) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final c in [if (!donorCities.contains(prof.city) && prof.city.isNotEmpty) prof.city, ...donorCities]) ...[
+              Text('WILAYAH LOKAL (SURABAYA)', style: AppText.micro.muted),
+              const SizedBox(height: 8),
+              for (final c in [if (!donorCities.contains(prof.city) && !globalCities.contains(prof.city) && prof.city.isNotEmpty) prof.city, ...donorCities]) ...[
                 OptionCard(
                   selected: c == prof.city,
                   title: c,
                   onTap: () {
                     store.setDonorCity(c);
+                    store.updateDonorFilters((f) => f.copyWith(globalCatalog: false));
                     Navigator.of(ctx).pop();
                     showShToast(context, 'Wilayah diubah ke $c', ToastType.success);
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+              const SizedBox(height: 8),
+              Text('LINTAS KOTA & INTERNASIONAL (GLOBAL REACH)', style: AppText.micro.muted),
+              const SizedBox(height: 8),
+              for (final c in globalCities) ...[
+                OptionCard(
+                  selected: c == prof.city,
+                  title: c,
+                  subtitle: 'Menampilkan seluruh mitra UMKM & kurir nasional/internasional',
+                  onTap: () {
+                    store.setDonorCity(c);
+                    store.updateDonorFilters((f) => f.copyWith(globalCatalog: true));
+                    Navigator.of(ctx).pop();
+                    showShToast(context, 'Jangkauan global aktif untuk $c', ToastType.success);
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        );
+
+    void pickCurrency() => showShSheet<void>(
+          context,
+          title: 'Pilih Mata Uang (Global Reach)',
+          builder: (ctx) => Column(
+            children: [
+              for (final cur in supportedCurrencies) ...[
+                OptionCard(
+                  selected: cur == currency,
+                  title: cur,
+                  subtitle: switch (cur) {
+                    'USD' => 'Dolar Amerika Serikat (\$)',
+                    'SGD' => 'Dolar Singapura (S\$)',
+                    'MYR' => 'Ringgit Malaysia (RM)',
+                    _ => 'Rupiah Indonesia (Rp)',
+                  },
+                  onTap: () {
+                    store.setCurrency(cur);
+                    Navigator.of(ctx).pop();
+                    showShToast(context, 'Mata uang diubah ke $cur', ToastType.success);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -84,17 +148,25 @@ class DonorHomePage extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        ShIconButton(
-                          icon: Icons.search_rounded,
-                          style: ShIconButtonStyle.glass,
-                          iconSize: 18,
-                          tooltip: 'Cari Makanan',
-                          onTap: () => context.go('/donor/discover'),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: pickCurrency,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0x24FFFFFF),
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              border: Border.all(color: const Color(0x24FFFFFF)),
+                            ),
+                            child: Text(currency, style: AppText.micro.w700.white),
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
+                        const CartIconButton(glass: true),
+                        const SizedBox(width: 6),
                         const ChatInboxButton(glass: true),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         const NotificationBellButton(glass: true),
                       ],
                     ),
@@ -143,7 +215,7 @@ class DonorHomePage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ImpactStrip(
-                      amount: prof.hideBalance ? 'Rp •••••••' : formatRupiah(totalDonated),
+                      amount: prof.hideBalance ? 'Rp •••••••' : formatCurrency(totalDonated, currency),
                       hidden: prof.hideBalance,
                       onToggle: store.toggleHideBalance,
                       points: prof.points,
@@ -180,6 +252,32 @@ class DonorHomePage extends ConsumerWidget {
                             onTap: () => active != null
                                 ? context.push('/donor/donation/${active.id}/track')
                                 : context.go('/donor/history'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ShButton(
+                            label: 'Wishlist (${data.wishlistIds.length})',
+                            icon: Icons.favorite_outline_rounded,
+                            variant: ShButtonVariant.secondary,
+                            small: true,
+                            block: true,
+                            onPressed: () => context.push('/donor/wishlist'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ShButton(
+                            label: 'Komunitas (${data.communityPosts.length})',
+                            icon: Icons.groups_outlined,
+                            variant: ShButtonVariant.secondary,
+                            small: true,
+                            block: true,
+                            onPressed: () => context.push('/community'),
                           ),
                         ),
                       ],
@@ -254,7 +352,22 @@ class DonorHomePage extends ConsumerWidget {
               if (umkmGroups.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: NoLocalUmkmBox(location: prof.city),
+                  child: Column(
+                    children: [
+                      NoLocalUmkmBox(location: prof.city),
+                      const SizedBox(height: 10),
+                      ShButton(
+                        label: 'Jelajahi Semua Mitra Nasional',
+                        icon: Icons.public_rounded,
+                        variant: ShButtonVariant.secondary,
+                        small: true,
+                        onPressed: () {
+                          store.updateDonorFilters((f) => f.copyWith(globalCatalog: true));
+                          context.go('/donor/discover');
+                        },
+                      ),
+                    ],
+                  ),
                 )
               else
                 SingleChildScrollView(
@@ -274,6 +387,103 @@ class DonorHomePage extends ConsumerWidget {
                     ],
                   ),
                 ),
+              if (recommended.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+                  child: SectionHeader(
+                    title: 'Rekomendasi Untuk Anda',
+                    linkLabel: 'Semua Menu',
+                    onLink: () {
+                      store.updateDonorFilters((f) => f.copyWith(viewMode: 'products'));
+                      context.go('/donor/discover');
+                    },
+                  ),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      for (final food in recommended) ...[
+                        SizedBox(
+                          width: 224,
+                          child: Stack(
+                            children: [
+                              FeaturedFoodCard(
+                                food: food,
+                                umkm: data.umkmById(food.umkmId),
+                                onTap: () => context.push('/donor/food/${food.id}'),
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: InkWell(
+                                  onTap: () => store.toggleWishlist(food.id),
+                                  child: Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                    child: Icon(
+                                      data.isWishlisted(food.id) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                      size: 16,
+                                      color: data.isWishlisted(food.id) ? const Color(0xFFE11D48) : AppColors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (food != recommended.last) const SizedBox(width: 12),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (activeVouchers.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+                  child: SectionHeader(title: 'Promo & Voucher Berbagi'),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      for (final v in activeVouchers) ...[
+                        SizedBox(
+                          width: 220,
+                          child: ShCard(
+                            soft: true,
+                            padding: const EdgeInsets.all(12),
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: v.code));
+                              showShToast(context, 'Kode ${v.code} disalin! Gunakan di checkout.', ToastType.success);
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    StatusBadge(v.code, tone: BadgeTone.orange),
+                                    const Spacer(),
+                                    const Icon(Icons.copy_rounded, size: 14, color: AppColors.forest700),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(v.title, style: AppText.bodySm.w700, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 2),
+                                Text(v.description, style: AppText.micro.muted, maxLines: 2, overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (v != activeVouchers.last) const SizedBox(width: 10),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                 child: OverlayBanner(

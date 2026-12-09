@@ -20,7 +20,11 @@ class DonationSummaryPage extends ConsumerWidget {
     final isDirect = d.mode == DonationMode.directFood;
     final food = data.foodById(d.foodId);
     final umkm = food == null ? null : data.umkmById(food.umkmId);
-    final total = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
+    final courier = CourierOption.byId(d.courierId);
+    final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
+    final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
+    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, courier.fee) ?? d.discountAmount);
+    final total = isDirect ? 0 : (subtotal - discount + courier.fee).clamp(0, 999999999);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -50,6 +54,19 @@ class DonationSummaryPage extends ConsumerWidget {
                   KvRow(label: 'Masak / Kedaluwarsa', value: '${d.customCookingTime} – ${d.customExpiryTime}', last: true),
                 ] else ...[
                   KvRow(label: 'Harga per Porsi', value: formatRupiah(food?.pricePerPortion ?? 0)),
+                  KvRow(label: 'Subtotal', value: formatRupiah(subtotal)),
+                  KvRow(
+                    label: 'Kurir (${courier.name})',
+                    value: courier.fee == 0 ? 'Gratis (Rp 0)' : formatRupiah(courier.fee),
+                  ),
+                  if (d.deliveryAddress.isNotEmpty)
+                    KvRow(label: 'Alamat Penyaluran', value: d.deliveryAddress),
+                  if (discount > 0)
+                    KvRow(
+                      label: 'Diskon Voucher (${d.voucherCode})',
+                      value: '-${formatRupiah(discount)}',
+                      valueStyle: AppText.bodySm.w700.success,
+                    ),
                   KvRow(label: 'Biaya Layanan', value: 'Gratis (Rp 0)', valueStyle: AppText.bodySm.w700.success),
                   KvRow(label: 'Metode Pembayaran', value: d.paymentMethod),
                   KvRow(

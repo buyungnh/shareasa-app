@@ -9,6 +9,8 @@ import '../../../features/auth/state/auth_controller.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/return_request_sheet.dart';
+import '../../../shared/widgets/social_share_sheet.dart';
 
 /// DON-20 — Bukti Selesai & E-Struk + penilaian UMKM.
 class DonationProofPage extends ConsumerStatefulWidget {
@@ -251,13 +253,42 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                         Text('Catatan: pembayaran transaksi ini masih simulasi.', style: AppText.micro.muted),
                       ],
                       const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ShButton(
+                              label: 'Salin Bukti E-Struk',
+                              icon: Icons.download_rounded,
+                              variant: ShButtonVariant.secondary,
+                              small: true,
+                              block: true,
+                              onPressed: copyReceipt,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ShButton(
+                            label: 'Bagikan',
+                            icon: Icons.share_outlined,
+                            variant: ShButtonVariant.outline,
+                            small: true,
+                            onPressed: () => showSocialShareSheet(
+                              context,
+                              ref,
+                              title: 'Bukti Berbagi Shareasa (${d.id})',
+                              description:
+                                  'Alhamdulillah ${d.portions} porsi ${d.foodName} melalui ${d.umkmName} telah tersalurkan!',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
                       ShButton(
-                        label: 'Salin Bukti E-Struk',
-                        icon: Icons.download_rounded,
-                        variant: ShButtonVariant.secondary,
+                        label: 'Ajukan Retur / Komplain',
+                        icon: Icons.assignment_return_outlined,
+                        variant: ShButtonVariant.ghost,
                         small: true,
                         block: true,
-                        onPressed: copyReceipt,
+                        onPressed: () => showReturnRequestSheet(context, orderCode: d.id),
                       ),
                     ],
                   ),

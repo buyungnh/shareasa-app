@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +9,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
 import '../../directory/pages/directory_pages.dart';
 
@@ -67,7 +69,13 @@ class DonationStatusPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (d.isSimulated) ...[const SizedBox(height: 16), const SimulationNotice()],
+          if (d.isSimulated && !d.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
+          const SizedBox(height: 16),
+          PaymentProofStatusBanner(
+            donation: d,
+            onUpload: () => showUploadPaymentProofSheet(context, ref, d),
+            onPreview: () => showPaymentProofPreview(context, d),
+          ),
           const SizedBox(height: 16),
           ShCard(
             child: Column(
@@ -77,14 +85,41 @@ class DonationStatusPage extends ConsumerWidget {
                 const SizedBox(height: 8),
                 KvRow(label: 'Mitra UMKM', value: d.umkmName),
                 ?targetRecipientKv(context, d.targetRecipientId),
+                if (d.deliveryAddress.isNotEmpty) KvRow(label: 'Alamat Penyaluran', value: d.deliveryAddress),
                 KvRow(label: 'Jumlah Porsi', value: '${d.portions} Porsi'),
+                KvRow(label: 'Kurir', value: d.courier),
+                if (d.trackingNumber.isNotEmpty)
+                  KvRow(label: 'No. Resi', value: d.trackingNumber, valueStyle: AppText.bodySm.w700.forest.num),
+                if (d.shippingFee > 0) KvRow(label: 'Ongkos Kirim', value: formatRupiah(d.shippingFee)),
+                if (d.discountAmount > 0)
+                  KvRow(
+                    label: 'Diskon (${d.voucherCode})',
+                    value: '-${formatRupiah(d.discountAmount)}',
+                    valueStyle: AppText.bodySm.w700.success.num,
+                  ),
                 KvRow(
                   label: 'Total Donasi',
                   value: formatRupiah(d.totalAmount),
                   valueStyle: AppText.bodySm.w700.forest.num,
                 ),
                 KvRow(label: 'Metode Pembayaran', value: d.paymentMethod),
+                KvRow(label: 'Status Pembayaran', value: d.paymentConfirmationStatus.label),
+                if (d.gatewayRef.isNotEmpty) KvRow(label: 'Ref. Pembayaran', value: d.gatewayRef),
                 KvRow(label: 'Jadwal', value: d.scheduledDate, last: true),
+                if (d.trackingNumber.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  ShButton(
+                    label: 'Salin Nomor Resi (${d.trackingNumber})',
+                    icon: Icons.copy_rounded,
+                    variant: ShButtonVariant.secondary,
+                    small: true,
+                    block: true,
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: d.trackingNumber));
+                      showShToast(context, 'Nomor resi disalin!', ToastType.success);
+                    },
+                  ),
+                ],
               ],
             ),
           ),
