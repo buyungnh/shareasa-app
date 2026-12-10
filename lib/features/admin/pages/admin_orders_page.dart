@@ -135,7 +135,7 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                       child: StateBox(
                         icon: Icons.verified_outlined,
                         title: 'Belum Ada Bukti Pembayaran',
-                        message: 'Bukti transfer/QRIS yang diunggah donatur akan masuk di sini untuk dikonfirmasi.',
+                        message: 'Bukti pembayaran QRIS yang diunggah donatur akan masuk di sini untuk dikonfirmasi.',
                       ),
                     )
                   : ListView.separated(

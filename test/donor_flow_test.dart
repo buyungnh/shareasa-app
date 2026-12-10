@@ -16,6 +16,18 @@ void main() {
 
     await tapText(tester, 'Donasi Makanan');
     expect(find.text('Buat Donasi Makanan'), findsOneWidget);
+    await tapText(tester, 'QRIS');
+    expect(find.text('QRIS'), findsOneWidget);
+    for (final removed in const [
+      'BCA Virtual Account',
+      'Mandiri Virtual Account',
+      'GoPay',
+      'OVO',
+      'DANA',
+      'COD (Bayar di Tempat)',
+    ]) {
+      expect(find.text(removed), findsNothing);
+    }
     await tapText(tester, 'Lanjut ke Ringkasan (Rp 90.000)');
     expect(find.text('Ringkasan Donasi'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
@@ -46,6 +58,18 @@ void main() {
     expect(find.text('Rp 360.000'), findsWidgets);
 
     await tapText(tester, 'Lanjut Pembayaran');
+    await tapText(tester, 'QRIS');
+    expect(find.text('QRIS'), findsOneWidget);
+    for (final removed in const [
+      'BCA Virtual Account',
+      'Mandiri Virtual Account',
+      'GoPay',
+      'OVO',
+      'DANA',
+      'COD (Bayar di Tempat)',
+    ]) {
+      expect(find.text(removed), findsNothing);
+    }
     await tapText(tester, 'Tinjau Ringkasan Fidyah');
     await tapText(tester, 'Konfirmasi & Tunaikan Fidyah');
     await tester.pump(const Duration(seconds: 1));

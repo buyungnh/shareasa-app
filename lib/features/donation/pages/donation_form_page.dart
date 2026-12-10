@@ -9,15 +9,7 @@ import '../../../shared/state/app_store.dart';
 import '../../directory/pages/directory_pages.dart';
 
 const scheduleOptions = ['Hari Ini, 12.00 WIB', 'Hari Ini, 16.00 WIB', 'Besok, 11.30 WIB', 'Jumat Berkah, 11.00 WIB'];
-const donationPaymentMethods = [
-  'QRIS',
-  'BCA Virtual Account',
-  'GoPay',
-  'OVO',
-  'DANA',
-  'Mandiri Virtual Account',
-  'COD (Bayar di Tempat)',
-];
+const donationPaymentMethods = ['QRIS'];
 
 /// DON-05 — Buat Donasi Makanan. Donatur hanya membeli (sponsor) paket makanan dari
 /// mitra UMKM; pilihan donasi makanan buatan sendiri sengaja tidak disediakan.
@@ -85,6 +77,7 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
             foodId: selected.id,
             deliveryAddress: _address.text.trim(),
             shippingFee: courierOpt.fee,
+            paymentMethod: 'QRIS',
             voucherCode: v?.code ?? '',
             discountAmount: discount,
             note: _note.text.trim(),
@@ -241,21 +234,20 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
             ),
           ],
           gap,
-          const ShFieldLabel('Metode Pembayaran (Simulasi)'),
+          const ShFieldLabel('Metode Pembayaran'),
           const SizedBox(height: 8),
-          for (final pm in donationPaymentMethods) ...[
-            OptionCard(
-              selected: draft.paymentMethod == pm,
-              leading: const IconBox(
-                icon: Icons.account_balance_wallet_outlined,
-                size: 32,
-                iconSize: 16,
-              ),
-              title: pm,
-              onTap: () => store.updateDonationDraft((d) => d.copyWith(paymentMethod: pm)),
+          OptionCard(
+            selected: true,
+            leading: const IconBox(
+              icon: Icons.qr_code_2_rounded,
+              size: 32,
+              iconSize: 16,
             ),
-            const SizedBox(height: 8),
-          ],
+            title: 'QRIS',
+            subtitle: 'Scan QRIS dari semua e-wallet & mobile banking',
+            onTap: () => store.updateDonationDraft((d) => d.copyWith(paymentMethod: 'QRIS')),
+          ),
+          const SizedBox(height: 8),
           gap,
           ShTextField(
             label: 'Catatan / Pesan Kebaikan (Opsional)',

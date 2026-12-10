@@ -143,7 +143,7 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
                     Text(widget.title, style: AppText.bodySm.w700),
                     const SizedBox(height: 2),
                     Text(
-                      'Foto bukti transfer/QRIS/e-wallet dikirim ke Panel Admin untuk verifikasi.',
+                      'Foto bukti pembayaran QRIS dikirim ke Panel Admin untuk verifikasi.',
                       style: AppText.micro.secondary,
                     ),
                   ],
@@ -207,7 +207,7 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
                 onPressed: () {
                   widget.onImageChanged('assets/images/food/proof_handover.svg');
                   if (_noteCtrl.text.trim().isEmpty) {
-                    const demoNote = 'Transfer QRIS · Ref BRI-88412';
+                    const demoNote = 'Pembayaran QRIS · Ref 88412';
                     _noteCtrl.text = demoNote;
                     widget.onNoteChanged(demoNote);
                   }
@@ -227,7 +227,7 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
           ShTextField(
             label: 'No. Referensi / Catatan Bayar (Opsional)',
             controller: _noteCtrl,
-            hint: 'Misal: Transfer BCA a.n Nadia · Ref 88412',
+            hint: 'Misal: Bayar QRIS a.n Nadia · Ref 88412',
             onChanged: widget.onNoteChanged,
           ),
         ],
@@ -438,7 +438,7 @@ class _UploadPaymentProofSheetBodyState extends State<_UploadPaymentProofSheetBo
         PaymentProofPicker(
           imagePath: _proofPath,
           note: _note,
-          title: 'Pilih Bukti Transfer / QRIS',
+          title: 'Pilih Bukti Pembayaran QRIS',
           onImageChanged: (v) => setState(() => _proofPath = v),
           onNoteChanged: (v) => _note = v,
         ),

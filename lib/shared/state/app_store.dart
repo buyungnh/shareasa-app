@@ -529,11 +529,10 @@ class AppStore extends Notifier<AppData> {
     final resi = 'SHR-${courierOpt.codePrefix}-${DateTime.now().year.toString().substring(2)}-${id.substring(id.length - 4)}';
     final gatewayRef = 'SBX-${id.replaceAll('-', '')}';
     final hasProof = !isDirect && d.paymentProofPath.isNotEmpty;
+    final effectiveMethod = isDirect ? 'Donasi Langsung' : 'QRIS';
     final paymentStatus = isDirect
         ? 'tidak_perlu'
-        : (hasProof
-            ? 'menunggu_konfirmasi'
-            : (d.paymentMethod.toUpperCase().contains('COD') ? 'menunggu' : 'simulasi'));
+        : (hasProof ? 'menunggu_konfirmasi' : 'simulasi');
 
     final donation = Donation(
       id: id,
@@ -547,7 +546,7 @@ class AppStore extends Notifier<AppData> {
       portions: d.portions,
       unitPrice: food?.pricePerPortion ?? 0,
       totalAmount: total,
-      paymentMethod: isDirect ? 'Donasi Langsung' : d.paymentMethod,
+      paymentMethod: effectiveMethod,
       status: DonationStatus.pending,
       createdAt: 'Baru saja',
       scheduledDate: d.scheduledDate,
@@ -587,8 +586,8 @@ class AppStore extends Notifier<AppData> {
           desc: isDirect
               ? 'Jadwal penjemputan tercatat'
               : (hasProof
-                  ? 'Bukti pembayaran ${d.paymentMethod} diunggah · Menunggu konfirmasi Admin'
-                  : 'Pembayaran ${d.paymentMethod} ($gatewayRef) · Resi $resi'),
+                  ? 'Bukti pembayaran $effectiveMethod diunggah · Menunggu konfirmasi Admin'
+                  : 'Pembayaran $effectiveMethod ($gatewayRef) · Resi $resi'),
           time: 'Baru saja',
           done: true,
           current: true,
@@ -671,7 +670,7 @@ class AppStore extends Notifier<AppData> {
       ratePerDay: f.ratePerDay,
       portions: portions,
       totalAmount: total,
-      paymentMethod: f.paymentMethod,
+      paymentMethod: 'QRIS',
       niat: f.niat,
       status: DonationStatus.accepted,
       createdAt: 'Baru saja',
@@ -698,8 +697,8 @@ class AppStore extends Notifier<AppData> {
           key: 'pending',
           label: 'Pembayaran Fidyah Diterima',
           desc: hasProof
-              ? '${f.paymentMethod} · Bukti pembayaran menunggu konfirmasi Admin'
-              : '${f.paymentMethod} (simulasi) tercatat',
+              ? 'QRIS · Bukti pembayaran menunggu konfirmasi Admin'
+              : 'QRIS (simulasi) tercatat',
           time: 'Baru saja',
           done: true,
         ),
@@ -1522,7 +1521,7 @@ class AppStore extends Notifier<AppData> {
   List<Donation> checkoutCart({
     required String deliveryAddress,
     required String courierId,
-    required String paymentMethod,
+    String paymentMethod = 'QRIS',
     required String scheduledDate,
     String voucherCode = '',
     String targetRecipientId = '',
@@ -1556,7 +1555,7 @@ class AppStore extends Notifier<AppData> {
           shippingFee: isFirst ? courierOpt.fee : 0,
           voucherCode: isFirst ? (voucher?.code ?? '') : '',
           discountAmount: isFirst ? totalDiscount : 0,
-          paymentMethod: paymentMethod,
+          paymentMethod: 'QRIS',
           scheduledDate: scheduledDate,
           targetRecipientId: targetRecipientId,
           note: note,

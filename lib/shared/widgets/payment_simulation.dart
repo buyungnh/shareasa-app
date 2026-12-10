@@ -6,15 +6,14 @@ import 'package:flutter/services.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 
-/// Kartu simulasi pembayaran interaktif untuk Donasi & Fidyah:
-/// - **QRIS**: menampilkan kode QR resmi yang diunggah pengguna + nominal + hitung mundur.
-/// - **Virtual Account / E-Wallet**: menampilkan nomor VA / akun simulasi + tombol salin.
+/// Kartu pembayaran QRIS interaktif untuk Donasi & Fidyah:
+/// menampilkan kode QR resmi Shareasa + nominal + hitung mundur.
 ///
 /// Sepenuhnya simulasi — tidak ada transaksi uang sungguhan atau koneksi payment gateway.
 class PaymentSimulationCard extends StatefulWidget {
   const PaymentSimulationCard({
     super.key,
-    required this.method,
+    this.method = 'QRIS',
     required this.amount,
     this.recipientLabel = 'Shareasa',
   });
@@ -51,31 +50,12 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
     super.dispose();
   }
 
-  bool get _isQris => widget.method.toLowerCase().contains('qris');
-  bool get _isCod => widget.method.toLowerCase().contains('cod');
-  bool get _isEwallet {
-    final l = widget.method.toLowerCase();
-    return l.contains('gopay') || l.contains('ovo') || l.contains('dana') || l.contains('shopeepay');
-  }
-
-  String get _gatewayRef {
-    final code = widget.method.replaceAll(RegExp(r'[^A-Za-z]'), '').toUpperCase();
-    final prefix = code.length >= 3 ? code.substring(0, 3) : 'SBX';
-    return 'SBX-$prefix-${widget.amount % 9999 + 1000}';
-  }
+  String get _gatewayRef => 'SBX-QRIS-${widget.amount % 9999 + 1000}';
 
   String get _countdown {
     final m = (_remaining ~/ 60).toString().padLeft(2, '0');
     final s = (_remaining % 60).toString().padLeft(2, '0');
     return '$m:$s';
-  }
-
-  String get _simAccountNumber {
-    final lower = widget.method.toLowerCase();
-    if (lower.contains('bca')) return '3901 0812 3456 7890';
-    if (lower.contains('mandiri')) return '8890 8081 2345 6789';
-    if (lower.contains('gopay') || lower.contains('ovo') || lower.contains('dana')) return '0812-3456-7890';
-    return '7001 0812 3456 7890';
   }
 
   void _copy(String value, String label) {
@@ -91,8 +71,8 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
         children: [
           Row(
             children: [
-              IconBox(
-                icon: _isQris ? Icons.qr_code_2_rounded : Icons.account_balance_wallet_outlined,
+              const IconBox(
+                icon: Icons.qr_code_2_rounded,
                 bg: AppColors.sage100,
                 fg: AppColors.forest700,
                 size: 38,
@@ -104,13 +84,7 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _isQris
-                          ? 'Pembayaran QRIS (Gateway Sandbox)'
-                          : _isCod
-                              ? 'COD · Bayar di Tempat'
-                              : _isEwallet
-                                  ? '${widget.method} (E-Wallet Sandbox)'
-                                  : '${widget.method} (Gateway Sandbox)',
+                      'Pembayaran QRIS',
                       style: AppText.cardTitle,
                     ),
                     Text(
@@ -163,133 +137,52 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
           ),
           const SizedBox(height: 16),
 
-          if (_isCod) ...[
-            Container(
+          Center(
+            child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.sage50,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.sage400),
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: AppColors.border, width: 1.5),
+                boxShadow: AppShadows.xs,
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const IconBox(
-                    icon: Icons.payments_outlined,
-                    bg: AppColors.forest700,
-                    fg: AppColors.white,
-                    size: 40,
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusBadge('QRIS · SIMULASI', tone: BadgeTone.forest),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('CASH ON DELIVERY (COD)', style: AppText.micro.forest),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Siapkan uang tunai ${formatRupiah(widget.amount)} saat paket dijemput/serah terima dengan kurir atau mitra UMKM.',
-                          style: AppText.caption,
-                        ),
-                      ],
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: Image.asset(
+                      'assets/images/qris_shareasa.png',
+                      width: 220,
+                      height: 220,
+                      fit: BoxFit.contain,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Dapat dipindai dari semua e-wallet & mobile banking berlogo QRIS',
+                    style: AppText.micro.muted,
+                    textAlign: TextAlign.center,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            const _PaymentSteps(
-              steps: [
-                'Tidak ada pembayaran di muka (saldo tidak terpotong).',
-                'Pesanan langsung diteruskan ke dapur UMKM untuk disiapkan.',
-                'Bayar tunai langsung ke kurir/relawan saat serah terima paket.',
-              ],
-            ),
-          ] else if (_isQris) ...[
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: AppColors.border, width: 1.5),
-                  boxShadow: AppShadows.xs,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StatusBadge('QRIS · SIMULASI', tone: BadgeTone.forest),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Image.asset(
-                        'assets/images/qris_shareasa.png',
-                        width: 220,
-                        height: 220,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Didukung GoPay, OVO, DANA, ShopeePay, BCA, Mandiri & bank lainnya',
-                      style: AppText.micro.muted,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const _PaymentSteps(
-              steps: [
-                'Buka aplikasi e-wallet atau mobile banking yang mendukung QRIS.',
-                'Arahkan kamera ke kode QR di atas (hanya untuk pratinjau simulasi).',
-                'Tekan tombol konfirmasi di bawah untuk mensimulasikan pembayaran selesai.',
-              ],
-            ),
-          ] else ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.sage50,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: AppColors.sage400),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('NOMOR ${widget.method.toUpperCase()} (SIMULASI)', style: AppText.micro.forest),
-                        const SizedBox(height: 4),
-                        Text(_simAccountNumber, style: AppText.section.forest.num),
-                      ],
-                    ),
-                  ),
-                  ShButton(
-                    label: 'Salin',
-                    icon: Icons.copy_rounded,
-                    variant: ShButtonVariant.secondary,
-                    small: true,
-                    onPressed: () => _copy(_simAccountNumber.replaceAll(' ', ''), 'Nomor pembayaran'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            _PaymentSteps(
-              steps: [
-                'Salin nomor ${widget.method} simulasi di atas.',
-                'Cocokkan nominal ${formatRupiah(widget.amount)} (tidak perlu transfer nyata).',
-                'Tekan tombol konfirmasi di bawah untuk menyelesaikan simulasi pembayaran.',
-              ],
-            ),
-          ],
+          ),
+          const SizedBox(height: 14),
+          const _PaymentSteps(
+            steps: [
+              'Buka aplikasi e-wallet atau mobile banking yang mendukung QRIS.',
+              'Arahkan kamera ke kode QR di atas (hanya untuk pratinjau simulasi).',
+              'Tekan tombol konfirmasi di bawah untuk mensimulasikan pembayaran selesai.',
+            ],
+          ),
 
           const SizedBox(height: 14),
           Container(

@@ -32,7 +32,7 @@ void main() {
     }
   });
 
-  testWidgets('Keranjang, alamat, kurir/ongkir, voucher, COD, dan resi bekerja end-to-end', (tester) async {
+  testWidgets('Keranjang, alamat, kurir/ongkir, voucher, QRIS, dan resi bekerja end-to-end', (tester) async {
     final c = await loginAs(tester, AppRole.donor);
     final store = c.read(appStoreProvider.notifier);
 
@@ -43,7 +43,21 @@ void main() {
 
     await tapText(tester, 'JNE Reguler · Rp 10.000');
     await tapText(tester, 'BERBAGI10 (Diskon 10%)');
-    await tapText(tester, 'COD (Bayar di Tempat)');
+
+    // Metode pembayaran hanya QRIS; metode lain tidak tersedia.
+    await tapText(tester, 'QRIS');
+    expect(find.text('QRIS'), findsOneWidget);
+    for (final removed in const [
+      'COD (Bayar di Tempat)',
+      'BCA Virtual Account',
+      'Mandiri Virtual Account',
+      'GoPay',
+      'OVO',
+      'DANA',
+    ]) {
+      expect(find.text(removed), findsNothing);
+    }
+
     await tapText(tester, 'Checkout Sekarang (Rp 55.000)');
     await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
@@ -53,7 +67,7 @@ void main() {
     expect(latest.trackingNumber, startsWith('SHR-JNE-'));
     expect(latest.voucherCode, 'BERBAGI10');
     expect(latest.discountAmount, 5000);
-    expect(latest.paymentMethod, 'COD (Bayar di Tempat)');
+    expect(latest.paymentMethod, 'QRIS');
     expect(c.read(appStoreProvider).cart, isEmpty);
   });
 
@@ -147,7 +161,7 @@ void main() {
         portions: 3,
         paymentMethod: 'QRIS',
         paymentProofPath: 'assets/images/food/proof_handover.svg',
-        paymentNote: 'Transfer BRI Ref 99201',
+        paymentNote: 'QRIS Ref 99201',
       ),
     );
     final created = store.confirmDonation();
@@ -163,7 +177,7 @@ void main() {
     store.submitPaymentProof(
       created.id,
       proofPath: 'assets/images/food/proof_fidyah.svg',
-      note: 'Transfer Ulang Lengkap',
+      note: 'QRIS Ulang Lengkap',
     );
     expect(
       c.read(appStoreProvider).donationById(created.id)!.paymentConfirmationStatus,

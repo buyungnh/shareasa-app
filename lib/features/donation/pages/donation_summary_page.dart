@@ -68,7 +68,7 @@ class DonationSummaryPage extends ConsumerWidget {
                       valueStyle: AppText.bodySm.w700.success,
                     ),
                   KvRow(label: 'Biaya Layanan', value: 'Gratis (Rp 0)', valueStyle: AppText.bodySm.w700.success),
-                  KvRow(label: 'Metode Pembayaran', value: d.paymentMethod),
+                  const KvRow(label: 'Metode Pembayaran', value: 'QRIS'),
                   KvRow(
                     label: 'Total Donasi',
                     value: formatRupiah(total),

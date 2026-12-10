@@ -30,7 +30,7 @@ const fidyahTiers = [
   FidyahTier(75000, 'Paket Istimewa', 'Setara paket makan lengkap + buah/hari'),
 ];
 
-const fidyahPaymentMethods = ['QRIS', 'BCA Virtual Account', 'Mandiri Virtual Account', 'GoPay', 'OVO'];
+const fidyahPaymentMethods = ['QRIS'];
 
 const _rateNotice =
     'Tarif fidyah per hari di aplikasi ini masih menunggu verifikasi tim Shareasa. Untuk kepastian besaran, rujuk ketetapan lembaga zakat di daerah Anda.';
@@ -316,6 +316,7 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
             donorName: _name.text.trim(),
             donorPhone: _phone.text.trim(),
             niat: _niat.text.trim(),
+            paymentMethod: 'QRIS',
           ),
         );
     context.push('/donor/fidyah/summary');
@@ -405,17 +406,16 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
               validator: Validators.all([Validators.required(), Validators.minLength(10)]),
             ),
             gap,
-            const ShFieldLabel('Metode Pembayaran (Simulasi)'),
+            const ShFieldLabel('Metode Pembayaran'),
             const SizedBox(height: 8),
-            for (final pm in fidyahPaymentMethods) ...[
-              OptionCard(
-                selected: f.paymentMethod == pm,
-                leading: const IconBox(icon: Icons.account_balance_wallet_outlined, size: 32, iconSize: 16),
-                title: pm,
-                onTap: () => store.updateFidyahDraft((d) => d.copyWith(paymentMethod: pm)),
-              ),
-              const SizedBox(height: 8),
-            ],
+            OptionCard(
+              selected: true,
+              leading: const IconBox(icon: Icons.qr_code_2_rounded, size: 32, iconSize: 16),
+              title: 'QRIS',
+              subtitle: 'Scan QRIS dari semua e-wallet & mobile banking',
+              onTap: () => store.updateFidyahDraft((d) => d.copyWith(paymentMethod: 'QRIS')),
+            ),
+            const SizedBox(height: 8),
             const SizedBox(height: 12),
             ShButton(label: 'Tinjau Ringkasan Fidyah', block: true, onPressed: _submit),
           ],
@@ -464,9 +464,9 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
       backgroundColor: AppColors.bgApp,
       appBar: ShTopBar(title: 'Ringkasan Pembayaran Fidyah', back: !_processing),
       body: _processing
-          ? ProcessingView(
+          ? const ProcessingView(
               title: 'Memverifikasi Pembayaran Fidyah...',
-              subtitle: 'Simulasi metode ${f.paymentMethod}',
+              subtitle: 'Simulasi metode QRIS',
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -485,7 +485,7 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                       KvRow(label: 'Mitra Penyalur', value: umkm.name),
                       if (SurabayaDirectory.recipientById(f.targetRecipientId) case final target?)
                         KvRow(label: 'Lembaga Tujuan', value: target.name),
-                      KvRow(label: 'Metode Bayar', value: f.paymentMethod),
+                      const KvRow(label: 'Metode Bayar', value: 'QRIS'),
                       KvRow(
                         label: 'Total Pembayaran',
                         value: formatRupiah(total),
@@ -512,7 +512,7 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                 ),
                 const SizedBox(height: 16),
                 PaymentSimulationCard(
-                  method: f.paymentMethod,
+                  method: 'QRIS',
                   amount: total,
                   recipientLabel: 'Fidyah · ${umkm.name}',
                 ),

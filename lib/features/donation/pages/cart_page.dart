@@ -13,7 +13,7 @@ import '../../../shared/widgets/payment_simulation.dart';
 import '../../directory/pages/directory_pages.dart';
 import 'donation_form_page.dart';
 
-/// DON-CART — Keranjang & Checkout Multi-Paket (Alamat, Ongkir, Voucher, Gateway/E-Wallet/COD).
+/// DON-CART — Keranjang & Checkout Multi-Paket (Alamat, Ongkir, Voucher, QRIS).
 class CartPage extends ConsumerStatefulWidget {
   const CartPage({super.key});
 
@@ -26,7 +26,7 @@ class _CartPageState extends ConsumerState<CartPage> {
   final _voucherCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   String _courierId = CourierOption.options.first.id;
-  String _paymentMethod = donationPaymentMethods.first;
+  static const String _paymentMethod = 'QRIS';
   String _scheduledDate = scheduleOptions.first;
   String _targetRecipientId = '';
   String _appliedVoucherCode = '';
@@ -294,28 +294,20 @@ class _CartPageState extends ConsumerState<CartPage> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Text('Metode Pembayaran (Sandbox · E-Wallet · COD)', style: AppText.section),
+                Text('Metode Pembayaran', style: AppText.section),
                 const SizedBox(height: 10),
-                for (final pm in donationPaymentMethods) ...[
-                  OptionCard(
-                    selected: _paymentMethod == pm,
-                    leading: IconBox(
-                      icon: pm.contains('COD')
-                          ? Icons.payments_outlined
-                          : (pm.contains('QRIS') ? Icons.qr_code_2_rounded : Icons.account_balance_wallet_outlined),
-                      size: 32,
-                      iconSize: 16,
-                    ),
-                    title: pm,
-                    subtitle: pm.contains('COD')
-                        ? 'Bayar tunai di tempat saat kurir/relawan serah terima'
-                        : (pm.contains('GoPay') || pm.contains('OVO') || pm.contains('DANA')
-                            ? 'E-Wallet Instan (Simulasi)'
-                            : 'Payment Gateway Sandbox (Terenskripsi SSL)'),
-                    onTap: () => setState(() => _paymentMethod = pm),
+                OptionCard(
+                  selected: true,
+                  leading: const IconBox(
+                    icon: Icons.qr_code_2_rounded,
+                    size: 32,
+                    iconSize: 16,
                   ),
-                  const SizedBox(height: 8),
-                ],
+                  title: 'QRIS',
+                  subtitle: 'Scan QRIS dari semua e-wallet & mobile banking',
+                  onTap: () {},
+                ),
+                const SizedBox(height: 8),
                 const SizedBox(height: 8),
                 PaymentSimulationCard(
                   method: _paymentMethod,

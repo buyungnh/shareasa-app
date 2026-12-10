@@ -68,7 +68,7 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                 children: [
                   if (!isDirect) ...[
                     PaymentSimulationCard(
-                      method: d.paymentMethod,
+                      method: 'QRIS',
                       amount: total,
                       recipientLabel: umkm == null ? 'Donasi Shareasa' : 'Sponsor · ${umkm.name}',
                     ),
@@ -129,8 +129,8 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                           label: isDirect
                               ? 'Konfirmasi & Kirim Donasi'
                               : (d.paymentProofPath.isNotEmpty
-                                  ? 'Kirim Donasi & Bukti Bayar (${d.paymentMethod})'
-                                  : 'Bayar Sekarang (${d.paymentMethod} · Simulasi)'),
+                                  ? 'Kirim Donasi & Bukti Bayar (QRIS)'
+                                  : 'Bayar Sekarang (QRIS · Simulasi)'),
                           block: true,
                           onPressed: _submit,
                         ),
