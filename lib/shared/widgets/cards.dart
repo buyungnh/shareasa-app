@@ -5,6 +5,7 @@ import '../../core/utils/geo.dart';
 import '../../core/widgets/widgets.dart';
 import '../models/models.dart';
 import '../state/app_store.dart';
+import 'online_badge.dart';
 import 'status.dart';
 
 /// Kelompokkan daftar menu per UMKM (1 entri per warung) dengan urutan tetap
@@ -93,7 +94,15 @@ class UmkmFeaturedCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      const SizedBox(width: 6),
+                      UmkmOnlineBadge(umkm: umkm, small: true),
+                    ],
+                  ),
                   if (locLine.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Row(
@@ -191,6 +200,8 @@ class UmkmListCard extends StatelessWidget {
                     Expanded(
                       child: Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
+                    const SizedBox(width: 6),
+                    UmkmOnlineBadge(umkm: umkm, small: true),
                     if (umkm.rating > 0) ...[
                       const SizedBox(width: 6),
                       StatusBadge('★ ${umkm.rating}', tone: BadgeTone.forest),

@@ -6,6 +6,7 @@ import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/data/chat_realtime.dart';
 import 'shared/data/notification_realtime.dart';
+import 'shared/data/presence_realtime.dart';
 import 'shared/data/sync_service.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -20,6 +21,9 @@ class ShareasaApp extends ConsumerWidget {
     // Notifikasi & chat baru dari Supabase (Realtime) → perbarui data & tampilan langsung.
     ref.watch(notificationRealtimeProvider);
     ref.watch(chatRealtimeProvider);
+    // Status Online/Offline vendor (Realtime) & tanda aktif dari aplikasi penjual.
+    ref.watch(presenceRealtimeProvider);
+    ref.watch(storeHeartbeatProvider);
 
     // Galat sinkronisasi Supabase → snackbar global.
     ref.listen(syncErrorProvider, (_, message) {

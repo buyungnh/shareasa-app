@@ -433,7 +433,9 @@ class _DonorFoodDetailPageState extends ConsumerState<DonorFoodDetailPage> {
             ),
             const SizedBox(width: 8),
             ShButton(
-              label: 'Donasikan Paket Ini',
+              // Label ringkas agar harga + 2 tombol muat di layar HP (sebelumnya meluber).
+              label: 'Donasikan',
+              small: true,
               onPressed: food.isAvailable
                   ? () {
                       store.startSponsorDraft(food.id);

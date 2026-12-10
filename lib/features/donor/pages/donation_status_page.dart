@@ -91,6 +91,7 @@ class DonationStatusPage extends ConsumerWidget {
                 if (d.trackingNumber.isNotEmpty)
                   KvRow(label: 'No. Resi', value: d.trackingNumber, valueStyle: AppText.bodySm.w700.forest.num),
                 if (d.shippingFee > 0) KvRow(label: 'Ongkos Kirim', value: formatRupiah(d.shippingFee)),
+                if (d.serviceFee > 0) KvRow(label: 'Biaya Layanan Shareasa', value: formatRupiah(d.serviceFee)),
                 if (d.discountAmount > 0)
                   KvRow(
                     label: 'Diskon (${d.voucherCode})',

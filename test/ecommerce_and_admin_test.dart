@@ -35,13 +35,23 @@ void main() {
   testWidgets('Keranjang, alamat, kurir/ongkir, voucher, QRIS, dan resi bekerja end-to-end', (tester) async {
     final c = await loginAs(tester, AppRole.donor);
     final store = c.read(appStoreProvider.notifier);
+    // Ongkir dihitung dari jarak toko UMKM ke titik tujuan, jadi tetapkan lokasi donatur.
+    store.setUserLocation(-7.2905, 112.7398);
 
     store.addToCart('food-01', portions: 2); // 36.000
     store.addToCart('food-02', portions: 1); // 14.000 -> total 50.000
     await goTo(tester, c, '/donor/cart', push: true);
     expect(find.textContaining('Keranjang & Checkout'), findsOneWidget);
 
-    await tapText(tester, 'JNE Reguler · Rp 10.000');
+    // Pilihan kurir hanya GoSend & Diantar Vendor; JNE dkk sudah dihapus.
+    expect(find.textContaining('JNE'), findsNothing);
+    final data = c.read(appStoreProvider);
+    final groups = data.shipmentsFor(data.cart, courierId: 'gosend', targetRecipientId: '');
+    expect(groups, hasLength(2)); // food-01 & food-02 dari dua toko berbeda
+    expect(groups.every((g) => g.ready), isTrue);
+    final shipping = groups.fold<int>(0, (s, g) => s + g.shippingFee);
+    final service = groups.fold<int>(0, (s, g) => s + g.serviceFee);
+    expect(service, 2 * ShippingTariff.gosend.serviceFee);
     await tapText(tester, 'BERBAGI10 (Diskon 10%)');
 
     // Metode pembayaran hanya QRIS; metode lain tidak tersedia.
@@ -58,15 +68,20 @@ void main() {
       expect(find.text(removed), findsNothing);
     }
 
-    await tapText(tester, 'Checkout Sekarang (Rp 55.000)');
+    final checkout = tester.widget<Text>(find.textContaining('Checkout Sekarang')).data!;
+    await tapText(tester, checkout);
     await tester.pump(const Duration(milliseconds: 700));
     await settle(tester);
 
     final latest = c.read(appStoreProvider).donations.first;
-    expect(latest.courier, 'JNE Reguler');
-    expect(latest.trackingNumber, startsWith('SHR-JNE-'));
-    expect(latest.voucherCode, 'BERBAGI10');
-    expect(latest.discountAmount, 5000);
+    expect(latest.courier, 'GoSend');
+    expect(latest.trackingNumber, startsWith('SHR-GSN-'));
+    final orders = c.read(appStoreProvider).donations.take(2).toList();
+    // Voucher dicatat sekali, di pesanan pertama checkout.
+    expect(orders.where((d) => d.voucherCode == 'BERBAGI10'), hasLength(1));
+    expect(orders.fold<int>(0, (s, d) => s + d.discountAmount), greaterThan(0));
+    expect(orders.fold<int>(0, (s, d) => s + d.shippingFee), shipping);
+    expect(orders.fold<int>(0, (s, d) => s + d.serviceFee), service);
     expect(latest.paymentMethod, 'QRIS');
     expect(c.read(appStoreProvider).cart, isEmpty);
   });

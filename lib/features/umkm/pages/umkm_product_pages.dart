@@ -114,7 +114,7 @@ class UmkmProductFormPage extends ConsumerStatefulWidget {
 class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
   final _formKey = GlobalKey<FormState>();
   late final FoodProduct _base;
-  late final TextEditingController _name, _price, _stock, _cook, _expiry, _pickup, _desc;
+  late final TextEditingController _name, _price, _stock, _weight, _cook, _expiry, _pickup, _desc;
   late String _category, _dietary, _image;
   bool _missing = false;
 
@@ -139,6 +139,7 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
     _name = TextEditingController(text: _base.name);
     _price = TextEditingController(text: '${_base.pricePerPortion}');
     _stock = TextEditingController(text: '${_base.stockAvailable}');
+    _weight = TextEditingController(text: '${_base.weightGrams}');
     _cook = TextEditingController(text: _base.cookingTime);
     _expiry = TextEditingController(text: _base.expiryTime);
     _pickup = TextEditingController(text: _base.pickupWindow);
@@ -150,7 +151,7 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _price, _stock, _cook, _expiry, _pickup, _desc]) {
+    for (final c in [_name, _price, _stock, _weight, _cook, _expiry, _pickup, _desc]) {
       c.dispose();
     }
     super.dispose();
@@ -165,6 +166,7 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
           dietary: _dietary,
           pricePerPortion: int.parse(_price.text),
           stockAvailable: int.parse(_stock.text),
+          weightGrams: int.parse(_weight.text),
           cookingTime: _cook.text.trim(),
           expiryTime: _expiry.text.trim(),
           pickupWindow: _pickup.text.trim(),
@@ -281,6 +283,20 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
                   ),
                 ),
               ],
+            ),
+            gap,
+            ShTextField(
+              label: 'Berat per Porsi (gram)',
+              controller: _weight,
+              required: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: digits,
+              helper: 'Dipakai menghitung ongkir (gratis berat s.d. 5 kg per pesanan).',
+              validator: Validators.all([
+                Validators.required(),
+                Validators.minNumber(50, 'Berat minimal 50 gram.'),
+                Validators.maxNumber(5000, 'Berat maksimal 5.000 gram per porsi.'),
+              ]),
             ),
             gap,
             Row(

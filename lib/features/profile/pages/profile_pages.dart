@@ -195,14 +195,13 @@ class ProfilePage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Lokasi & Kontak', style: AppText.caption),
+                        Text(isUmkm ? 'Lokasi & Jam Buka' : 'Lokasi', style: AppText.caption),
                         const SizedBox(height: 4),
                         Text(prof.address.isEmpty ? '-' : prof.address, style: AppText.bodySm.w600),
-                        const SizedBox(height: 4),
-                        Text(
-                          [prof.phone, if (isUmkm) prof.openHours].where((e) => e.isNotEmpty).join(' · '),
-                          style: AppText.caption,
-                        ),
+                        if (isUmkm && prof.openHours.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(prof.openHours, style: AppText.caption),
+                        ],
                       ],
                     ),
                   ),
@@ -291,7 +290,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late final _store = TextEditingController(text: _p.storeName);
   late final _name = TextEditingController(text: _p.name);
   late final _email = TextEditingController(text: _p.email);
-  late final _phone = TextEditingController(text: _p.phone);
   late final _city = TextEditingController(text: _p.city);
   late final _address = TextEditingController(text: _p.address);
   late final _hours = TextEditingController(text: _p.openHours);
@@ -329,7 +327,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   @override
   void dispose() {
-    for (final c in [_store, _name, _email, _phone, _city, _address, _hours, _household, _bio]) {
+    for (final c in [_store, _name, _email, _city, _address, _hours, _household, _bio]) {
       c.dispose();
     }
     super.dispose();
@@ -343,7 +341,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       updated = p.copyWith(
         name: _name.text.trim(),
         email: _email.text.trim(),
-        phone: _phone.text.trim(),
         city: _city.text.trim(),
         address: _address.text.trim(),
         bio: _bio.text.trim(),
@@ -431,14 +428,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               helper: isDemo ? null : 'Email akun tidak dapat diubah dari aplikasi.',
               keyboardType: TextInputType.emailAddress,
               validator: Validators.all([Validators.required(), Validators.email()]),
-            ),
-            gap,
-            ShTextField(
-              label: 'Nomor Telepon',
-              controller: _phone,
-              required: true,
-              keyboardType: TextInputType.phone,
-              validator: Validators.all([Validators.required(), Validators.phone()]),
             ),
             gap,
             ShTextField(label: 'Kota / Area', controller: _city, required: true, validator: Validators.required()),

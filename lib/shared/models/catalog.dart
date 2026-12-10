@@ -17,7 +17,13 @@ class Umkm {
     this.halal = false,
     this.description = '',
     this.image = '',
+    this.isOnline = false,
+    this.lastActiveAt,
   });
+
+  /// Batas "masih aktif": vendor dianggap offline bila aplikasinya tidak mengirim
+  /// tanda aktif selama ini, walau tombol Online masih menyala.
+  static const activeWindow = Duration(minutes: 5);
 
   final String id;
   final String name;
@@ -45,6 +51,20 @@ class Umkm {
   /// Path aset lokal (`assets/...`) atau URL gambar.
   final String image;
 
+  /// Tombol Online/Offline yang dinyalakan penjual (`umkm.is_online`).
+  final bool isOnline;
+
+  /// Tanda aktif terakhir dari aplikasi penjual (`umkm.terakhir_aktif`).
+  /// `null` = belum pernah tercatat (data contoh): cukup ikut [isOnline].
+  final DateTime? lastActiveAt;
+
+  /// Vendor sedang aktif: tombol Online menyala DAN aplikasinya masih terbuka
+  /// (tanda aktif terakhir paling lama [activeWindow] yang lalu).
+  bool isActiveAt(DateTime now) =>
+      isOnline && (lastActiveAt == null || now.difference(lastActiveAt!) <= activeWindow);
+
+  bool get isActiveNow => isActiveAt(DateTime.now());
+
   Umkm copyWith({
     String? name,
     String? owner,
@@ -61,6 +81,8 @@ class Umkm {
     double? lng,
     double? distanceKm,
     bool clearDistance = false,
+    bool? isOnline,
+    DateTime? lastActiveAt,
   }) {
     return Umkm(
       id: id,
@@ -80,6 +102,8 @@ class Umkm {
       halal: halal ?? this.halal,
       description: description ?? this.description,
       image: image,
+      isOnline: isOnline ?? this.isOnline,
+      lastActiveAt: lastActiveAt ?? this.lastActiveAt,
     );
   }
 }
@@ -107,7 +131,11 @@ class FoodProduct {
     this.specs = const {},
     this.rating = 4.8,
     this.reviewCount = 0,
+    this.weightGrams = defaultWeightGrams,
   });
+
+  /// Berat per porsi bila penjual belum mengisinya (asumsi 1 nasi kotak ± 500 g).
+  static const defaultWeightGrams = 500;
 
   final String id;
   final String umkmId;
@@ -130,6 +158,9 @@ class FoodProduct {
   final Map<String, String> specs;
   final double rating;
   final int reviewCount;
+
+  /// Berat per porsi (gram), dipakai menghitung ongkir (`products.berat_gram`).
+  final int weightGrams;
 
   List<String> get allPhotos {
     final list = <String>[image, ...galleryImages].where((e) => e.trim().isNotEmpty).toList();
@@ -164,6 +195,7 @@ class FoodProduct {
     Map<String, String>? specs,
     double? rating,
     int? reviewCount,
+    int? weightGrams,
   }) {
     return FoodProduct(
       id: id,
@@ -187,6 +219,7 @@ class FoodProduct {
       specs: specs ?? this.specs,
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
+      weightGrams: weightGrams ?? this.weightGrams,
     );
   }
 }

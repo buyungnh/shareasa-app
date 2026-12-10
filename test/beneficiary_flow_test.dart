@@ -54,19 +54,22 @@ void main() {
 
   test('Filter penerima: kategori, diet, jarak & urutan', () {
     final data = AppData.seed();
-    expect(filterBeneficiaryFoods(data, const BeneficiaryFilters()).length, 5);
-    expect(
-      filterBeneficiaryFoods(data, const BeneficiaryFilters(dietary: 'Vegetarian')).map((p) => p.id),
-      unorderedEquals(['food-02', 'food-04']),
-    );
+    // Katalog contoh kini berisi 15+ produk (lihat ecommerce_and_admin_test).
+    final all = filterBeneficiaryFoods(data, const BeneficiaryFilters());
+    expect(all.length, greaterThanOrEqualTo(15));
+    final veg = filterBeneficiaryFoods(data, const BeneficiaryFilters(dietary: 'Vegetarian'));
+    expect(veg.every((p) => p.dietary == 'Vegetarian'), isTrue);
+    expect(veg.map((p) => p.id), containsAll(['food-02', 'food-04']));
     // Tanpa lokasi pengguna: jarak belum diketahui → filter jarak tidak menyembunyikan apa pun.
-    expect(filterBeneficiaryFoods(data, const BeneficiaryFilters(maxDistance: 1)).length, 5);
+    expect(filterBeneficiaryFoods(data, const BeneficiaryFilters(maxDistance: 1)).length, all.length);
     // Dengan lokasi GPS dekat toko umkm-01 (Rungkut), hanya toko itu yang ≤ 1 km.
     final near = data.withUserLocation(-7.3210, 112.7750);
     expect(filterBeneficiaryFoods(near, const BeneficiaryFilters(maxDistance: 1)).map((p) => p.umkmId).toSet(), {'umkm-01'});
     expect(filterBeneficiaryFoods(near, const BeneficiaryFilters(sortBy: 'nearest')).first.umkmId, 'umkm-01');
     final byStock = filterBeneficiaryFoods(data, const BeneficiaryFilters(sortBy: 'stock'));
-    expect(byStock.first.id, 'food-02');
+    for (var i = 1; i < byStock.length; i++) {
+      expect(byStock[i].stockAvailable, lessThanOrEqualTo(byStock[i - 1].stockAvailable));
+    }
     expect(const BeneficiaryFilters(category: 'Sarapan', maxDistance: 3).activeCount, 2);
   });
 }

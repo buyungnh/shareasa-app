@@ -8,6 +8,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/nav_buttons.dart';
+import '../../../shared/widgets/online_badge.dart';
 import '../../../shared/widgets/status.dart';
 
 /// UMKM-01 — Dasbor UMKM (kalender mingguan, KPI, aksi cepat, permintaan masuk).
@@ -70,6 +71,8 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const StoreOnlineSwitch(),
+                  const SizedBox(height: 16),
                   WeekStrip(
                     start: monday,
                     selected: _selected,

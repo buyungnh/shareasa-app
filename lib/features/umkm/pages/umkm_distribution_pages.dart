@@ -216,7 +216,6 @@ class UmkmRequestDetailPage extends ConsumerWidget {
                 Text(r.foodName, style: AppText.title),
                 const Divider(height: 24),
                 KvRow(label: 'Penerima', value: r.beneficiaryName),
-                KvRow(label: 'Kontak', value: r.beneficiaryPhone),
                 KvRow(label: 'Jumlah Porsi', value: '${r.portions} Porsi'),
                 KvRow(label: 'Slot Pengambilan', value: r.pickupSlot),
                 KvRow(label: 'Kode Ambil', value: r.pickupCode, valueStyle: AppText.bodySm.w700.forest.num, last: true),

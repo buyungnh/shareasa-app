@@ -403,15 +403,6 @@ class RecipientDetailPage extends ConsumerWidget {
                 KvRow(label: 'Kecamatan', value: r.district),
                 KvRow(label: 'Alamat', value: r.address),
                 KvRow(
-                  label: 'Telepon',
-                  valueWidget: r.phone.isEmpty
-                      ? Text('Tidak tersedia', style: AppText.bodySm.muted)
-                      : InkWell(
-                          onTap: () => _copy(context, r.phone, 'Nomor telepon'),
-                          child: Text(r.phone, style: AppText.bodySm.w700.forest),
-                        ),
-                ),
-                KvRow(
                   label: 'Koordinat',
                   last: true,
                   valueWidget: InkWell(

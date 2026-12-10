@@ -151,13 +151,21 @@ class _AdminProductsPageState extends ConsumerState<AdminProductsPage> {
                       children: [
                         Text('Stok:', style: AppText.caption.w700),
                         const SizedBox(width: 8),
-                        ShStepper(
-                          value: p.stockAvailable,
-                          min: 0,
-                          max: 999,
-                          onChanged: (v) => store.adminUpdateProduct(p.copyWith(stockAvailable: v)),
+                        // Stepper mengecil di layar sempit agar tombol aksi tidak terdorong keluar.
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ShStepper(
+                                value: p.stockAvailable,
+                                min: 0,
+                                max: 999,
+                                onChanged: (v) => store.adminUpdateProduct(p.copyWith(stockAvailable: v)),
+                              ),
+                            ),
+                          ),
                         ),
-                        const Spacer(),
                         ShIconButton(
                           icon: p.isAvailable ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                           style: ShIconButtonStyle.soft,

@@ -159,10 +159,18 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                                       style: AppText.caption.w700.forest.num,
                                     ),
                                   ),
-                                  StatusBadge(
-                                    payStatus.label,
-                                    icon: paymentBadgeIcon(payStatus),
-                                    tone: paymentBadgeTone(payStatus),
+                                  const SizedBox(width: 6),
+                                  // Lencana mengecil di layar sempit agar tidak meluber.
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: StatusBadge(
+                                        payStatus.label,
+                                        icon: paymentBadgeIcon(payStatus),
+                                        tone: paymentBadgeTone(payStatus),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),

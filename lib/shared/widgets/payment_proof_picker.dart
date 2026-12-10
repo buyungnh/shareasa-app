@@ -263,10 +263,18 @@ class PaymentProofStatusBanner extends StatelessWidget {
               const Icon(Icons.verified_user_outlined, size: 18, color: AppColors.forest700),
               const SizedBox(width: 8),
               Expanded(child: Text('Verifikasi Pembayaran Admin', style: AppText.cardTitle)),
-              StatusBadge(
-                payStatus.label,
-                icon: paymentBadgeIcon(payStatus),
-                tone: paymentBadgeTone(payStatus),
+              const SizedBox(width: 6),
+              // Lencana mengecil di layar sempit agar tidak meluber.
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: StatusBadge(
+                    payStatus.label,
+                    icon: paymentBadgeIcon(payStatus),
+                    tone: paymentBadgeTone(payStatus),
+                  ),
+                ),
               ),
             ],
           ),

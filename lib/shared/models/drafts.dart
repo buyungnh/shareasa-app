@@ -16,10 +16,12 @@ class DonationDraft {
     this.note = '',
     this.targetRecipientId = '',
     this.deliveryAddress = '',
-    this.courierId = 'relawan',
+    this.courierId = 'gosend',
     this.voucherCode = '',
     this.discountAmount = 0,
     this.shippingFee = 0,
+    this.serviceFee = 0,
+    this.distanceKm,
     this.paymentProofPath = '',
     this.paymentNote = '',
   });
@@ -43,6 +45,12 @@ class DonationDraft {
   final String voucherCode;
   final int discountAmount;
   final int shippingFee;
+
+  /// Biaya layanan Shareasa (per pesanan), dihitung bersama ongkir.
+  final int serviceFee;
+
+  /// Jarak toko ke tujuan (km) yang dipakai menghitung ongkir; null = belum diketahui.
+  final double? distanceKm;
   final String paymentProofPath;
   final String paymentNote;
 
@@ -64,6 +72,8 @@ class DonationDraft {
     String? voucherCode,
     int? discountAmount,
     int? shippingFee,
+    int? serviceFee,
+    double? distanceKm,
     String? paymentProofPath,
     String? paymentNote,
   }) =>
@@ -85,6 +95,8 @@ class DonationDraft {
         voucherCode: voucherCode ?? this.voucherCode,
         discountAmount: discountAmount ?? this.discountAmount,
         shippingFee: shippingFee ?? this.shippingFee,
+        serviceFee: serviceFee ?? this.serviceFee,
+        distanceKm: distanceKm ?? this.distanceKm,
         paymentProofPath: paymentProofPath ?? this.paymentProofPath,
         paymentNote: paymentNote ?? this.paymentNote,
       );

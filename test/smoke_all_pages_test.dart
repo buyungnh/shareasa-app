@@ -106,7 +106,7 @@ void main() {
               return;
             }
             errors.add(msg.split('\n').first);
-            FlutterError.dumpErrorToConsole(details); // detail widget penyebab untuk diagnosis
+            FlutterError.dumpErrorToConsole(details, forceReport: true); // detail widget penyebab untuk diagnosis
           };
           addTearDown(() => FlutterError.onError = oldOnError);
 

@@ -10,6 +10,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/payment_simulation.dart';
+import '../../../shared/widgets/shipping_section.dart';
 import '../../directory/pages/directory_pages.dart';
 import 'donation_form_page.dart';
 
@@ -78,6 +79,12 @@ class _CartPageState extends ConsumerState<CartPage> {
       showShToast(context, 'Isi alamat penyaluran atau pilih lembaga tujuan.', ToastType.warning);
       return;
     }
+    final shipments = data.shipmentsFor(data.cart, courierId: _courierId, targetRecipientId: _targetRecipientId);
+    final blocked = shipments.where((g) => !g.ready).firstOrNull;
+    if (blocked != null) {
+      showShToast(context, blocked.problem ?? 'Ongkir belum bisa dihitung.', ToastType.warning);
+      return;
+    }
     ref.read(appStoreProvider.notifier).trackEvent('checkout_start', pagePath: '/donor/cart');
     setState(() => _processing = true);
     await Future<void>.delayed(const Duration(milliseconds: 550));
@@ -121,9 +128,14 @@ class _CartPageState extends ConsumerState<CartPage> {
       return s + (f?.pricePerPortion ?? 0) * item.portions;
     });
     final courier = CourierOption.byId(_courierId);
+    // Ongkir per toko dari jarak & berat + biaya layanan per pesanan.
+    final shipments = data.shipmentsFor(items, courierId: _courierId, targetRecipientId: _targetRecipientId);
+    final shipping = shipments.fold<int>(0, (s, g) => s + g.shippingFee);
+    final serviceFee = shipments.fold<int>(0, (s, g) => s + g.serviceFee);
+    final shippingReady = shipments.isNotEmpty && shipments.every((g) => g.ready);
     final voucher = _appliedVoucherCode.isEmpty ? null : data.voucherByCode(_appliedVoucherCode);
-    final discount = voucher?.calculateDiscount(subtotal, courier.fee) ?? 0;
-    final grandTotal = max(0, subtotal - discount + courier.fee);
+    final discount = voucher?.calculateDiscount(subtotal, shipping) ?? 0;
+    final grandTotal = max(0, subtotal - discount + shipping + serviceFee);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -190,7 +202,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          '${formatCurrency(food.pricePerPortion * item.portions, currency)}',
+                                          formatCurrency(food.pricePerPortion * item.portions, currency),
                                           style: AppText.bodySm.w800.forest.num,
                                         ),
                                       ),
@@ -233,24 +245,12 @@ class _CartPageState extends ConsumerState<CartPage> {
                   onChanged: (v) => setState(() => _scheduledDate = v),
                 ),
                 const SizedBox(height: 16),
-                Text('Pilihan Kurir & Ongkos Kirim', style: AppText.section),
-                const SizedBox(height: 10),
-                for (final c in CourierOption.options) ...[
-                  OptionCard(
-                    selected: _courierId == c.id,
-                    leading: IconBox(
-                      icon: c.scope == 'Internasional'
-                          ? Icons.flight_takeoff_rounded
-                          : (c.fee == 0 ? Icons.volunteer_activism_outlined : Icons.local_shipping_outlined),
-                      size: 34,
-                      iconSize: 17,
-                    ),
-                    title: '${c.name} · ${c.fee == 0 ? 'Gratis' : formatCurrency(c.fee, currency)}',
-                    subtitle: '${c.service} (${c.scope}) · ${c.eta}',
-                    onTap: () => setState(() => _courierId = c.id),
-                  ),
-                  const SizedBox(height: 8),
-                ],
+                ShippingSection(
+                  items: items,
+                  courierId: _courierId,
+                  targetRecipientId: _targetRecipientId,
+                  onCourierChanged: (id) => setState(() => _courierId = id),
+                ),
                 const SizedBox(height: 12),
                 Text('Voucher & Pemasaran Promo', style: AppText.section),
                 const SizedBox(height: 10),
@@ -338,8 +338,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                       const SizedBox(height: 8),
                       KvRow(label: 'Subtotal (${data.cartPortionsCount} Porsi)', value: formatCurrency(subtotal, currency)),
                       KvRow(
-                        label: 'Ongkir (${courier.name})',
-                        value: courier.fee == 0 ? 'Gratis (Rp 0)' : formatCurrency(courier.fee, currency),
+                        label: 'Ongkir (${courier.tariff.name})',
+                        value: shippingReady ? formatCurrency(shipping, currency) : 'Belum bisa dihitung',
                       ),
                       if (discount > 0)
                         KvRow(
@@ -347,7 +347,10 @@ class _CartPageState extends ConsumerState<CartPage> {
                           value: '-${formatCurrency(discount, currency)}',
                           valueStyle: AppText.bodySm.w700.success.num,
                         ),
-                      KvRow(label: 'Biaya Layanan Platform', value: 'Rp 0', valueStyle: AppText.bodySm.w700.success),
+                      KvRow(
+                        label: 'Biaya Layanan Shareasa (${shipments.length} pesanan)',
+                        value: formatCurrency(serviceFee, currency),
+                      ),
                       KvRow(
                         label: 'Total Pembayaran',
                         value: formatCurrency(grandTotal, currency),

@@ -84,6 +84,8 @@ abstract final class DbMap {
       lng: (r['lng'] as num?)?.toDouble(),
       description: _s(r['deskripsi']),
       image: _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']),
+      isOnline: r['is_online'] == true,
+      lastActiveAt: DateTime.tryParse(_s(r['terakhir_aktif']))?.toLocal(),
     );
   }
 
@@ -122,6 +124,7 @@ abstract final class DbMap {
       galleryImages: gallery.isEmpty ? [primaryImg] : gallery,
       videoUrl: _s(r['video_url']),
       specs: _strMap(r['spesifikasi']),
+      weightGrams: _i(r['berat_gram']) > 0 ? _i(r['berat_gram']) : FoodProduct.defaultWeightGrams,
     );
   }
 
@@ -145,6 +148,7 @@ abstract final class DbMap {
         'galeri_url': p.galleryImages,
         'video_url': p.videoUrl.isEmpty ? null : p.videoUrl,
         'spesifikasi': p.specs,
+        'berat_gram': p.weightGrams,
       };
 
   // ------------------------------------------------------------ donasi / fidyah
@@ -210,6 +214,8 @@ abstract final class DbMap {
       isSimulated: r['status_bayar'] == 'simulasi',
       courier: _s(r['kurir'], 'Relawan Shareasa'),
       shippingFee: _i(r['ongkir']),
+      serviceFee: _i(r['biaya_layanan']),
+      distanceKm: (r['jarak_km'] as num?)?.toDouble(),
       trackingNumber: _s(r['nomor_resi']),
       deliveryAddress: _s(r['alamat_penerima']),
       voucherCode: _s(r['kode_voucher']),

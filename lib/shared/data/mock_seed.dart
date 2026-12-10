@@ -75,6 +75,7 @@ abstract final class MockSeed {
   static const umkms = [
     Umkm(
       id: 'umkm-01',
+      isOnline: true, // demo: toko 1–3 Online, toko 4 Offline
       name: 'Warung Nasi Ibu Sari',
       owner: 'Ibu Sari Rahmawati',
       category: 'Masakan Rumahan',
@@ -94,6 +95,7 @@ abstract final class MockSeed {
     ),
     Umkm(
       id: 'umkm-02',
+      isOnline: true, // demo: toko 1–3 Online, toko 4 Offline
       name: 'Dapur Berkah Cak Dedi',
       owner: 'Cak Dedi Supriatna',
       category: 'Nasi Box & Katering',
@@ -113,6 +115,7 @@ abstract final class MockSeed {
     ),
     Umkm(
       id: 'umkm-03',
+      isOnline: true, // demo: toko 1–3 Online, toko 4 Offline
       name: 'Warteg Barokah Mas Agung',
       owner: 'Mas Agung Pratama',
       category: 'Warteg & Sayur',

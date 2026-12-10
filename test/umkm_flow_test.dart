@@ -22,8 +22,16 @@ void main() {
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Paket Nasi Rendang');
     await tester.enterText(fields.at(1), '4000');
-    await tester.enterText(fields.at(6), 'Nasi, rendang sapi, sayur daun singkong.');
+    // Deskripsi = kolom teks terakhir (di bawah, perlu digulir).
+    final list = find.byType(ListView).first;
+    await tester.dragUntilVisible(find.textContaining('Deskripsi Komposisi'), list, const Offset(0, -200));
+    await settle(tester);
+    await tester.enterText(find.byType(TextFormField).last, 'Nasi, rendang sapi, sayur daun singkong.');
     await tapText(tester, 'Simpan Produk Baru');
+
+    // Kembali ke atas form: kolom nama & harga dimuat lagi (urutan indeks normal).
+    tester.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position.jumpTo(0);
+    await settle(tester);
     expect(find.text('Harga minimal Rp 5.000.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).at(1), '22000');

@@ -46,11 +46,10 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     final isDirect = d.mode == DonationMode.directFood;
     final food = data.foodById(d.foodId);
     final umkm = food == null ? null : data.umkmById(food.umkmId);
-    final courier = CourierOption.byId(d.courierId);
     final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
     final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
-    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, courier.fee) ?? d.discountAmount);
-    final total = isDirect ? 0 : (subtotal - discount + courier.fee).clamp(0, 999999999);
+    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, d.shippingFee) ?? d.discountAmount);
+    final total = isDirect ? 0 : (subtotal - discount + d.shippingFee + d.serviceFee).clamp(0, 999999999);
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '');
 
     return Scaffold(

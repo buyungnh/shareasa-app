@@ -48,7 +48,6 @@ class RegisterPage extends ConsumerStatefulWidget {
 class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _phone = TextEditingController();
   final _address = TextEditingController();
   final _store = TextEditingController();
   final _hours = TextEditingController();
@@ -72,7 +71,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _address, _store, _hours, _household, _email, _password, _confirm]) {
+    for (final c in [_name, _address, _store, _hours, _household, _email, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -87,7 +86,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
       email: email,
       password: _password.text,
       name: _name.text.trim(),
-      phone: _phone.text.trim(),
+      phone: '', // nomor HP tidak lagi diminta
       city: '$_district, Surabaya',
       address: _address.text.trim(),
       storeName: role == AppRole.umkm ? _store.text.trim() : '',
@@ -202,17 +201,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             autofillHints: const [AutofillHints.name],
             textInputAction: TextInputAction.next,
             validator: Validators.all([Validators.required(), Validators.minLength(3)]),
-          ),
-          gap,
-          ShTextField(
-            label: 'Nomor WhatsApp / HP',
-            controller: _phone,
-            hint: '0812-xxxx-xxxx',
-            required: true,
-            keyboardType: TextInputType.phone,
-            autofillHints: const [AutofillHints.telephoneNumber],
-            textInputAction: TextInputAction.next,
-            validator: Validators.all([Validators.required(), Validators.phone()]),
           ),
           gap,
           // Scope aplikasi: Surabaya saja → pilih kecamatan, disimpan sebagai "<Kecamatan>, Surabaya".

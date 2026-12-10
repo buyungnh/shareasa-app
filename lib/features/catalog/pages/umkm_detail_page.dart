@@ -11,6 +11,7 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/social_share_sheet.dart';
 import '../../map/pages/umkm_map_page.dart';
+import '../../../shared/widgets/online_badge.dart';
 
 /// DON-04 & PEN-06 — Profil Mitra UMKM (dipakai Donatur & Penerima).
 class UmkmDetailPage extends ConsumerWidget {
@@ -88,6 +89,7 @@ class UmkmDetailPage extends ConsumerWidget {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
+                          UmkmOnlineBadge(umkm: umkm),
                           StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white),
                           if (shortAreaOf(umkm).isNotEmpty)
                             StatusBadge(shortAreaOf(umkm), icon: Icons.location_on_outlined, tone: BadgeTone.white),
@@ -136,8 +138,11 @@ class UmkmDetailPage extends ConsumerWidget {
                       Text(umkm.description, style: AppText.bodySm.secondary),
                       const SizedBox(height: 12),
                       KvRow(label: 'Alamat', value: umkm.address),
-                      KvRow(label: 'Jam Operasional', value: umkm.openHours.isEmpty ? '-' : umkm.openHours),
-                      KvRow(label: 'Kontak', value: umkm.phone.isEmpty ? '-' : umkm.phone, last: true),
+                      KvRow(
+                        label: 'Jam Operasional',
+                        value: umkm.openHours.isEmpty ? '-' : umkm.openHours,
+                        last: true,
+                      ),
                       if (umkm.hasLocation) ...[
                         const SizedBox(height: 12),
                         UmkmMiniMap(

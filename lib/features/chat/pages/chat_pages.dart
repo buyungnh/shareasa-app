@@ -11,6 +11,7 @@ import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/online_badge.dart';
 import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/status.dart';
 import '../../auth/state/auth_controller.dart';
@@ -423,6 +424,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   Timer? _replyTimer;
+
+  /// Balasan otomatis "vendor offline" sudah ditampilkan di sesi ini.
+  bool _offlineNoticeShown = false;
   bool _loading = false;
   String? _loadError;
   ActiveRemoteChatIdNotifier? _activeChatNotifier;
@@ -531,7 +535,37 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     if (mounted) {
       _scrollToEnd();
       if (error != null) showShToast(context, error, ToastType.error);
+      if (error == null) _maybeOfflineAutoReply(channel);
     }
+  }
+
+  /// Toko UMKM lawan bicara (bila percakapan ini dengan UMKM).
+  Umkm? _counterpartStore(AppData data, AppRole me) {
+    if (me == AppRole.umkm) return null;
+    final chat = data.chatByTx(widget.txId, _resolvedChannel(me));
+    if (chat != null && !chat.involves(AppRole.umkm)) return null;
+    final req = data.requestById(widget.txId) ?? data.requestById(chat?.requestId);
+    final tx = data.donationById(widget.txId);
+    return data.umkmById(tx?.umkmId ?? req?.umkmId ?? chat?.umkmId);
+  }
+
+  /// Vendor sedang offline → balasan otomatis sekali per sesi chat (hanya tampil di
+  /// perangkat ini, tidak tersimpan sebagai pesan vendor).
+  void _maybeOfflineAutoReply(ChatChannelType channel) {
+    if (_offlineNoticeShown) return;
+    final me = ref.read(authControllerProvider).role;
+    final umkm = _counterpartStore(ref.read(appStoreProvider), me);
+    if (umkm == null || umkm.isActiveNow) return;
+    _offlineNoticeShown = true;
+    ref.read(appStoreProvider.notifier).sendChatMessage(
+          widget.txId,
+          AppRole.umkm,
+          'Pesan otomatis: ${umkm.name} sedang offline. Pesanmu sudah terkirim dan akan '
+          'dibalas saat vendor aktif kembali.',
+          autoReply: true,
+          channel: channel,
+        );
+    _scrollToEnd();
   }
 
   @override
@@ -640,7 +674,23 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(cp.name, style: AppText.bodySm.w800, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(_roleLabel(cp.role), style: AppText.micro.muted),
+                  if (_counterpartStore(data, me) case final store?)
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _roleLabel(cp.role),
+                            style: AppText.micro.muted,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        UmkmOnlineBadge(umkm: store, small: true),
+                      ],
+                    )
+                  else
+                    Text(_roleLabel(cp.role), style: AppText.micro.muted),
                 ],
               ),
             ),
@@ -764,6 +814,24 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                         ],
                       ),
           ),
+          if (_counterpartStore(data, me) case final store? when !store.isActiveNow)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              color: AppColors.warningBg,
+              child: Row(
+                children: [
+                  const Icon(Icons.schedule_rounded, size: 16, color: AppColors.warning),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${store.name} sedang offline. Pesan tetap terkirim & dibalas saat vendor aktif kembali.',
+                      style: AppText.micro.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Container(
             color: AppColors.white,
             child: SafeArea(

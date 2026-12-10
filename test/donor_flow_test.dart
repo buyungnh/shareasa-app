@@ -13,6 +13,8 @@ void main() {
     expect(find.text('JEMBATANI KEBAIKAN & BERBAGI PANGAN'), findsOneWidget);
     final before = c.read(appStoreProvider).donations.length;
     final pointsBefore = c.read(appStoreProvider).profileOf(AppRole.donor).points;
+    // Titik antar = lokasi toko umkm-01 (jarak 0 km) → GoSend: tarif dasar Rp15.000 + layanan Rp2.000.
+    c.read(appStoreProvider.notifier).setUserLocation(-7.3203, 112.7757);
 
     await tapText(tester, 'Donasi Makanan');
     expect(find.text('Buat Donasi Makanan'), findsOneWidget);
@@ -28,7 +30,7 @@ void main() {
     ]) {
       expect(find.text(removed), findsNothing);
     }
-    await tapText(tester, 'Lanjut ke Ringkasan (Rp 90.000)');
+    await tapText(tester, 'Lanjut ke Ringkasan (Rp 107.000)');
     expect(find.text('Ringkasan Donasi'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
     await tapText(tester, 'Bayar Sekarang (QRIS · Simulasi)');
@@ -38,7 +40,8 @@ void main() {
     final data = c.read(appStoreProvider);
     expect(data.donations.length, before + 1);
     expect(data.donations.first.isSimulated, isTrue);
-    expect(data.donations.first.totalAmount, 90000);
+    expect(data.donations.first.totalAmount, 107000); // 90.000 paket + 15.000 ongkir + 2.000 layanan
+    expect((data.donations.first.shippingFee, data.donations.first.serviceFee), (15000, 2000));
     expect(data.profileOf(AppRole.donor).points, pointsBefore + 50);
     expect(find.text('Status Donasi'), findsOneWidget);
     expect(c.read(routerProvider).state.matchedLocation, startsWith('/donor/donation/'));
@@ -130,6 +133,7 @@ void main() {
     final c = await loginAs(tester, AppRole.donor);
     // Draf lama bermode donasi langsung tetap dialihkan ke paket UMKM.
     c.read(appStoreProvider.notifier).updateDonationDraft((d) => d.copyWith(mode: DonationMode.directFood));
+    c.read(appStoreProvider.notifier).setUserLocation(-7.3203, 112.7757);
     await goTo(tester, c, '/donor/donate/new', push: true);
     expect(find.text('Donasi Makanan Sendiri'), findsNothing);
     expect(find.text('Nama / Jenis Makanan'), findsNothing);

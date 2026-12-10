@@ -231,7 +231,8 @@ class KvRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppText.bodySm.muted),
+          // Label panjang turun baris, bukan meluber ke kanan.
+          Flexible(child: Text(label, style: AppText.bodySm.muted)),
           const SizedBox(width: 12),
           Expanded(
             child: Align(

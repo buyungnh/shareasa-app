@@ -186,6 +186,8 @@ class Donation {
     this.beneficiaryAvatarUrl = '',
     this.courier = 'Relawan Shareasa',
     this.shippingFee = 0,
+    this.serviceFee = 0,
+    this.distanceKm,
     this.trackingNumber = '',
     this.deliveryAddress = '',
     this.voucherCode = '',
@@ -248,6 +250,12 @@ class Donation {
   /// Logistik, voucher, mata uang, dan referensi payment gateway.
   final String courier;
   final int shippingFee;
+
+  /// Biaya layanan Shareasa per pesanan (`orders.biaya_layanan`).
+  final int serviceFee;
+
+  /// Jarak toko ke tujuan yang dipakai menghitung ongkir (`orders.jarak_km`).
+  final double? distanceKm;
   final String trackingNumber;
   final String deliveryAddress;
   final String voucherCode;
@@ -289,6 +297,8 @@ class Donation {
     String? beneficiaryAvatarUrl,
     String? courier,
     int? shippingFee,
+    int? serviceFee,
+    double? distanceKm,
     String? trackingNumber,
     String? deliveryAddress,
     String? voucherCode,
@@ -338,6 +348,8 @@ class Donation {
       beneficiaryAvatarUrl: beneficiaryAvatarUrl ?? this.beneficiaryAvatarUrl,
       courier: courier ?? this.courier,
       shippingFee: shippingFee ?? this.shippingFee,
+      serviceFee: serviceFee ?? this.serviceFee,
+      distanceKm: distanceKm ?? this.distanceKm,
       trackingNumber: trackingNumber ?? this.trackingNumber,
       deliveryAddress: deliveryAddress ?? this.deliveryAddress,
       voucherCode: voucherCode ?? this.voucherCode,

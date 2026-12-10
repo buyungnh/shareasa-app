@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
@@ -23,8 +24,8 @@ class DonationSummaryPage extends ConsumerWidget {
     final courier = CourierOption.byId(d.courierId);
     final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
     final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
-    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, courier.fee) ?? d.discountAmount);
-    final total = isDirect ? 0 : (subtotal - discount + courier.fee).clamp(0, 999999999);
+    final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, d.shippingFee) ?? d.discountAmount);
+    final total = isDirect ? 0 : (subtotal - discount + d.shippingFee + d.serviceFee).clamp(0, 999999999);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -56,8 +57,8 @@ class DonationSummaryPage extends ConsumerWidget {
                   KvRow(label: 'Harga per Porsi', value: formatRupiah(food?.pricePerPortion ?? 0)),
                   KvRow(label: 'Subtotal', value: formatRupiah(subtotal)),
                   KvRow(
-                    label: 'Kurir (${courier.name})',
-                    value: courier.fee == 0 ? 'Gratis (Rp 0)' : formatRupiah(courier.fee),
+                    label: 'Ongkir (${courier.tariff.name}${d.distanceKm == null ? '' : ' · ${formatDistance(d.distanceKm!)}'})',
+                    value: formatRupiah(d.shippingFee),
                   ),
                   if (d.deliveryAddress.isNotEmpty)
                     KvRow(label: 'Alamat Penyaluran', value: d.deliveryAddress),
@@ -67,7 +68,7 @@ class DonationSummaryPage extends ConsumerWidget {
                       value: '-${formatRupiah(discount)}',
                       valueStyle: AppText.bodySm.w700.success,
                     ),
-                  KvRow(label: 'Biaya Layanan', value: 'Gratis (Rp 0)', valueStyle: AppText.bodySm.w700.success),
+                  KvRow(label: 'Biaya Layanan Shareasa', value: formatRupiah(d.serviceFee)),
                   const KvRow(label: 'Metode Pembayaran', value: 'QRIS'),
                   KvRow(
                     label: 'Total Donasi',

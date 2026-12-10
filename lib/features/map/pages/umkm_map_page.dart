@@ -14,6 +14,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../auth/state/auth_controller.dart';
+import '../../../shared/widgets/online_badge.dart';
 
 /// Titik lokasi acuan kampus Surabaya Timur agar jarak seperti ShopeeFood bisa langsung
 /// diuji bahkan pada perangkat tanpa GPS (mis. desktop/web).
@@ -522,6 +523,8 @@ class _UmkmMapCard extends StatelessWidget {
                         Expanded(
                           child: Text(umkm.name, style: AppText.cardTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                         ),
+                        const SizedBox(width: 6),
+                        UmkmOnlineBadge(umkm: umkm, small: true),
                         if (dist != null) ...[
                           const SizedBox(width: 6),
                           StatusBadge(dist, tone: BadgeTone.forest),

@@ -59,7 +59,7 @@ void main() {
     await tapText(tester, 'Edit Profil');
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Hendra W');
-    await tester.enterText(find.byType(TextFormField).at(5), '6');
+    await tester.enterText(find.byType(TextFormField).at(4), '6');
     await tapText(tester, 'Simpan Perubahan');
     final p = c.read(appStoreProvider).profileOf(AppRole.beneficiary);
     expect(p.name, 'Hendra W');

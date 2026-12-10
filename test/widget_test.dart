@@ -67,8 +67,8 @@ void main() {
     expect(find.text('Daftar Shareasa'), findsOneWidget);
 
     await tapText(tester, 'Daftar & Kirim Kode OTP');
-    // nama, HP, alamat, email, kata sandi, konfirmasi + kecamatan (dropdown)
-    expect(find.text('Wajib diisi.'), findsNWidgets(6));
+    // nama, alamat, email, kata sandi, konfirmasi + kecamatan (dropdown)
+    expect(find.text('Wajib diisi.'), findsNWidgets(5));
     expect(find.text('Pilih kecamatan tempat tinggal.'), findsOneWidget);
     expect(find.text('Pilih salah satu peran.'), findsOneWidget);
     expect(find.text('Anda harus menyetujui syarat & ketentuan.'), findsOneWidget);

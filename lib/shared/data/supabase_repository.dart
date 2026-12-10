@@ -359,37 +359,55 @@ class SupabaseRepository {
     if (d.paymentProofUrl.isNotEmpty) {
       proofUrl = await _uploadIfLocal(d.paymentProofUrl, bucket: 'payment-proofs', name: d.id) ?? d.paymentProofUrl;
     }
+    final common = <String, dynamic>{
+      'p_kode': d.id,
+      'p_product_id': d.foodId,
+      'p_porsi': d.portions,
+      'p_jadwal': d.scheduledDate,
+      'p_metode': d.paymentMethod,
+      'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
+      'p_alamat_penerima': d.deliveryAddress.isEmpty ? null : d.deliveryAddress,
+      'p_kurir': d.courier,
+      'p_kode_voucher': d.voucherCode.isEmpty ? null : d.voucherCode,
+      'p_diskon': d.discountAmount,
+      'p_mata_uang': d.currency,
+      'p_gateway_ref': d.gatewayRef.isEmpty ? null : d.gatewayRef,
+      'p_bukti_bayar_url': proofUrl,
+      'p_catatan_bayar': d.paymentNote.isEmpty ? null : d.paymentNote,
+    };
+    // v3: ongkir per jarak & berat + biaya layanan tersimpan terpisah.
     try {
-      final row = await _c.rpc('create_food_donation_v2', params: {
-        'p_kode': d.id,
-        'p_product_id': d.foodId,
-        'p_porsi': d.portions,
-        'p_jadwal': d.scheduledDate,
-        'p_metode': d.paymentMethod,
-        'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
-        'p_alamat_penerima': d.deliveryAddress.isEmpty ? null : d.deliveryAddress,
-        'p_kurir': d.courier,
+      final row = await _c.rpc('create_food_donation_v3', params: {
+        ...common,
         'p_ongkir': d.shippingFee,
-        'p_kode_voucher': d.voucherCode.isEmpty ? null : d.voucherCode,
-        'p_diskon': d.discountAmount,
-        'p_mata_uang': d.currency,
-        'p_gateway_ref': d.gatewayRef.isEmpty ? null : d.gatewayRef,
-        'p_bukti_bayar_url': proofUrl,
-        'p_catatan_bayar': d.paymentNote.isEmpty ? null : d.paymentNote,
+        'p_biaya_layanan': d.serviceFee,
+        'p_jarak_km': d.distanceKm,
       });
       _orderIds[d.id] = '${(row as Map)['id']}';
+      return;
     } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202') rethrow;
-      final row = await _c.rpc('create_food_donation', params: {
-        'p_kode': d.id,
-        'p_product_id': d.foodId,
-        'p_porsi': d.portions,
-        'p_jadwal': d.scheduledDate,
-        'p_metode': d.paymentMethod,
-        'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
+      if (e.code != 'PGRST202') rethrow; // v3 belum dipasang → pakai v2
+    }
+    try {
+      // v2 tidak punya kolom biaya layanan: digabung ke ongkir agar total yang dibayar tetap sama.
+      final row = await _c.rpc('create_food_donation_v2', params: {
+        ...common,
+        'p_ongkir': d.shippingFee + d.serviceFee,
       });
       _orderIds[d.id] = '${(row as Map)['id']}';
+      return;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow; // v2 juga belum ada → versi paling awal
     }
+    final row = await _c.rpc('create_food_donation', params: {
+      'p_kode': d.id,
+      'p_product_id': d.foodId,
+      'p_porsi': d.portions,
+      'p_jadwal': d.scheduledDate,
+      'p_metode': d.paymentMethod,
+      'p_catatan': DbMap.joinTarget(d.note, d.targetRecipientId),
+    });
+    _orderIds[d.id] = '${(row as Map)['id']}';
   }
 
   Future<void> createFidyah(Donation d, String phone) async {
@@ -478,8 +496,26 @@ class SupabaseRepository {
   Future<void> upsertProduct(FoodProduct p) async {
     final url = await _uploadIfLocal(p.image, bucket: 'product-images', name: p.id);
     final row = DbMap.productToDb(p)..['foto_url'] = url;
-    await _c.from('products').upsert(row);
+    try {
+      await _c.from('products').upsert(row);
+    } on PostgrestException catch (e) {
+      // Kolom `berat_gram` belum ada (migrasi ongkir belum dijalankan) → simpan tanpa berat.
+      if (e.code != 'PGRST204' || !e.message.contains('berat_gram')) rethrow;
+      await _c.from('products').upsert(row..remove('berat_gram'));
+    }
   }
+
+  // ---------------------------------------------------------------- status online vendor
+  /// Nyalakan / matikan status Online toko milik akun ini & catat tanda aktif.
+  Future<void> setStoreOnline(String umkmId, bool online) => _c.from('umkm').update({
+        'is_online': online,
+        'terakhir_aktif': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', umkmId);
+
+  /// Tanda "aplikasi penjual masih terbuka" (dikirim berkala selama Online).
+  Future<void> touchStoreActive(String umkmId) => _c.from('umkm').update({
+        'terakhir_aktif': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', umkmId);
 
   Future<void> deleteProduct(String id) => _c.from('products').delete().eq('id', id);
 

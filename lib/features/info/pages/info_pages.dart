@@ -231,7 +231,7 @@ class AboutPage extends ConsumerWidget {
                   children: [
                     const Icon(Icons.verified_user_outlined, size: 18, color: AppColors.forest700),
                     const SizedBox(width: 8),
-                    Text('Keamanan & Media Sosial Resmi', style: AppText.cardTitle),
+                    Expanded(child: Text('Keamanan & Media Sosial Resmi', style: AppText.cardTitle)),
                   ],
                 ),
                 const SizedBox(height: 8),

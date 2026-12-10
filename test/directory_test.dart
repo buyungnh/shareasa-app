@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/core/routing/app_router.dart';
 import 'package:shareasa_app/features/directory/pages/directory_pages.dart';
@@ -86,7 +87,14 @@ void main() {
     expect(c.read(appStoreProvider).donationDraft.targetRecipientId, 'pen-53');
     expect(find.text('Rusun Pesapen'), findsOneWidget);
 
-    await tapText(tester, 'Lanjut ke Ringkasan (Rp 90.000)');
+    // Total kini = harga paket + ongkir (jarak toko → lembaga) + biaya layanan.
+    final lanjutFinder = find.textContaining('Lanjut ke Ringkasan');
+    await tester.scrollUntilVisible(lanjutFinder, 300, scrollable: find.byType(Scrollable).first);
+    final lanjut = tester.widget<Text>(lanjutFinder).data!;
+    final draft = c.read(appStoreProvider).donationDraft;
+    expect(draft.targetRecipientId, 'pen-53');
+    expect(lanjut, isNot('Lanjut ke Ringkasan (Rp 90.000)')); // sudah termasuk ongkir
+    await tapText(tester, lanjut);
     expect(find.text('Lembaga Tujuan'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
     await tapText(tester, 'Bayar Sekarang (QRIS · Simulasi)');

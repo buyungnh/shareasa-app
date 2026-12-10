@@ -1,3 +1,4 @@
+import '../../core/utils/shipping.dart';
 import 'app_role.dart';
 
 /// Item di keranjang donasi multi-paket.
@@ -33,63 +34,33 @@ class CourierOption {
   final String scope;
   final String codePrefix;
 
+  /// Hanya dua cara antar: GoSend atau diantar sendiri oleh vendor UMKM.
+  /// [fee] = tarif dasar; ongkir sebenarnya dihitung per jarak & berat lewat [tariff].
   static const List<CourierOption> options = [
     CourierOption(
-      id: 'relawan',
-      name: 'Relawan Shareasa',
-      service: 'Penyaluran Komunitas',
-      eta: 'Estimasi 40 menit',
-      fee: 0,
-      scope: 'Lokal',
-      codePrefix: 'RLW',
-    ),
-    CourierOption(
       id: 'gosend',
-      name: 'GoSend Instant',
-      service: 'Kurir Instan Dalam Kota',
-      eta: 'Estimasi 25 menit',
-      fee: 12000,
-      scope: 'Lokal',
+      name: 'GoSend',
+      service: 'Kurir Instan Dalam Kota (Estimasi)',
+      eta: 'Estimasi 25–45 menit',
+      fee: 15000,
+      scope: 'Maks. 15 km',
       codePrefix: 'GSN',
     ),
     CourierOption(
-      id: 'jne',
-      name: 'JNE Reguler',
-      service: 'Pengiriman Nasional',
-      eta: '1–2 hari kerja',
+      id: 'vendor',
+      name: 'Diantar Vendor',
+      service: 'Diantar Sendiri oleh Mitra UMKM',
+      eta: 'Estimasi 30–60 menit',
       fee: 10000,
-      scope: 'Nasional',
-      codePrefix: 'JNE',
-    ),
-    CourierOption(
-      id: 'jnt',
-      name: 'J&T Express',
-      service: 'Ekspedisi Nasional',
-      eta: '1–2 hari kerja',
-      fee: 11000,
-      scope: 'Nasional',
-      codePrefix: 'JNT',
-    ),
-    CourierOption(
-      id: 'sicepat',
-      name: 'SiCepat BEST',
-      service: 'Ekspres Besok Sampai',
-      eta: '1 hari kerja',
-      fee: 14000,
-      scope: 'Nasional',
-      codePrefix: 'SCP',
-    ),
-    CourierOption(
-      id: 'dhl',
-      name: 'DHL Express',
-      service: 'Pengiriman Internasional',
-      eta: '2–4 hari kerja',
-      fee: 85000,
-      scope: 'Internasional',
-      codePrefix: 'DHL',
+      scope: 'Maks. 7 km',
+      codePrefix: 'VDR',
     ),
   ];
 
+  /// Tarif ongkir per km & berat untuk kurir ini.
+  ShippingTariff get tariff => ShippingTariff.byId(id);
+
+  /// Id lama (relawan, JNE, J&T, SiCepat, DHL) dialihkan ke GoSend.
   static CourierOption byId(String id) =>
       options.where((o) => o.id == id).firstOrNull ?? options.first;
 

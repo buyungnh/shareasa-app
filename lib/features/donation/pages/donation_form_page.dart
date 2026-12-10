@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/shipping_section.dart';
 import '../../directory/pages/directory_pages.dart';
 
 const scheduleOptions = ['Hari Ini, 12.00 WIB', 'Hari Ini, 16.00 WIB', 'Besok, 11.30 WIB', 'Jumat Berkah, 11.00 WIB'];
@@ -65,18 +66,26 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
   }
 
   void _submit(FoodProduct selected) {
-    final d = ref.read(appStoreProvider).donationDraft;
-    final courierOpt = CourierOption.byId(d.courierId);
+    final data = ref.read(appStoreProvider);
+    final d = data.donationDraft;
+    final shipment = _shipment(data, selected);
+    if (shipment == null || !shipment.ready) {
+      showShToast(context, shipment?.problem ?? 'Ongkir belum bisa dihitung.', ToastType.warning);
+      return;
+    }
     final subtotal = selected.pricePerPortion * d.portions;
-    final v = ref.read(appStoreProvider).voucherByCode(_voucher.text.trim());
-    final discount = v?.calculateDiscount(subtotal, courierOpt.fee) ?? 0;
+    final v = data.voucherByCode(_voucher.text.trim());
+    final discount = v?.calculateDiscount(subtotal, shipment.shippingFee) ?? 0;
     ref.read(appStoreProvider.notifier).updateDonationDraft(
           (d) => d.copyWith(
             // Selalu sponsor paket UMKM (draf lama bermode donasi langsung ikut dialihkan).
             mode: DonationMode.umkmSponsor,
             foodId: selected.id,
             deliveryAddress: _address.text.trim(),
-            shippingFee: courierOpt.fee,
+            courierId: CourierOption.byId(d.courierId).id,
+            shippingFee: shipment.shippingFee,
+            serviceFee: shipment.serviceFee,
+            distanceKm: shipment.quote?.distanceKm,
             paymentMethod: 'QRIS',
             voucherCode: v?.code ?? '',
             discountAmount: discount,
@@ -84,6 +93,18 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
           ),
         );
     context.push('/donor/donate/summary');
+  }
+
+  /// Ongkir paket terpilih (satu toko = satu pesanan) dari jarak & berat.
+  ShipmentGroup? _shipment(AppData data, FoodProduct selected) {
+    final d = data.donationDraft;
+    return data
+        .shipmentsFor(
+          [CartItem(productId: selected.id, portions: d.portions.clamp(1, 100))],
+          courierId: d.courierId,
+          targetRecipientId: d.targetRecipientId,
+        )
+        .firstOrNull;
   }
 
   @override
@@ -95,10 +116,12 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
     final foods = data.productsIn(data.profileOf(AppRole.donor).city).where((p) => p.isAvailable).toList();
     final selected = foods.where((f) => f.id == draft.foodId).firstOrNull ?? (foods.isEmpty ? null : foods.first);
     final subtotal = (selected?.pricePerPortion ?? 0) * draft.portions;
-    final courierOpt = CourierOption.byId(draft.courierId);
+    final shipment = selected == null ? null : _shipment(data, selected);
+    final shipping = shipment?.shippingFee ?? 0;
+    final serviceFee = shipment?.serviceFee ?? 0;
     final voucher = draft.voucherCode.isEmpty ? null : data.voucherByCode(draft.voucherCode);
-    final discount = voucher?.calculateDiscount(subtotal, courierOpt.fee) ?? 0;
-    final total = (subtotal - discount + courierOpt.fee).clamp(0, 999999999);
+    final discount = voucher?.calculateDiscount(subtotal, shipping) ?? 0;
+    final total = (subtotal - discount + shipping + serviceFee).clamp(0, 999999999);
     const gap = SizedBox(height: 12);
 
     return Scaffold(
@@ -172,20 +195,15 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
             minLines: 2,
           ),
           gap,
-          ShDropdown<String>(
-            label: 'Kurir & Ongkos Kirim',
-            value: CourierOption.options.any((c) => c.id == draft.courierId) ? draft.courierId : 'relawan',
-            items: [for (final c in CourierOption.options) c.id],
-            itemLabel: (id) {
-              final c = CourierOption.byId(id);
-              return '${c.name} (${c.eta}) — ${c.fee == 0 ? 'Gratis (Rp 0)' : formatRupiah(c.fee)}';
-            },
-            onChanged: (id) {
-              final c = CourierOption.byId(id);
-              store.updateDonationDraft((d) => d.copyWith(courierId: id, shippingFee: c.fee));
-            },
-          ),
-          gap,
+          if (selected != null) ...[
+            ShippingSection(
+              items: [CartItem(productId: selected.id, portions: draft.portions.clamp(1, 100))],
+              courierId: CourierOption.byId(draft.courierId).id,
+              targetRecipientId: draft.targetRecipientId,
+              onCourierChanged: (id) => store.updateDonationDraft((d) => d.copyWith(courierId: id)),
+            ),
+            gap,
+          ],
           ShDropdown<String>(
             label: 'Jadwal Penyaluran',
             value: draft.scheduledDate,
@@ -208,7 +226,7 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                 label: 'Pakai',
                 variant: ShButtonVariant.secondary,
                 small: true,
-                onPressed: () => _applyVoucher(subtotal, courierOpt.fee),
+                onPressed: () => _applyVoucher(subtotal, shipping),
               ),
             ],
           ),
@@ -224,7 +242,7 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
                       active: draft.voucherCode == v.code,
                       onTap: () {
                         _voucher.text = v.code;
-                        _applyVoucher(subtotal, courierOpt.fee);
+                        _applyVoucher(subtotal, shipping);
                       },
                     ),
                     const SizedBox(width: 6),

@@ -144,6 +144,7 @@ class DonorHistoryDetailPage extends ConsumerWidget {
                 if (d.trackingNumber.isNotEmpty)
                   KvRow(label: 'Nomor Resi', value: d.trackingNumber, valueStyle: AppText.bodySm.w700.forest.num),
                 if (d.shippingFee > 0) KvRow(label: 'Ongkir', value: formatRupiah(d.shippingFee)),
+                if (d.serviceFee > 0) KvRow(label: 'Biaya Layanan', value: formatRupiah(d.serviceFee)),
                 if (d.discountAmount > 0)
                   KvRow(label: 'Diskon (${d.voucherCode})', value: '-${formatRupiah(d.discountAmount)}'),
                 if (d.fidyahDays > 0)

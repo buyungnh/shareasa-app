@@ -10,6 +10,41 @@ import '../data/supabase_repository.dart';
 import '../data/surabaya_directory.dart';
 import '../data/sync_service.dart';
 import '../models/models.dart';
+import '../../core/utils/shipping.dart';
+
+export '../../core/utils/shipping.dart';
+
+/// Titik tujuan pengiriman (koordinat + nama tampilan).
+typedef DeliveryPoint = ({double lat, double lng, String label});
+
+/// Satu pesanan per toko UMKM: isi, berat, dan ongkir hasil hitung.
+class ShipmentGroup {
+  const ShipmentGroup({
+    required this.umkmId,
+    required this.umkmName,
+    required this.items,
+    required this.subtotal,
+    required this.weightGrams,
+    this.quote,
+    this.problem,
+  });
+
+  final String umkmId;
+  final String umkmName;
+  final List<CartItem> items;
+  final int subtotal;
+  final int weightGrams;
+
+  /// `null` bila ongkir belum bisa dihitung (lihat [problem]).
+  final ShippingQuote? quote;
+
+  /// Alasan pesanan belum bisa dikirim (lokasi kosong / di luar jangkauan).
+  final String? problem;
+
+  bool get ready => quote != null && problem == null;
+  int get shippingFee => quote?.shippingFee ?? 0;
+  int get serviceFee => quote?.serviceFee ?? 0;
+}
 
 /// Snapshot seluruh data aplikasi (setara `state` di `js/state.js`).
 class AppData {
@@ -230,6 +265,72 @@ class AppData {
 
   Umkm? umkmById(String? id) => _firstWhere(umkms, (u) => u.id == id);
   FoodProduct? foodById(String? id) => _firstWhere(products, (p) => p.id == id);
+
+  // ---------------------------------------------------------------- ongkir
+  /// Titik tujuan pengiriman untuk hitung jarak: lembaga penerima yang dipilih,
+  /// atau lokasi pengguna (GPS / titik kampus). `null` = belum ada titik tujuan.
+  DeliveryPoint? deliveryPointFor(String targetRecipientId) {
+    final r = SurabayaDirectory.recipientById(targetRecipientId);
+    if (r != null) return (lat: r.lat, lng: r.lng, label: r.name);
+    final me = userLocation;
+    if (me != null) return (lat: me.lat, lng: me.lng, label: 'Lokasi Anda');
+    return null;
+  }
+
+  /// Rincian pengiriman per toko untuk [items] (keranjang / satu paket):
+  /// satu toko = satu pesanan = satu ongkir + satu biaya layanan.
+  List<ShipmentGroup> shipmentsFor(
+    List<CartItem> items, {
+    required String courierId,
+    required String targetRecipientId,
+  }) {
+    final tariff = ShippingTariff.byId(courierId);
+    final dest = deliveryPointFor(targetRecipientId);
+    final byUmkm = <String, List<CartItem>>{};
+    for (final item in items) {
+      final food = foodById(item.productId);
+      if (food == null) continue;
+      byUmkm.putIfAbsent(food.umkmId, () => []).add(item);
+    }
+    return [
+      for (final entry in byUmkm.entries)
+        () {
+          final umkm = umkmById(entry.key);
+          var subtotal = 0;
+          var weight = 0;
+          for (final item in entry.value) {
+            final f = foodById(item.productId)!;
+            subtotal += f.pricePerPortion * item.portions;
+            weight += f.weightGrams * item.portions;
+          }
+          ShippingQuote? quote;
+          String? problem;
+          if (umkm == null || !umkm.hasLocation) {
+            problem = 'Lokasi toko ${umkm?.name ?? ''} belum diatur, ongkir belum bisa dihitung.';
+          } else if (dest == null) {
+            problem = 'Pilih lembaga tujuan atau aktifkan lokasi untuk menghitung ongkir.';
+          } else {
+            quote = tariff.quote(
+              distanceKm: geo.distanceKm(umkm.lat!, umkm.lng!, dest.lat, dest.lng),
+              weightGrams: weight,
+            );
+            if (quote.outOfRange) {
+              problem = '${tariff.name} hanya sampai ${tariff.maxKm.toStringAsFixed(0)} km '
+                  '(jarak ${geo.formatDistance(quote.distanceKm)}). Pilih kurir lain atau tujuan lebih dekat.';
+            }
+          }
+          return ShipmentGroup(
+            umkmId: entry.key,
+            umkmName: umkm?.name ?? '-',
+            items: entry.value,
+            subtotal: subtotal,
+            weightGrams: weight,
+            quote: quote,
+            problem: problem,
+          );
+        }(),
+    ];
+  }
   Donation? donationById(String? id) => _firstWhere(donations, (d) => d.id == id);
   FoodRequest? requestById(String? id) => _firstWhere(requests, (r) => r.id == id);
   ChatThread? chatByTx(String? txId, [ChatChannelType? channel]) => _firstWhere(
@@ -334,6 +435,34 @@ class AppStore extends Notifier<AppData> {
 
   void _sync(String label, Future<void> Function(SupabaseRepository repo) op, {bool refresh = true}) =>
       _syncer.push(label, op, refreshAfter: refresh);
+
+  // ---------------------------------------------------------------- status online vendor
+  Umkm? get myStore => state.umkmById(state.myUmkmId);
+
+  /// Penjual menyalakan / mematikan status Online tokonya.
+  void setStoreOnline(bool online) {
+    final id = state.myUmkmId;
+    updateUmkmPresence(id, isOnline: online, lastActiveAt: DateTime.now());
+    _sync('Status toko', (r) => r.setStoreOnline(id, online), refresh: false);
+  }
+
+  /// Tanda aktif berkala dari aplikasi penjual (selama toko Online).
+  void touchStoreActive() {
+    final id = state.myUmkmId;
+    updateUmkmPresence(id, lastActiveAt: DateTime.now());
+    _sync('Tanda aktif toko', (r) => r.touchStoreActive(id), refresh: false);
+  }
+
+  /// Perbarui status Online/terakhir aktif satu UMKM (lokal / dari Realtime).
+  void updateUmkmPresence(String umkmId, {bool? isOnline, DateTime? lastActiveAt}) {
+    if (state.umkmById(umkmId) == null) return;
+    state = state.copyWith(
+      umkms: [
+        for (final u in state.umkms)
+          if (u.id == umkmId) u.copyWith(isOnline: isOnline, lastActiveAt: lastActiveAt) else u,
+      ],
+    );
+  }
 
   /// Gabungkan katalog UMKM & menu publik dari Supabase ke state saat ini
   /// (dipakai agar daftar 13+ UMKM nyata Surabaya Timur & menunya langsung tampil
@@ -519,10 +648,12 @@ class AppStore extends Notifier<AppData> {
     final id = _txCode('DON');
     final subtotal = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
     final courierOpt = CourierOption.byId(d.courierId);
-    final shipping = isDirect ? 0 : courierOpt.fee;
+    // Ongkir (per jarak & berat) dan biaya layanan sudah dihitung di form / keranjang.
+    final shipping = isDirect ? 0 : d.shippingFee;
+    final serviceFee = isDirect ? 0 : d.serviceFee;
     final voucher = isDirect ? null : state.voucherByCode(d.voucherCode);
     final discount = voucher?.calculateDiscount(subtotal, shipping) ?? d.discountAmount;
-    final total = isDirect ? 0 : max(0, subtotal - discount + shipping);
+    final total = isDirect ? 0 : max(0, subtotal - discount + shipping + serviceFee);
     final umkmName = isDirect ? 'Posko Shareasa ${AppData.cityLabel(donor.city)}'.trim() : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
     final target = SurabayaDirectory.recipientById(d.targetRecipientId);
@@ -559,6 +690,8 @@ class AppStore extends Notifier<AppData> {
       targetRecipientId: target?.id ?? '',
       courier: courierOpt.name,
       shippingFee: shipping,
+      serviceFee: serviceFee,
+      distanceKm: d.distanceKm,
       trackingNumber: resi,
       deliveryAddress: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : (target?.name ?? donor.address),
       voucherCode: voucher?.code ?? d.voucherCode,
@@ -573,7 +706,8 @@ class AppStore extends Notifier<AppData> {
         courierName: '${courierOpt.name} (Resi $resi)',
         courierPhone: '0813-7745-2210',
         originLabel: isDirect ? 'Lokasi Donatur' : umkmName,
-        destinationLabel: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : (target?.name ?? 'Posko Penyaluran Sekitar'),
+        // Ongkir dihitung ke lembaga tujuan bila dipilih, jadi tujuan pelacakan mengikuti itu.
+        destinationLabel: target?.name ?? (d.deliveryAddress.isNotEmpty ? d.deliveryAddress : 'Posko Penyaluran Sekitar'),
         currentLocation: '${isDirect ? 'Lokasi Donatur' : umkmName} (Menunggu Konfirmasi)',
         coords: '-7.2819, 112.7949',
         eta: courierOpt.eta,
@@ -1530,40 +1664,47 @@ class AppStore extends Notifier<AppData> {
     String paymentNote = '',
   }) {
     if (state.cart.isEmpty) return const [];
-    final items = [...state.cart];
+    // Satu toko = satu pesanan: ongkir (jarak & berat) + biaya layanan per toko.
+    final groups = state.shipmentsFor(state.cart, courierId: courierId, targetRecipientId: targetRecipientId);
+    if (groups.isEmpty || groups.any((g) => !g.ready)) return const [];
     final created = <Donation>[];
-    final subtotalAll = items.fold<int>(0, (s, item) {
-      final f = state.foodById(item.productId);
-      return s + (f?.pricePerPortion ?? 0) * item.portions;
-    });
-    final courierOpt = CourierOption.byId(courierId);
+    final subtotalAll = groups.fold<int>(0, (s, g) => s + g.subtotal);
+    final shippingAll = groups.fold<int>(0, (s, g) => s + g.shippingFee);
     final voucher = state.voucherByCode(voucherCode);
-    final totalDiscount = voucher?.calculateDiscount(subtotalAll, courierOpt.fee) ?? 0;
+    final totalDiscount = voucher?.calculateDiscount(subtotalAll, shippingAll) ?? 0;
 
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      final food = state.foodById(item.productId);
-      if (food == null) continue;
-      final isFirst = i == 0;
-      state = state.copyWith(
-        donationDraft: state.donationDraft.copyWith(
-          mode: DonationMode.umkmSponsor,
-          foodId: food.id,
-          portions: item.portions,
-          deliveryAddress: deliveryAddress,
-          courierId: isFirst ? courierId : 'relawan',
-          shippingFee: isFirst ? courierOpt.fee : 0,
-          voucherCode: isFirst ? (voucher?.code ?? '') : '',
-          discountAmount: isFirst ? totalDiscount : 0,
-          paymentMethod: 'QRIS',
-          scheduledDate: scheduledDate,
-          targetRecipientId: targetRecipientId,
-          note: note,
-          paymentProofPath: paymentProofPath,
-          paymentNote: paymentNote,
-        ),
-      );
-      created.add(confirmDonation());
+    var firstOverall = true;
+    for (final g in groups) {
+      var firstInGroup = true;
+      for (final item in g.items) {
+        final food = state.foodById(item.productId);
+        if (food == null) continue;
+        final isFirst = firstOverall;
+        state = state.copyWith(
+          donationDraft: state.donationDraft.copyWith(
+            mode: DonationMode.umkmSponsor,
+            foodId: food.id,
+            portions: item.portions,
+            deliveryAddress: deliveryAddress,
+            courierId: courierId,
+            // Ongkir & biaya layanan toko ini ditagihkan sekali, di item pertamanya.
+            shippingFee: firstInGroup ? g.shippingFee : 0,
+            serviceFee: firstInGroup ? g.serviceFee : 0,
+            distanceKm: g.quote?.distanceKm,
+            voucherCode: isFirst ? (voucher?.code ?? '') : '',
+            discountAmount: isFirst ? totalDiscount : 0,
+            paymentMethod: 'QRIS',
+            scheduledDate: scheduledDate,
+            targetRecipientId: targetRecipientId,
+            note: note,
+            paymentProofPath: paymentProofPath,
+            paymentNote: paymentNote,
+          ),
+        );
+        created.add(confirmDonation());
+        firstOverall = false;
+        firstInGroup = false;
+      }
     }
     clearCart();
     return created;

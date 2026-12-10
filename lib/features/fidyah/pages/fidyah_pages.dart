@@ -288,7 +288,7 @@ class FidyahPayPage extends ConsumerStatefulWidget {
 
 class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name, _phone, _niat;
+  late final TextEditingController _name, _niat;
 
   @override
   void initState() {
@@ -297,14 +297,12 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
     final f = data.fidyahDraft;
     final donor = data.profileOf(AppRole.donor);
     _name = TextEditingController(text: f.donorName.isEmpty ? donor.name : f.donorName);
-    _phone = TextEditingController(text: f.donorPhone.isEmpty ? donor.phone : f.donorPhone);
     _niat = TextEditingController(text: f.niat);
   }
 
   @override
   void dispose() {
     _name.dispose();
-    _phone.dispose();
     _niat.dispose();
     super.dispose();
   }
@@ -314,7 +312,7 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
     ref.read(appStoreProvider.notifier).updateFidyahDraft(
           (d) => d.copyWith(
             donorName: _name.text.trim(),
-            donorPhone: _phone.text.trim(),
+            donorPhone: '', // nomor HP tidak lagi diminta
             niat: _niat.text.trim(),
             paymentMethod: 'QRIS',
           ),
@@ -365,14 +363,6 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
               controller: _name,
               required: true,
               validator: Validators.all([Validators.required(), Validators.minLength(3)]),
-            ),
-            gap,
-            ShTextField(
-              label: 'Nomor WhatsApp (Untuk Bukti)',
-              controller: _phone,
-              required: true,
-              keyboardType: TextInputType.phone,
-              validator: Validators.all([Validators.required(), Validators.phone()]),
             ),
             gap,
             ShDropdown<String>(
