@@ -661,7 +661,7 @@ class RequestRow extends StatelessWidget {
   }
 }
 
-/// Pemberitahuan bahwa transaksi masih simulasi (belum ada payment gateway).
+/// Pemberitahuan pembayaran / verifikasi transaksi.
 class SimulationNotice extends StatelessWidget {
   const SimulationNotice({super.key, this.message});
   final String? message;
@@ -682,7 +682,7 @@ class SimulationNotice extends StatelessWidget {
           Expanded(
             child: Text(
               message ??
-                  'Pembayaran masih berupa simulasi — tidak ada dana yang ditarik. Integrasi payment gateway menyusul.',
+                  'Pembayaran dilakukan via QRIS resmi Shareasa. Unggah screenshot bukti bayar untuk verifikasi oleh Admin.',
               style: AppText.caption.copyWith(color: AppColors.info),
             ),
           ),

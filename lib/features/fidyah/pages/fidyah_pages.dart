@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/surabaya_directory.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
@@ -427,6 +428,15 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
   bool _processing = false;
 
   Future<void> _confirm() async {
+    final draft = ref.read(appStoreProvider).fidyahDraft;
+    if (ref.read(syncEnabledProvider) && draft.paymentProofPath.isEmpty) {
+      showShToast(
+        context,
+        'Unggah screenshot bukti pembayaran QRIS terlebih dahulu agar Admin dapat memverifikasi.',
+        ToastType.warning,
+      );
+      return;
+    }
     setState(() => _processing = true);
     await Future<void>.delayed(const Duration(milliseconds: 750));
     if (!mounted) return;
@@ -434,8 +444,8 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
     showShToast(
       context,
       tx.hasPaymentProof
-          ? 'Fidyah & bukti pembayaran dikirim ke Panel Admin untuk verifikasi!'
-          : 'Fidyah tercatat (pembayaran simulasi).',
+          ? 'Fidyah & bukti pembayaran QRIS dikirim ke Panel Admin untuk verifikasi!'
+          : 'Fidyah tercatat. Unggah bukti pembayaran QRIS untuk verifikasi Admin.',
       ToastType.success,
     );
     context.go('/donor/fidyah');
@@ -456,7 +466,7 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
       body: _processing
           ? const ProcessingView(
               title: 'Memverifikasi Pembayaran Fidyah...',
-              subtitle: 'Simulasi metode QRIS',
+              subtitle: 'Memproses pembayaran QRIS',
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -567,16 +577,8 @@ class FidyahStatusPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 StatusBadge(
-                  tx.hasPaymentProof ||
-                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed ||
-                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.rejected
-                      ? tx.paymentConfirmationStatus.label
-                      : (tx.isSimulated ? 'Pembayaran Tercatat (Simulasi)' : 'Pembayaran Berhasil'),
-                  tone: tx.hasPaymentProof ||
-                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed ||
-                          tx.paymentConfirmationStatus == PaymentConfirmationStatus.rejected
-                      ? paymentBadgeTone(tx.paymentConfirmationStatus)
-                      : (tx.isSimulated ? BadgeTone.info : BadgeTone.success),
+                  tx.paymentConfirmationStatus.label,
+                  tone: paymentBadgeTone(tx.paymentConfirmationStatus),
                 ),
                 const SizedBox(height: 8),
                 Text('Alhamdulillah, Fidyah Tercatat', style: AppText.title, textAlign: TextAlign.center),
@@ -607,7 +609,6 @@ class FidyahStatusPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (tx.isSimulated && !tx.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
           const SizedBox(height: 16),
           PaymentProofStatusBanner(
             donation: tx,

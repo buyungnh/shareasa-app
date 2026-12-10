@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
@@ -46,7 +47,8 @@ List<FoodProduct> filterBeneficiaryFoods(AppData data, BeneficiaryFilters f) {
 }
 
 /// Permintaan milik penerima yang sedang login.
-List<FoodRequest> myRequests(AppData data) {
+List<FoodRequest> myRequests(AppData data, {bool isRemote = false}) {
+  if (isRemote) return data.requests;
   final me = data.profileOf(AppRole.beneficiary);
   return data.requests.where((r) => r.beneficiaryName == me.name).toList();
 }
@@ -58,9 +60,10 @@ class BeneficiaryHomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appStoreProvider);
+    final isRemote = ref.watch(syncEnabledProvider);
     final store = ref.read(appStoreProvider.notifier);
     final prof = data.profileOf(AppRole.beneficiary);
-    final active = myRequests(data).where((r) => r.isActive).firstOrNull;
+    final active = myRequests(data, isRemote: isRemote).where((r) => r.isActive).firstOrNull;
     final available = data.productsIn(prof.city).where((p) => p.isClaimable).toList();
     final umkmGroups = groupProductsByUmkm(data, available);
     final nameParts = prof.name.split(' ');

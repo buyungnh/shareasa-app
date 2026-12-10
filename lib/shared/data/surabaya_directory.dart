@@ -354,6 +354,50 @@ abstract final class SurabayaDirectory {
     'Tenggilis Mejoyo', 'Wiyung', 'Wonocolo', 'Wonokromo',
   ];
 
+  /// Koordinat pusat tiap kecamatan Surabaya (fallback untuk UMKM baru sebelum GPS toko disimpan).
+  static const districtCoordinates = <String, ({double lat, double lng})>{
+    'Asemrowo': (lat: -7.2356, lng: 112.6917),
+    'Benowo': (lat: -7.2242, lng: 112.6335),
+    'Bubutan': (lat: -7.2464, lng: 112.7318),
+    'Bulak': (lat: -7.2246, lng: 112.7859),
+    'Dukuh Pakis': (lat: -7.2896, lng: 112.7073),
+    'Gayungan': (lat: -7.3341, lng: 112.7259),
+    'Genteng': (lat: -7.2607, lng: 112.7437),
+    'Gubeng': (lat: -7.2725, lng: 112.7568),
+    'Gunung Anyar': (lat: -7.3396, lng: 112.7897),
+    'Jambangan': (lat: -7.3237, lng: 112.7124),
+    'Karang Pilang': (lat: -7.3338, lng: 112.6901),
+    'Kenjeran': (lat: -7.2225, lng: 112.7736),
+    'Krembangan': (lat: -7.2271, lng: 112.7219),
+    'Lakarsantri': (lat: -7.3065, lng: 112.6529),
+    'Mulyorejo': (lat: -7.2669, lng: 112.7885),
+    'Pabean Cantian': (lat: -7.2233, lng: 112.7369),
+    'Pakal': (lat: -7.2357, lng: 112.6111),
+    'Rungkut': (lat: -7.3203, lng: 112.7757),
+    'Sambikerep': (lat: -7.2735, lng: 112.6744),
+    'Sawahan': (lat: -7.2711, lng: 112.7204),
+    'Semampir': (lat: -7.2189, lng: 112.7485),
+    'Simokerto': (lat: -7.2414, lng: 112.7524),
+    'Sukolilo': (lat: -7.2893, lng: 112.7949),
+    'Sukomanunggal': (lat: -7.2649, lng: 112.6956),
+    'Tambaksari': (lat: -7.2535, lng: 112.7689),
+    'Tandes': (lat: -7.2598, lng: 112.6657),
+    'Tegalsari': (lat: -7.2708, lng: 112.7309),
+    'Tenggilis Mejoyo': (lat: -7.3176, lng: 112.7544),
+    'Wiyung': (lat: -7.3095, lng: 112.6939),
+    'Wonocolo': (lat: -7.3168, lng: 112.7376),
+    'Wonokromo': (lat: -7.2916, lng: 112.7376),
+  };
+
+  static ({double lat, double lng})? coordsForCity(String city) {
+    final lower = city.toLowerCase();
+    for (final e in districtCoordinates.entries) {
+      if (lower.contains(e.key.toLowerCase())) return e.value;
+    }
+    if (lower.contains('surabaya')) return (lat: -7.2575, lng: 112.7521);
+    return null;
+  }
+
   static RecipientInstitution? recipientById(String id) {
     for (final r in recipients) {
       if (r.id == id) return r;

@@ -86,6 +86,7 @@ abstract final class DbMap {
       image: _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']),
       isOnline: r['is_online'] == true,
       lastActiveAt: DateTime.tryParse(_s(r['terakhir_aktif']))?.toLocal(),
+      ownerId: r['owner_id'] as String?,
     );
   }
 
@@ -400,8 +401,28 @@ abstract final class DbMap {
       unreadForBeneficiary: viewerRole == AppRole.beneficiary ? unread : 0,
       lastMessageAt: lastAt,
       messages: sorted,
+      participantOneId: r['participant_one_id'] as String?,
+      participantTwoId: r['participant_two_id'] as String?,
+      participantOneName: n1.isEmpty ? null : n1,
+      participantTwoName: n2.isEmpty ? null : n2,
+      participantOneRole: r1,
+      participantTwoRole: r2,
+      participantOneAvatar: a1.isEmpty ? null : a1,
+      participantTwoAvatar: a2.isEmpty ? null : a2,
     );
   }
+
+  static ChatContact chatContact(Map<String, dynamic> r) => ChatContact(
+        id: _s(r['id']),
+        name: _s(r['name'], 'Pengguna Shareasa'),
+        role: AppRole.fromDb(_s(r['role'])),
+        city: _s(r['city']),
+        avatarUrl: _s(r['avatar_url']).isEmpty ? null : _s(r['avatar_url']),
+        umkmId: _s(r['umkm_id']).isEmpty ? null : _s(r['umkm_id']),
+        umkmName: _s(r['umkm_name']).isEmpty ? null : _s(r['umkm_name']),
+        isOnline: r['is_online'] == true,
+        lastActiveAt: DateTime.tryParse(_s(r['last_active_at']))?.toLocal(),
+      );
 
   // ------------------------------------------------------------ voucher, ulasan, retur, komunitas, admin
   static Voucher voucher(Map<String, dynamic> r) => Voucher(

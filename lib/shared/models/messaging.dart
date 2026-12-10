@@ -4,7 +4,8 @@ import 'app_role.dart';
 enum ChatChannelType {
   donorUmkm('donor_umkm', 'Donatur ↔ UMKM'),
   donorBeneficiary('donor_beneficiary', 'Donatur ↔ Penerima'),
-  umkmBeneficiary('umkm_beneficiary', 'UMKM ↔ Penerima');
+  umkmBeneficiary('umkm_beneficiary', 'UMKM ↔ Penerima'),
+  direct('direct', 'Chat Langsung');
 
   const ChatChannelType(this.dbValue, this.label);
 
@@ -14,8 +15,37 @@ enum ChatChannelType {
   static ChatChannelType fromDb(String? value) => switch (value) {
         'donor_beneficiary' => ChatChannelType.donorBeneficiary,
         'umkm_beneficiary' => ChatChannelType.umkmBeneficiary,
+        'direct' => ChatChannelType.direct,
         _ => ChatChannelType.donorUmkm,
       };
+}
+
+/// Ringkasan kontak pengguna terdaftar untuk memulai chat langsung.
+class ChatContact {
+  const ChatContact({
+    required this.id,
+    required this.name,
+    required this.role,
+    this.city = '',
+    this.avatarUrl,
+    this.umkmId,
+    this.umkmName,
+    this.isOnline = false,
+    this.lastActiveAt,
+  });
+
+  final String id;
+  final String name;
+  final AppRole role;
+  final String city;
+  final String? avatarUrl;
+  final String? umkmId;
+  final String? umkmName;
+  final bool isOnline;
+  final DateTime? lastActiveAt;
+
+  String get displayName =>
+      role == AppRole.umkm && (umkmName?.isNotEmpty ?? false) ? umkmName! : name;
 }
 
 enum MessageDeliveryStatus { sending, sent, failed }
@@ -95,12 +125,20 @@ class ChatThread {
     this.unreadForBeneficiary = 0,
     this.lastMessageAt,
     this.messages = const [],
+    this.participantOneId,
+    this.participantTwoId,
+    this.participantOneName,
+    this.participantTwoName,
+    this.participantOneRole,
+    this.participantTwoRole,
+    this.participantOneAvatar,
+    this.participantTwoAvatar,
   });
 
   final String id;
   final String txId;
 
-  /// `food`, `fidyah`, atau `request`.
+  /// `food`, `fidyah`, `request`, atau `direct`.
   final String txType;
   final String umkmId;
   final String umkmName;
@@ -124,6 +162,17 @@ class ChatThread {
   final DateTime? lastMessageAt;
   final List<ChatMessage> messages;
 
+  final String? participantOneId;
+  final String? participantTwoId;
+  final String? participantOneName;
+  final String? participantTwoName;
+  final AppRole? participantOneRole;
+  final AppRole? participantTwoRole;
+  final String? participantOneAvatar;
+  final String? participantTwoAvatar;
+
+  bool get isDirect => txType == 'direct';
+
   int unreadFor(AppRole role) => switch (role) {
         AppRole.umkm => unreadForUmkm,
         AppRole.beneficiary => unreadForBeneficiary,
@@ -136,10 +185,31 @@ class ChatThread {
         ChatChannelType.donorUmkm => viewer == AppRole.donor || viewer == AppRole.umkm,
         ChatChannelType.donorBeneficiary => viewer == AppRole.donor || viewer == AppRole.beneficiary,
         ChatChannelType.umkmBeneficiary => viewer == AppRole.umkm || viewer == AppRole.beneficiary,
+        ChatChannelType.direct => true,
       };
 
   /// Identitas lawan bicara yang ditampilkan ke [viewer].
-  ({String name, AppRole role, String? avatarUrl}) counterpartFor(AppRole viewer) {
+  ({String name, AppRole role, String? avatarUrl}) counterpartFor(AppRole viewer, {String? currentUid}) {
+    if (channelType == ChatChannelType.direct ||
+        (currentUid != null &&
+            participantOneId != null &&
+            participantTwoId != null &&
+            participantOneRole == participantTwoRole)) {
+      if (currentUid != null && participantOneId == currentUid) {
+        return (
+          name: (participantTwoName?.isNotEmpty ?? false) ? participantTwoName! : 'Pengguna Shareasa',
+          role: participantTwoRole ?? viewer,
+          avatarUrl: participantTwoAvatar,
+        );
+      }
+      if (currentUid != null && participantTwoId == currentUid) {
+        return (
+          name: (participantOneName?.isNotEmpty ?? false) ? participantOneName! : 'Pengguna Shareasa',
+          role: participantOneRole ?? viewer,
+          avatarUrl: participantOneAvatar,
+        );
+      }
+    }
     final benName = beneficiaryName.isNotEmpty ? beneficiaryName : 'Penerima Manfaat';
     return switch (channelType) {
       ChatChannelType.donorUmkm => viewer == AppRole.umkm
@@ -151,6 +221,11 @@ class ChatThread {
       ChatChannelType.umkmBeneficiary => viewer == AppRole.umkm
           ? (name: benName, role: AppRole.beneficiary, avatarUrl: beneficiaryAvatarUrl)
           : (name: umkmName, role: AppRole.umkm, avatarUrl: umkmAvatarUrl),
+      ChatChannelType.direct => (
+          name: (participantTwoName?.isNotEmpty ?? false) ? participantTwoName! : 'Pengguna Shareasa',
+          role: participantTwoRole ?? viewer,
+          avatarUrl: participantTwoAvatar,
+        ),
     };
   }
 
@@ -209,6 +284,14 @@ class ChatThread {
         unreadForBeneficiary: unreadForBeneficiary ?? this.unreadForBeneficiary,
         lastMessageAt: lastMessageAt ?? this.lastMessageAt,
         messages: messages ?? this.messages,
+        participantOneId: participantOneId,
+        participantTwoId: participantTwoId,
+        participantOneName: participantOneName,
+        participantTwoName: participantTwoName,
+        participantOneRole: participantOneRole,
+        participantTwoRole: participantTwoRole,
+        participantOneAvatar: participantOneAvatar,
+        participantTwoAvatar: participantTwoAvatar,
       );
 }
 

@@ -150,6 +150,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       final profile = await ref.read(authServiceProvider).loadProfile(user);
       _applyRemoteProfile(profile);
+      await ref.read(syncServiceProvider).refresh();
     } catch (_) {/* tetap pakai peran default */}
   }
 
@@ -173,8 +174,6 @@ class AuthController extends Notifier<AuthState> {
           sync: false,
         );
     state = state.copyWith(isLoggedIn: true, isDemo: false, role: p.role, userId: p.id);
-    // Muat data dari Supabase bila mode data server aktif (USE_MOCK_DATA=false).
-    ref.read(syncServiceProvider).refresh();
     // Akun lama ikut terisi Display name & Phone di Supabase Auth saat masuk.
     _syncIdentity(p.name, p.phone);
   }
@@ -210,6 +209,7 @@ class AuthController extends Notifier<AuthState> {
       final profile = await service.signIn(email, password);
       _applyRemoteProfile(profile);
       await completeOnboarding();
+      await ref.read(syncServiceProvider).refresh();
       return profile.role;
     } on AuthException catch (e) {
       throw AuthFailure(_translate(e.message));
@@ -245,6 +245,7 @@ class AuthController extends Notifier<AuthState> {
       }
       _applyRemoteProfile(profile);
       await completeOnboarding();
+      await ref.read(syncServiceProvider).refresh();
     } on AuthFailure {
       rethrow;
     } on AuthException catch (e) {
@@ -409,7 +410,7 @@ class AuthController extends Notifier<AuthState> {
     );
     state = state.copyWith(isLoggedIn: true, isDemo: false, role: role, userId: remote.id, clearPending: true);
     await completeOnboarding();
-    ref.read(syncServiceProvider).refresh();
+    await ref.read(syncServiceProvider).refresh();
     return (role: role, profileSaved: profileSaved);
   }
 

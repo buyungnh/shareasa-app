@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
 import 'supabase_mappers.dart';
+import 'surabaya_directory.dart';
 
 /// Hasil pemuatan data dari Supabase untuk satu pengguna (sudah difilter RLS).
 class RemoteSnapshot {
@@ -298,27 +299,48 @@ class SupabaseRepository {
 
   /// Pastikan akun UMKM punya baris toko (`umkm.owner_id = auth.uid()`).
   Future<String> ensureMyUmkm(UserProfile p) async {
-    final existing = await _c.from('umkm').select('id').eq('owner_id', _uid).maybeSingle();
-    if (existing != null) return existing['id'] as String;
-    final row = await _c
-        .from('umkm')
-        .insert({
-          'owner_id': _uid,
-          'nama_umkm': p.storeName.isEmpty ? p.name : p.storeName,
-          'pemilik': p.name,
-          'kategori': p.category.isEmpty ? 'Masakan Rumahan' : p.category,
-          'alamat': p.address,
-          'area': p.city,
-          'jam_buka': p.openHours,
-          'no_hp': p.phone,
-          'deskripsi': p.bio,
-          'halal': p.halalCertified,
-          'lat': ?p.storeLat,
-          'lng': ?p.storeLng,
-        })
-        .select('id')
-        .single();
-    return row['id'] as String;
+    final coords = (p.storeLat != null && p.storeLng != null)
+        ? (lat: p.storeLat!, lng: p.storeLng!)
+        : SurabayaDirectory.coordsForCity(p.city);
+    final existing = await _c.from('umkm').select('id, lat, lng').eq('owner_id', _uid).maybeSingle();
+    if (existing != null) {
+      if ((existing['lat'] == null || existing['lng'] == null) && coords != null) {
+        try {
+          await _c.from('umkm').update({'lat': coords.lat, 'lng': coords.lng}).eq('id', existing['id'] as String);
+        } catch (_) {}
+      }
+      return existing['id'] as String;
+    }
+    final baseRow = <String, dynamic>{
+      'owner_id': _uid,
+      'nama_umkm': p.storeName.isEmpty ? p.name : p.storeName,
+      'pemilik': p.name,
+      'kategori': p.category.isEmpty ? 'Masakan Rumahan' : p.category,
+      'alamat': p.address,
+      'area': p.city,
+      'jam_buka': p.openHours,
+      'no_hp': p.phone,
+      'deskripsi': p.bio,
+      'halal': p.halalCertified,
+      'lat': ?coords?.lat,
+      'lng': ?coords?.lng,
+    };
+    try {
+      final row = await _c
+          .from('umkm')
+          .insert({
+            ...baseRow,
+            'is_online': true,
+            'terakhir_aktif': DateTime.now().toUtc().toIso8601String(),
+          })
+          .select('id')
+          .single();
+      return row['id'] as String;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST204') rethrow;
+      final row = await _c.from('umkm').insert(baseRow).select('id').single();
+      return row['id'] as String;
+    }
   }
 
   // ---------------------------------------------------------------- profil
@@ -546,6 +568,37 @@ class SupabaseRepository {
   Future<void> markAllNotificationsRead() =>
       _c.from('notifications').update({'dibaca': true}).eq('user_id', _uid).eq('dibaca', false);
 
+  Future<List<ChatContact>> loadChatContacts() async {
+    final res = await _c.rpc('get_chat_contacts');
+    final list = (res as List?)?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() ?? [];
+    return [for (final r in list) DbMap.chatContact(r)];
+  }
+
+  Future<ChatThread> ensureDirectChat({
+    String? targetUserId,
+    String? umkmId,
+    required AppRole viewerRole,
+  }) async {
+    final res = await _c.rpc('get_or_create_direct_chat', params: {
+      'p_target_user_id': targetUserId,
+      'p_umkm_id': umkmId,
+    });
+    final map = Map<String, dynamic>.from(res as Map);
+    final cid = '${map['id']}';
+    final base = DbMap.chatThread(map, messages: const [], viewerRole: viewerRole);
+    final msgRows = await _c.from('chat_messages').select().eq('chat_id', cid).order('created_at');
+    final messages = [
+      for (final m in msgRows)
+        DbMap.chatMessage(
+          m,
+          donorName: base.donorName,
+          umkmName: base.umkmName,
+          beneficiaryName: base.beneficiaryName.isEmpty ? 'Penerima Manfaat' : base.beneficiaryName,
+        ),
+    ];
+    return DbMap.chatThread(map, messages: messages, viewerRole: viewerRole);
+  }
+
   Future<ChatThread> ensureChatThread(
     String txCode,
     ChatChannelType channel,
@@ -577,10 +630,14 @@ class SupabaseRepository {
     required AppRole viewerRole,
     required String text,
     String? remoteChatId,
+    ChatThread? existingThread,
   }) async {
-    ChatThread? thread;
+    ChatThread? thread = existingThread;
     var chatId = remoteChatId;
     if (chatId == null || chatId.isEmpty) {
+      if (txCode.startsWith('DM-')) {
+        throw StateError('Ruang chat langsung belum terhubung ke server.');
+      }
       thread = await ensureChatThread(txCode, channel, viewerRole);
       chatId = thread.remoteChatId ?? thread.id;
     }
@@ -589,7 +646,9 @@ class SupabaseRepository {
       'p_isi': text,
     });
     final row = Map<String, dynamic>.from(res as Map);
-    final hydratedThread = thread ?? await ensureChatThread(txCode, channel, viewerRole);
+    final hydratedThread = (txCode.startsWith('DM-') && thread != null)
+        ? thread
+        : await ensureChatThread(txCode, channel, viewerRole);
     final msg = DbMap.chatMessage(
       row,
       donorName: hydratedThread.donorName,

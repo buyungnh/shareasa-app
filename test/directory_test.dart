@@ -97,7 +97,7 @@ void main() {
     await tapText(tester, lanjut);
     expect(find.text('Lembaga Tujuan'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
-    await tapText(tester, 'Bayar Sekarang (QRIS · Simulasi)');
+    await tapText(tester, 'Konfirmasi Pembayaran QRIS');
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
 

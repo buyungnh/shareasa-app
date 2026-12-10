@@ -102,7 +102,7 @@ class DonationSummaryPage extends ConsumerWidget {
           SimulationNotice(
             message: isDirect
                 ? 'Donasi langsung akan dicatat dan dijadwalkan penjemputannya oleh relawan Shareasa.'
-                : 'Catatan simulasi: tidak ada dana nyata yang didebet. Konfirmasi akan mencatat donasi dan menambah stok distribusi UMKM.',
+                : 'Pembayaran dilakukan via QRIS resmi Shareasa. Setelah transfer, unggah screenshot bukti bayar untuk diverifikasi Admin.',
           ),
         ],
       ),

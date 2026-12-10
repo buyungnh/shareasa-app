@@ -321,7 +321,7 @@ class TermsPage extends StatelessWidget {
           ),
           (
             '3. Donasi & Penyaluran Fidyah',
-            'Dana donasi dan Fidyah disalurkan melalui mitra terverifikasi. Pada versi aplikasi ini pembayaran masih berupa simulasi dan tidak ada dana yang ditarik.',
+            'Dana donasi dan Fidyah dibayarkan melalui QRIS resmi Shareasa, diverifikasi oleh Admin berdasarkan bukti pembayaran, lalu disalurkan melalui mitra UMKM terverifikasi.',
           ),
           (
             '4. Etika Pengambilan Makanan',

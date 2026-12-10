@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/maps.dart';
 import '../../../core/utils/geo.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
@@ -161,6 +162,16 @@ class UmkmDetailPage extends ConsumerWidget {
                         label: 'Rute ke Toko (Google Maps)',
                         small: true,
                       ),
+                      if (viewer != AppRole.umkm && ref.watch(syncEnabledProvider)) ...[
+                        const SizedBox(height: 10),
+                        if (umkm.hasOwner)
+                          _DirectUmkmChatButton(umkm: umkm, viewer: viewer)
+                        else
+                          Text(
+                            'Toko katalog ini belum memiliki akun pengelola aktif untuk chat.',
+                            style: AppText.micro.muted,
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -212,6 +223,50 @@ class UmkmDetailPage extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DirectUmkmChatButton extends ConsumerStatefulWidget {
+  const _DirectUmkmChatButton({required this.umkm, required this.viewer});
+  final Umkm umkm;
+  final AppRole viewer;
+
+  @override
+  ConsumerState<_DirectUmkmChatButton> createState() => _DirectUmkmChatButtonState();
+}
+
+class _DirectUmkmChatButtonState extends ConsumerState<_DirectUmkmChatButton> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final thread = await ref.read(appStoreProvider.notifier).ensureDirectChat(
+            umkmId: widget.umkm.id,
+            viewer: widget.viewer,
+          );
+      if (!mounted) return;
+      context.push('/chat/${thread.txId}?channel=${thread.channelType.dbValue}');
+    } catch (e) {
+      if (!mounted) return;
+      showShToast(context, e.toString().replaceFirst('Exception: ', ''), ToastType.error);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ShButton(
+      label: 'Chat Mitra UMKM',
+      icon: Icons.chat_bubble_outline_rounded,
+      variant: ShButtonVariant.secondary,
+      small: true,
+      block: true,
+      loading: _opening,
+      onPressed: _open,
     );
   }
 }

@@ -223,10 +223,6 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                         const SizedBox(height: 8),
                         Text('Niat: "${d.niat}"', style: AppText.caption.copyWith(fontStyle: FontStyle.italic)),
                       ],
-                      if (d.isSimulated) ...[
-                        const SizedBox(height: 8),
-                        Text('Catatan: pembayaran transaksi ini masih simulasi.', style: AppText.micro.muted),
-                      ],
                       const SizedBox(height: 12),
                       Row(
                         children: [

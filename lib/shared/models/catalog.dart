@@ -19,6 +19,7 @@ class Umkm {
     this.image = '',
     this.isOnline = false,
     this.lastActiveAt,
+    this.ownerId,
   });
 
   /// Batas "masih aktif": vendor dianggap offline bila aplikasinya tidak mengirim
@@ -53,6 +54,10 @@ class Umkm {
 
   /// Tombol Online/Offline yang dinyalakan penjual (`umkm.is_online`).
   final bool isOnline;
+
+  /// ID profil pemilik toko (`umkm.owner_id`). `null` untuk UMKM seed tanpa pemilik.
+  final String? ownerId;
+  bool get hasOwner => ownerId != null && ownerId!.isNotEmpty;
 
   /// Tanda aktif terakhir dari aplikasi penjual (`umkm.terakhir_aktif`).
   /// `null` = belum pernah tercatat (data contoh): cukup ikut [isOnline].
@@ -104,6 +109,7 @@ class Umkm {
       image: image,
       isOnline: isOnline ?? this.isOnline,
       lastActiveAt: lastActiveAt ?? this.lastActiveAt,
+      ownerId: ownerId,
     );
   }
 }

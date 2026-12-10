@@ -43,6 +43,7 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(appStoreProvider);
     final auth = ref.watch(authControllerProvider);
+    final isRemote = ref.watch(syncEnabledProvider);
     final prof = data.profileOf(role);
     final isUmkm = role == AppRole.umkm;
     final base = '/${role.path}';
@@ -62,7 +63,7 @@ class ProfilePage extends ConsumerWidget {
       ),
       AppRole.beneficiary => (
         'Makanan Diterima',
-        '${data.requests.where((r) => r.beneficiaryName == prof.name && r.status == RequestStatus.received).length} Paket',
+        '${data.requests.where((r) => (isRemote || r.beneficiaryName == prof.name) && r.status == RequestStatus.received).length} Paket',
         'Anggota Keluarga',
         '${prof.householdSize} Orang',
       ),

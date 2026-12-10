@@ -638,7 +638,7 @@ class AppStore extends Notifier<AppData> {
   }
 
   // ---------------------------------------------------------------- Donasi (DON-07)
-  /// Membuat donasi dari draf. Pembayaran **disimulasikan** (`isSimulated = true`).
+  /// Membuat donasi dari draf dengan metode QRIS dan verifikasi bukti bayar oleh Admin.
   Donation confirmDonation() {
     final d = state.donationDraft;
     final isDirect = d.mode == DonationMode.directFood;
@@ -658,12 +658,12 @@ class AppStore extends Notifier<AppData> {
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
     final target = SurabayaDirectory.recipientById(d.targetRecipientId);
     final resi = 'SHR-${courierOpt.codePrefix}-${DateTime.now().year.toString().substring(2)}-${id.substring(id.length - 4)}';
-    final gatewayRef = 'SBX-${id.replaceAll('-', '')}';
+    final gatewayRef = 'QRIS-${id.replaceAll('-', '')}';
     final hasProof = !isDirect && d.paymentProofPath.isNotEmpty;
     final effectiveMethod = isDirect ? 'Donasi Langsung' : 'QRIS';
     final paymentStatus = isDirect
         ? 'tidak_perlu'
-        : (hasProof ? 'menunggu_konfirmasi' : 'simulasi');
+        : (hasProof ? 'menunggu_konfirmasi' : 'menunggu');
 
     final donation = Donation(
       id: id,
@@ -686,7 +686,7 @@ class AppStore extends Notifier<AppData> {
       customCookingTime: isDirect ? d.customCookingTime : '',
       customExpiryTime: isDirect ? d.customExpiryTime : '',
       customPickupAddress: isDirect ? d.customPickupAddress : '',
-      isSimulated: !isDirect && !hasProof,
+      isSimulated: false,
       targetRecipientId: target?.id ?? '',
       courier: courierOpt.name,
       shippingFee: shipping,
@@ -721,7 +721,7 @@ class AppStore extends Notifier<AppData> {
               ? 'Jadwal penjemputan tercatat'
               : (hasProof
                   ? 'Bukti pembayaran $effectiveMethod diunggah · Menunggu konfirmasi Admin'
-                  : 'Pembayaran $effectiveMethod ($gatewayRef) · Resi $resi'),
+                  : 'Menunggu unggah bukti pembayaran $effectiveMethod · Resi $resi'),
           time: 'Baru saja',
           done: true,
           current: true,
@@ -765,7 +765,7 @@ class AppStore extends Notifier<AppData> {
             title: 'Sponsor Donasi ${d.portions} Porsi Diterima',
             preview: 'Donatur ${donor.name} mensponsori ${d.portions} porsi $foodName.',
             body:
-                'Pesanan donasi $id telah tercatat (pembayaran simulasi). Mohon perbarui status distribusi setelah pengemasan selesai.',
+                'Pesanan donasi $id telah tercatat via QRIS (${hasProof ? 'bukti diunggah, menunggu verifikasi Admin' : 'menunggu bukti bayar'}). Mohon perbarui status distribusi setelah pengemasan selesai.',
             category: 'Distribusi',
             target: '/umkm/distributions/$id/status',
           ),
@@ -810,11 +810,11 @@ class AppStore extends Notifier<AppData> {
       createdAt: 'Baru saja',
       scheduledDate: 'Penyaluran dalam 24 jam',
       note: 'Konversi Fidyah ±$portions porsi makanan bergizi.',
-      isSimulated: !hasProof,
+      isSimulated: false,
       targetRecipientId: target?.id ?? '',
       paymentProofUrl: f.paymentProofPath,
       paymentNote: f.paymentNote,
-      paymentStatusDb: hasProof ? 'menunggu_konfirmasi' : 'simulasi',
+      paymentStatusDb: hasProof ? 'menunggu_konfirmasi' : 'menunggu',
       paymentUploadedAt: hasProof ? 'Baru saja' : '',
       liveTracking: LiveTracking(
         courierName: 'Tim Penyalur ${umkm.name}',
@@ -832,7 +832,7 @@ class AppStore extends Notifier<AppData> {
           label: 'Pembayaran Fidyah Diterima',
           desc: hasProof
               ? 'QRIS · Bukti pembayaran menunggu konfirmasi Admin'
-              : 'QRIS (simulasi) tercatat',
+              : 'QRIS · Menunggu unggah bukti pembayaran',
           time: 'Baru saja',
           done: true,
         ),
@@ -858,7 +858,7 @@ class AppStore extends Notifier<AppData> {
           title: 'Pembayaran Fidyah Tercatat',
           preview: 'Fidyah ${f.days} hari dialokasikan ke ${umkm.name}.',
           body:
-              'Fidyah $id sebesar ${formatRupiah(total)} (simulasi) telah dialokasikan ke ${umkm.name} untuk disalurkan menjadi ±$portions porsi makanan.',
+              'Fidyah $id sebesar ${formatRupiah(total)} via QRIS telah dialokasikan ke ${umkm.name} untuk disalurkan menjadi ±$portions porsi makanan.',
           category: 'Fidyah',
           target: '/donor/fidyah/status/$id',
         ),
@@ -1057,6 +1057,7 @@ class AppStore extends Notifier<AppData> {
       pickupWindow: draft.pickupWindow,
       description: draft.description,
       image: draft.image,
+      weightGrams: draft.weightGrams,
     );
     state = state.copyWith(products: [product, ...state.products]);
     _sync('Produk baru', (r) => r.upsertProduct(product));
@@ -1211,8 +1212,9 @@ class AppStore extends Notifier<AppData> {
     state = state.copyWith(notifications: [for (final n in state.notifications) n.role == role ? n.markRead() : n]);
   }
 
-  // ---------------------------------------------------------------- Chat 3 Pihak
+  // ---------------------------------------------------------------- Chat 3 Pihak & Langsung
   static ChatChannelType defaultChannelFor(String txId, AppRole viewer) {
+    if (txId.startsWith('DM-')) return ChatChannelType.direct;
     if (txId.startsWith('REQ-')) {
       return viewer == AppRole.donor ? ChatChannelType.donorBeneficiary : ChatChannelType.umkmBeneficiary;
     }
@@ -1334,6 +1336,25 @@ class AppStore extends Notifier<AppData> {
       return getOrCreateChat(txId, channel: channel, viewer: viewer)!;
     }
     final remote = await repo.ensureChatThread(txId, channel, viewer);
+    _upsertSingleChat(remote);
+    return remote;
+  }
+
+  /// Muat / buat percakapan langsung antar akun terdaftar (tanpa harus ada transaksi dulu).
+  Future<ChatThread> ensureDirectChat({
+    String? targetUserId,
+    String? umkmId,
+    required AppRole viewer,
+  }) async {
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (!_syncer.enabled || repo == null) {
+      throw StateError('Chat langsung antar akun membutuhkan koneksi server Supabase.');
+    }
+    final remote = await repo.ensureDirectChat(
+      targetUserId: targetUserId,
+      umkmId: umkmId,
+      viewerRole: viewer,
+    );
     _upsertSingleChat(remote);
     return remote;
   }
@@ -1491,6 +1512,7 @@ class AppStore extends Notifier<AppData> {
         viewerRole: sender,
         text: text,
         remoteChatId: target.remoteChatId,
+        existingThread: target,
       );
       _upsertSentMessage(target.id, tempId, result.thread, result.message);
       return null;

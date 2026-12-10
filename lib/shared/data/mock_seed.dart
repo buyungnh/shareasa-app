@@ -839,7 +839,7 @@ abstract final class MockSeed {
   static const faqs = [
     Faq(
       'Bagaimana cara berdonasi makanan di Shareasa?',
-      'Pilih peran Donatur, telusuri paket makanan dari mitra UMKM terverifikasi, tentukan jumlah porsi, lalu selesaikan simulasi pembayaran. UMKM akan memasak dan menyalurkan paket tersebut kepada penerima manfaat.',
+      'Pilih peran Donatur, telusuri paket makanan dari mitra UMKM terverifikasi, tentukan jumlah porsi, lalu bayar via QRIS dan unggah screenshot bukti pembayaran untuk diverifikasi Admin. UMKM akan memasak dan menyalurkan paket tersebut kepada penerima manfaat.',
     ),
     Faq(
       'Bagaimana perhitungan Fidyah di Shareasa?',
@@ -854,8 +854,8 @@ abstract final class MockSeed {
       'Setelah permintaan disetujui UMKM, buka menu Status atau Informasi Pengambilan untuk melihat Kode Pengambilan / QR, lalu tunjukkan di lokasi UMKM pada jam operasional.',
     ),
     Faq(
-      'Apakah pembayaran di aplikasi ini sudah sungguhan?',
-      'Belum. Pembayaran donasi dan Fidyah saat ini menggunakan QRIS (mode simulasi) dan tidak memotong saldo apa pun.',
+      'Bagaimana alur pembayaran di aplikasi ini?',
+      'Pembayaran donasi dan Fidyah dilakukan melalui QRIS resmi Shareasa. Setelah transfer, unggah screenshot bukti bayar agar Admin dapat memverifikasi transaksi menjadi Lunas.',
     ),
   ];
 

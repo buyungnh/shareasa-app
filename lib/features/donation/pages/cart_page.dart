@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
@@ -83,6 +84,14 @@ class _CartPageState extends ConsumerState<CartPage> {
     final blocked = shipments.where((g) => !g.ready).firstOrNull;
     if (blocked != null) {
       showShToast(context, blocked.problem ?? 'Ongkir belum bisa dihitung.', ToastType.warning);
+      return;
+    }
+    if (ref.read(syncEnabledProvider) && _paymentProofPath.isEmpty) {
+      showShToast(
+        context,
+        'Unggah screenshot bukti pembayaran QRIS terlebih dahulu agar Admin dapat memverifikasi.',
+        ToastType.warning,
+      );
       return;
     }
     ref.read(appStoreProvider.notifier).trackEvent('checkout_start', pagePath: '/donor/cart');

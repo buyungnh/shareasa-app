@@ -7,7 +7,6 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
-import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
@@ -69,7 +68,6 @@ class DonationStatusPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (d.isSimulated && !d.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
           const SizedBox(height: 16),
           PaymentProofStatusBanner(
             donation: d,

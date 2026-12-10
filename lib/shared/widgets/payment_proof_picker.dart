@@ -33,7 +33,7 @@ class PaymentProofPicker extends StatefulWidget {
     required this.note,
     required this.onImageChanged,
     required this.onNoteChanged,
-    this.title = 'Unggah Bukti Pembayaran (Untuk Konfirmasi Admin)',
+    this.title = 'Unggah Screenshot Bukti Bayar QRIS',
   });
 
   final String imagePath;
@@ -143,7 +143,7 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
                     Text(widget.title, style: AppText.bodySm.w700),
                     const SizedBox(height: 2),
                     Text(
-                      'Foto bukti pembayaran QRIS dikirim ke Panel Admin untuk verifikasi.',
+                      'Unggah screenshot bukti transfer QRIS agar Admin dapat memverifikasi pembayaran Anda.',
                       style: AppText.micro.secondary,
                     ),
                   ],
@@ -192,26 +192,12 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
             runSpacing: 8,
             children: [
               ShButton(
-                label: hasImage ? 'Ganti Foto Bukti' : 'Pilih Foto Bukti (Galeri)',
+                label: hasImage ? 'Ganti Screenshot Bukti' : 'Unggah Screenshot Bukti (Galeri)',
                 icon: Icons.upload_file_rounded,
                 variant: hasImage ? ShButtonVariant.secondary : ShButtonVariant.outline,
                 small: true,
                 loading: _picking,
                 onPressed: _pickImage,
-              ),
-              ShButton(
-                label: 'Pakai Struk Simulasi',
-                icon: Icons.auto_awesome_outlined,
-                variant: ShButtonVariant.ghost,
-                small: true,
-                onPressed: () {
-                  widget.onImageChanged('assets/images/food/proof_handover.svg');
-                  if (_noteCtrl.text.trim().isEmpty) {
-                    const demoNote = 'Pembayaran QRIS · Ref 88412';
-                    _noteCtrl.text = demoNote;
-                    widget.onNoteChanged(demoNote);
-                  }
-                },
               ),
               if (hasImage)
                 ShButton(

@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/utils/maps.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
@@ -597,7 +598,7 @@ class _BeneficiaryHistoryPageState extends ConsumerState<BeneficiaryHistoryPage>
 
   @override
   Widget build(BuildContext context) {
-    final mine = myRequests(ref.watch(appStoreProvider));
+    final mine = myRequests(ref.watch(appStoreProvider), isRemote: ref.watch(syncEnabledProvider));
     final active = mine.where((r) => r.isActive).toList();
     final past = mine.where((r) => !r.isActive).toList();
     final list = _tab == 0 ? active : past;

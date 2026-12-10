@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
@@ -21,6 +22,16 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
   bool _processing = false;
 
   Future<void> _submit() async {
+    final draft = ref.read(appStoreProvider).donationDraft;
+    final isDirect = draft.mode == DonationMode.directFood;
+    if (!isDirect && ref.read(syncEnabledProvider) && draft.paymentProofPath.isEmpty) {
+      showShToast(
+        context,
+        'Unggah screenshot bukti pembayaran QRIS terlebih dahulu agar Admin dapat memverifikasi.',
+        ToastType.warning,
+      );
+      return;
+    }
     setState(() => _processing = true);
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
@@ -28,10 +39,10 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     showShToast(
       context,
       donation.hasPaymentProof
-          ? 'Donasi & bukti pembayaran dikirim ke Panel Admin untuk konfirmasi!'
-          : (donation.isSimulated
-              ? 'Donasi tercatat (pembayaran simulasi).'
-              : 'Alhamdulillah, donasi berhasil dikirim!'),
+          ? 'Donasi & bukti pembayaran QRIS dikirim ke Panel Admin untuk verifikasi!'
+          : (isDirect
+              ? 'Alhamdulillah, donasi langsung berhasil dikirim!'
+              : 'Donasi tercatat. Unggah bukti pembayaran QRIS untuk verifikasi Admin.'),
       ToastType.success,
     );
     // Ganti tumpukan alur donasi dengan layar status.
@@ -128,8 +139,8 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
                           label: isDirect
                               ? 'Konfirmasi & Kirim Donasi'
                               : (d.paymentProofPath.isNotEmpty
-                                  ? 'Kirim Donasi & Bukti Bayar (QRIS)'
-                                  : 'Bayar Sekarang (QRIS · Simulasi)'),
+                                  ? 'Kirim Donasi & Bukti Bayar QRIS'
+                                  : 'Konfirmasi Pembayaran QRIS'),
                           block: true,
                           onPressed: _submit,
                         ),

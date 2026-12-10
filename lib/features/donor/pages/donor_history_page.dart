@@ -162,7 +162,6 @@ class DonorHistoryDetailPage extends ConsumerWidget {
               ],
             ),
           ),
-          if (d.isSimulated && !d.hasPaymentProof) ...[const SizedBox(height: 16), const SimulationNotice()],
           const SizedBox(height: 16),
           PaymentProofStatusBanner(
             donation: d,

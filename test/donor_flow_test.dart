@@ -33,13 +33,14 @@ void main() {
     await tapText(tester, 'Lanjut ke Ringkasan (Rp 107.000)');
     expect(find.text('Ringkasan Donasi'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
-    await tapText(tester, 'Bayar Sekarang (QRIS · Simulasi)');
+    await tapText(tester, 'Konfirmasi Pembayaran QRIS');
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
 
     final data = c.read(appStoreProvider);
     expect(data.donations.length, before + 1);
-    expect(data.donations.first.isSimulated, isTrue);
+    expect(data.donations.first.isSimulated, isFalse);
+    expect(data.donations.first.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingUpload);
     expect(data.donations.first.totalAmount, 107000); // 90.000 paket + 15.000 ongkir + 2.000 layanan
     expect((data.donations.first.shippingFee, data.donations.first.serviceFee), (15000, 2000));
     expect(data.profileOf(AppRole.donor).points, pointsBefore + 50);
@@ -82,7 +83,7 @@ void main() {
     expect(tx.isFidyah, isTrue);
     expect(tx.totalAmount, 360000);
     expect(tx.portions, 18);
-    expect(find.text('Pembayaran Tercatat (Simulasi)'), findsOneWidget);
+    expect(find.text('Belum Unggah Bukti'), findsOneWidget);
   });
 
   testWidgets('Donatur: riwayat, detail, pelacakan & update lokasi simulasi', (tester) async {

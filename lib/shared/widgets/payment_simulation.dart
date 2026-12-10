@@ -6,10 +6,9 @@ import 'package:flutter/services.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 
-/// Kartu pembayaran QRIS interaktif untuk Donasi & Fidyah:
-/// menampilkan kode QR resmi Shareasa + nominal + hitung mundur.
-///
-/// Sepenuhnya simulasi — tidak ada transaksi uang sungguhan atau koneksi payment gateway.
+/// Kartu pembayaran QRIS resmi Shareasa untuk Donasi & Fidyah:
+/// menampilkan kode QR resmi Shareasa + nominal + hitung mundur,
+/// dilanjutkan unggah screenshot bukti bayar untuk verifikasi Admin.
 class PaymentSimulationCard extends StatefulWidget {
   const PaymentSimulationCard({
     super.key,
@@ -50,7 +49,7 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
     super.dispose();
   }
 
-  String get _gatewayRef => 'SBX-QRIS-${widget.amount % 9999 + 1000}';
+  String get _gatewayRef => 'QRIS-${widget.amount % 9999 + 1000}';
 
   String get _countdown {
     final m = (_remaining ~/ 60).toString().padLeft(2, '0');
@@ -152,7 +151,7 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
                   const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      StatusBadge('QRIS · SIMULASI', tone: BadgeTone.forest),
+                      StatusBadge('QRIS RESMI', tone: BadgeTone.forest),
                     ],
                   ),
                   const SizedBox(height: 10),
@@ -179,8 +178,8 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
           const _PaymentSteps(
             steps: [
               'Buka aplikasi e-wallet atau mobile banking yang mendukung QRIS.',
-              'Arahkan kamera ke kode QR di atas (hanya untuk pratinjau simulasi).',
-              'Tekan tombol konfirmasi di bawah untuk mensimulasikan pembayaran selesai.',
+              'Scan kode QRIS di atas lalu transfer sesuai nominal total pembayaran.',
+              'Screenshot bukti transfer Anda, lalu unggah di kolom bawah untuk diverifikasi Admin.',
             ],
           ),
 
@@ -188,18 +187,18 @@ class _PaymentSimulationCardState extends State<PaymentSimulationCard> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppColors.warningBg,
+              color: AppColors.infoBg,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.warning),
+                const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.info),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Simulasi pembayaran — jangan mentransfer dana sungguhan. Konfirmasi hanya mencatat transaksi di aplikasi.',
-                    style: AppText.micro.copyWith(color: AppColors.warning, fontWeight: FontWeight.w600),
+                    'Setelah transfer via QRIS, unggah screenshot bukti pembayaran di bawah. Admin Shareasa akan memverifikasi pembayaran Anda hingga berstatus Lunas.',
+                    style: AppText.micro.copyWith(color: AppColors.info, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -220,7 +219,7 @@ class _PaymentSteps extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Cara Pembayaran (Simulasi)', style: AppText.caption.w700.withColor(AppColors.textPrimary)),
+        Text('Cara Pembayaran QRIS', style: AppText.caption.w700.withColor(AppColors.textPrimary)),
         const SizedBox(height: 6),
         for (var i = 0; i < steps.length; i++) ...[
           Padding(
