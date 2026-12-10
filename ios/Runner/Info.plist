@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Shareasa memakai kamera untuk memotret bukti pengiriman donasi dan foto profil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Shareasa membuka galeri untuk memilih foto bukti pengiriman donasi dan foto profil.</string>
 </dict>
 </plist>

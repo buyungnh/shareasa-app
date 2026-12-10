@@ -70,6 +70,28 @@ void main() {
     final c = await loginAs(tester, AppRole.umkm);
     await goTo(tester, c, '/umkm/distributions/DON-2026-084/status', push: true);
     await tapText(tester, 'Unggah Bukti & Tandai Selesai');
+    expect(find.text('Ambil Foto Bukti Pengiriman'), findsOneWidget);
+    expect(find.text('Kamera'), findsOneWidget);
+    expect(find.text('Galeri'), findsOneWidget);
+
+    // Tombol Kamera membuka kamera in-app; di lingkungan test tidak ada kamera → pesan fallback.
+    await tapText(tester, 'Kamera');
+    expect(find.text('Foto Bukti Pengiriman'), findsWidgets);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    expect(find.text('Kamera Tidak Tersedia'), findsOneWidget);
+    expect(find.text('Buka Kamera Bawaan'), findsOneWidget);
+    await tester.tap(find.byTooltip('Tutup kamera'));
+    await settle(tester);
+    expect(find.text('Ambil Foto Bukti Pengiriman'), findsOneWidget);
+
+    // Tanpa foto tidak bisa diselesaikan.
+    await tapText(tester, 'Simpan & Selesaikan');
+    expect(find.text('Foto bukti pengiriman wajib diunggah (kamera atau galeri).'), findsOneWidget);
+    expect(c.read(appStoreProvider).donationById('DON-2026-084')!.status, isNot(DonationStatus.completed));
+
+    await tapText(tester, 'Tidak ada kamera? Pakai foto contoh');
+    expect(find.text('Foto Contoh'), findsOneWidget);
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Bpk. Darto');
     await tester.enterText(fields.at(1), 'Posko Buahbatu');

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
@@ -10,6 +9,8 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
+import '../../donor/widgets/delivery_proof.dart';
+import '../widgets/proof_photo_picker.dart';
 
 Widget _groupLabel(String text) => Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -648,18 +649,23 @@ class _ProofForm extends ConsumerStatefulWidget {
 
 class _ProofFormState extends ConsumerState<_ProofForm> {
   final _formKey = GlobalKey<FormState>();
-  late String _photo;
+  String? _photo;
+  String? _photoError;
   late final TextEditingController _by, _loc, _note;
+
+  String get _samplePhoto => widget.donation.isFidyah
+      ? 'assets/images/food/proof_fidyah.svg'
+      : 'assets/images/food/proof_handover.svg';
 
   @override
   void initState() {
     super.initState();
     final d = widget.donation;
     final p = d.proof;
-    _photo = p?.photo ??
-        (d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg');
-    _by = TextEditingController(text: p?.receivedBy ?? '');
-    _loc = TextEditingController(text: p?.location ?? '');
+    _photo = p?.photo;
+    _by = TextEditingController(text: p?.receivedBy ?? (d.hasBeneficiary ? d.beneficiaryName : ''));
+    _loc = TextEditingController(text: p?.location ?? d.liveTracking?.destinationLabel ?? '')
+      ..addListener(() => setState(() {}));
     _note = TextEditingController(
       text: p?.note ?? 'Alhamdulillah ${d.portions} porsi ${d.foodName} telah diserahkan dan diterima dengan baik.',
     );
@@ -673,20 +679,38 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
     super.dispose();
   }
 
-  Future<void> _pick(ImageSource source) async {
-    try {
-      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
-      if (file != null) setState(() => _photo = file.path);
-    } catch (_) {
-      if (mounted) showShToast(context, 'Tidak dapat membuka kamera/galeri.', ToastType.error);
+  DonationProof _draftProof() => DonationProof(
+        photo: _photo!,
+        receivedBy: _by.text.trim().isEmpty ? 'Penerima Manfaat' : _by.text.trim(),
+        deliveredAt: 'Baru saja',
+        location: _loc.text.trim().isEmpty ? (widget.donation.liveTracking?.destinationLabel ?? '-') : _loc.text.trim(),
+        note: _note.text.trim(),
+        verifiedCode: 'VER-${widget.donation.id.substring(widget.donation.id.length - 3)}',
+      );
+
+  /// Pratinjau tampilan "Bukti Pengiriman" seperti yang akan dilihat donatur.
+  void _previewForDonor() {
+    if (_photo == null) {
+      setState(() => _photoError = 'Tambahkan foto dulu untuk melihat pratinjau.');
+      return;
     }
+    showDeliveryProofViewer(
+      context,
+      widget.donation.copyWith(status: DonationStatus.completed, proof: _draftProof()),
+    );
   }
 
   void _save() {
-    if (!_formKey.currentState!.validate()) return;
+    final formOk = _formKey.currentState!.validate();
+    if (_photo == null) {
+      setState(() => _photoError = 'Foto bukti pengiriman wajib diunggah (kamera atau galeri).');
+      showShToast(context, 'Tambahkan foto bukti pengiriman terlebih dahulu.', ToastType.error);
+      return;
+    }
+    if (!formOk) return;
     ref.read(appStoreProvider.notifier).completeDonationWithProof(
           widget.donation.id,
-          photo: _photo,
+          photo: _photo!,
           receivedBy: _by.text.trim(),
           location: _loc.text.trim(),
           note: _note.text.trim().isEmpty ? 'Penyaluran selesai dengan baik.' : _note.text.trim(),
@@ -702,57 +726,39 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.border),
+              color: AppColors.infoBg,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: FoodImage(_photo, height: 140, background: AppColors.cream50),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ShChip(
-                label: 'Foto Serah Terima',
-                active: _photo == 'assets/images/food/proof_handover.svg',
-                onTap: () => setState(() => _photo = 'assets/images/food/proof_handover.svg'),
-              ),
-              ShChip(
-                label: 'Foto Paket Fidyah',
-                active: _photo == 'assets/images/food/proof_fidyah.svg',
-                onTap: () => setState(() => _photo = 'assets/images/food/proof_fidyah.svg'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ShButton(
-                  label: 'Kamera',
-                  icon: Icons.photo_camera_outlined,
-                  variant: ShButtonVariant.secondary,
-                  small: true,
-                  block: true,
-                  onPressed: () => _pick(ImageSource.camera),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.info),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Foto ini tampil sebagai "Bukti Pengiriman" di peta Live Tracking donatur, '
+                    'lengkap dengan cap waktu, lokasi & koordinat GPS.',
+                    style: AppText.caption.withColor(AppColors.textPrimary),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ShButton(
-                  label: 'Galeri',
-                  icon: Icons.photo_library_outlined,
-                  variant: ShButtonVariant.secondary,
-                  small: true,
-                  block: true,
-                  onPressed: () => _pick(ImageSource.gallery),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          ProofPhotoPicker(
+            photo: _photo,
+            samplePhoto: _samplePhoto,
+            location: _loc.text.trim(),
+            donationId: widget.donation.id,
+            errorText: _photoError,
+            onChanged: (photo, _) => setState(() {
+              _photo = photo;
+              if (photo != null) _photoError = null;
+            }),
+          ),
+          const SizedBox(height: 16),
           ShTextField(
             label: 'Nama Penerima / Koordinator',
             controller: _by,
@@ -771,7 +777,15 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
           const SizedBox(height: 12),
           ShTextField(label: 'Catatan Dokumentasi', controller: _note, maxLines: 3, minLines: 3),
           const SizedBox(height: 20),
-          ShButton(label: 'Simpan & Selesaikan', block: true, onPressed: _save),
+          ShButton(
+            label: 'Pratinjau Tampilan Donatur',
+            icon: Icons.visibility_outlined,
+            variant: ShButtonVariant.outline,
+            block: true,
+            onPressed: _previewForDonor,
+          ),
+          const SizedBox(height: 10),
+          ShButton(label: 'Simpan & Selesaikan', icon: Icons.check_circle_outline_rounded, block: true, onPressed: _save),
         ],
       ),
     );

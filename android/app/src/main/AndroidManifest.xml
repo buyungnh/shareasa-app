@@ -1,7 +1,15 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Lokasi pengguna untuk menghitung jarak ke UMKM (geolocator). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <!-- Kamera in-app untuk memotret bukti pengiriman (package camera). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Hanya foto, tidak merekam video bersuara: izin mikrofon dari plugin dibuang. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- Tetap bisa dipasang di perangkat tanpa kamera (pakai galeri). -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required"/>
     <application
         android:label="shareasa_app"
         android:name="${applicationName}"
