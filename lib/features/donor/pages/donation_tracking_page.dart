@@ -12,6 +12,7 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
+import '../widgets/delivery_proof.dart';
 import '../widgets/live_map.dart';
 
 /// Rute Google Maps: asal = alamat UMKM penyalur, tujuan = koordinat lembaga tujuan
@@ -46,6 +47,20 @@ class DonationTrackingPage extends ConsumerWidget {
     final done = d.status == DonationStatus.completed;
     final live = d.liveTracking;
     final step = done ? 4 : (live?.progressStep ?? 2).clamp(0, 4);
+    void openReceipt() => context.push('/donor/donation/${d.id}/proof');
+    final entries = timelineEntries(d.timeline);
+    // Tautan bukti pengiriman di langkah selesai terakhir (seperti halaman lacak kurir).
+    final lastDone = entries.lastIndexWhere((e) => e.state == TimelineState.done);
+    if (done && lastDone >= 0) {
+      final e = entries[lastDone];
+      entries[lastDone] = TimelineEntry(
+        title: e.title,
+        description: e.description,
+        time: e.time,
+        state: e.state,
+        action: DeliveryProofLink(donation: d, onOpenReceipt: openReceipt),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -112,6 +127,12 @@ class DonationTrackingPage extends ConsumerWidget {
                           child: Text(live?.eta ?? '-', style: AppText.micro.w800.forest),
                         ),
                       ),
+                      if (done)
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: DeliveryProofMapChip(donation: d, onOpenReceipt: openReceipt),
+                        ),
                     ],
                   ),
                 ),
@@ -166,7 +187,7 @@ class DonationTrackingPage extends ConsumerWidget {
                                     icon: Icons.check_circle_outline_rounded,
                                     small: true,
                                     block: true,
-                                    onPressed: () => context.push('/donor/donation/${d.id}/proof'),
+                                    onPressed: openReceipt,
                                   )
                                 : ref.watch(syncEnabledProvider)
                                 // Akun asli: status diperbarui oleh UMKM, bukan disimulasikan donatur.
@@ -216,6 +237,10 @@ class DonationTrackingPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (done) ...[
+            const SizedBox(height: 16),
+            DeliveryProofCard(donation: d, onOpenReceipt: openReceipt),
+          ],
           const SizedBox(height: 16),
           ShCard(
             soft: true,
@@ -266,7 +291,7 @@ class DonationTrackingPage extends ConsumerWidget {
               children: [
                 Text('Linimasa Penyaluran', style: AppText.cardTitle),
                 const SizedBox(height: 16),
-                ShTimeline(entries: timelineEntries(d.timeline)),
+                ShTimeline(entries: entries),
               ],
             ),
           ),
@@ -278,7 +303,7 @@ class DonationTrackingPage extends ConsumerWidget {
               child: Ink(
                 decoration: const BoxDecoration(gradient: AppColors.proofGradient),
                 child: InkWell(
-                  onTap: () => context.push('/donor/donation/${d.id}/proof'),
+                  onTap: openReceipt,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
