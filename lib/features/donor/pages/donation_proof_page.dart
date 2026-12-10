@@ -9,6 +9,7 @@ import '../../../features/auth/state/auth_controller.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../widgets/delivery_proof.dart';
 
 /// DON-20 — Bukti Selesai & E-Struk + penilaian UMKM.
 class DonationProofPage extends ConsumerStatefulWidget {
@@ -54,33 +55,7 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
     final stars = _stars ?? (proof.rating > 0 ? proof.rating : 5);
     final isDonor = ref.watch(authControllerProvider.select((a) => a.role)) == AppRole.donor;
 
-    void zoom() => showShModal<void>(
-          context,
-          title: 'Foto Bukti Penyerahan',
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InteractiveViewer(child: FoodImage(proof.photo, fit: BoxFit.contain)),
-              ),
-              const SizedBox(height: 12),
-              Text.rich(
-                TextSpan(
-                  text: proof.receivedBy,
-                  style: AppText.caption.w700.withColor(AppColors.textPrimary),
-                  children: [TextSpan(text: ' · ${proof.deliveredAt}', style: AppText.caption)],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(proof.location, style: AppText.micro.muted),
-            ],
-          ),
-        );
+    void zoom() => showDeliveryProofViewer(context, d);
 
     Future<void> copyReceipt() async {
       await Clipboard.setData(ClipboardData(
@@ -180,7 +155,7 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                                     color: const Color(0xD1163B2C),
                                     borderRadius: BorderRadius.circular(AppRadius.pill),
                                   ),
-                                  child: Text('Ketuk Perbesar', style: AppText.micro.w700.white),
+                                  child: Text('Lihat Bukti Pengiriman', style: AppText.micro.w700.white),
                                 ),
                               ),
                             ],

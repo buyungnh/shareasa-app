@@ -10,12 +10,16 @@ class TimelineEntry {
     required this.state,
     this.description,
     this.time,
+    this.action,
   });
 
   final String title;
   final String? description;
   final String? time;
   final TimelineState state;
+
+  /// Widget opsional di bawah deskripsi (mis. tautan "Lihat Bukti Pengiriman").
+  final Widget? action;
 }
 
 /// `.timeline` — titik selesai (forest), sekarang (oranye berdenyut), mendatang (abu).
@@ -100,6 +104,7 @@ class _TimelineItem extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(entry.description!, style: AppText.caption),
                   ],
+                  ?entry.action,
                 ],
               ),
             ),

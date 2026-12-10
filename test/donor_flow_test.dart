@@ -73,6 +73,28 @@ void main() {
     expect(c.read(appStoreProvider).donationById('DON-2026-084')!.status, DonationStatus.ready);
   });
 
+  testWidgets('Donatur: bukti pengiriman bisa dibuka dari peta pelacakan donasi selesai', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    c.read(routerProvider).push('/donor/donation/DON-2026-079/track');
+    await settle(tester);
+    expect(find.text('Donasi tiba pada 19 Nov 2026'), findsOneWidget);
+    expect(find.text('Bukti Foto'), findsOneWidget);
+
+    await tapText(tester, 'Lihat Bukti Pengiriman');
+    expect(find.text('Bukti Pengiriman'), findsWidgets);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('JAWA TIMUR KOTA SURABAYA'), findsWidgets);
+    expect(find.textContaining("7°15'59"), findsWidgets);
+
+    await tester.tap(find.byIcon(Icons.qr_code_2_rounded));
+    await settle(tester);
+    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('DITERIMA'), findsOneWidget);
+
+    await tapText(tester, 'Lihat E-Struk & Beri Ulasan');
+    expect(find.text('Bukti Selesai Donasi'), findsOneWidget);
+  });
+
   testWidgets('Peran lain tidak bisa membuka rute donatur', (tester) async {
     final c = await loginAs(tester, AppRole.beneficiary);
     c.read(routerProvider).go('/donor/home');
