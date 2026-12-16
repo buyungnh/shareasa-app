@@ -29,14 +29,32 @@ class UmkmDistributionsPage extends ConsumerStatefulWidget {
 
 class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
   int _tab = 0;
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Cocokkan kata kunci ke kode pesanan, makanan, nama donatur/penerima, resi, atau alamat.
+  bool _matches(List<String> fields) {
+    final q = _query.trim().toLowerCase();
+    return q.isEmpty || fields.any((f) => f.toLowerCase().contains(q));
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(appStoreProvider);
     final myId = data.myUmkmId;
-    final dons = data.donations.where((d) => d.umkmId == myId).toList();
+    final dons = data.donations
+        .where((d) => d.umkmId == myId)
+        .where((d) => _matches([d.id, d.foodName, d.donorName, d.trackingNumber, d.deliveryAddress]))
+        .toList();
     final reqs = data.requests
         .where((r) => r.umkmId == myId && r.status != RequestStatus.submitted && r.status != RequestStatus.rejected)
+        .where((r) => _matches([r.id, r.foodName, r.beneficiaryName, r.pickupCode]))
         .toList();
     final activeDons = dons.where((d) => d.isActive).toList();
     final activeReqs = reqs.where((r) => r.status != RequestStatus.received).toList();
@@ -69,11 +87,30 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
             index: _tab,
             onChanged: (i) => setState(() => _tab = i),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: ShSearchBar(
+              key: const ValueKey('umkm-distribution-search'),
+              controller: _search,
+              hint: 'Cari kode pesanan, makanan, donatur, atau resi...',
+              onChanged: (v) => setState(() => _query = v),
+              onClear: () {
+                _search.clear();
+                setState(() => _query = '');
+              },
+            ),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
-                if (showDons.isEmpty && showReqs.isEmpty)
+                if (showDons.isEmpty && showReqs.isEmpty && _query.trim().isNotEmpty)
+                  StateBox(
+                    icon: Icons.search_off_rounded,
+                    title: 'Tidak Ditemukan',
+                    message: 'Tidak ada pesanan yang cocok dengan "${_query.trim()}".',
+                  )
+                else if (showDons.isEmpty && showReqs.isEmpty)
                   _tab == 0
                       ? const StateBox(
                           icon: Icons.local_shipping_outlined,

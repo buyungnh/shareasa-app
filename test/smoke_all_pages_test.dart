@@ -35,6 +35,7 @@ void main() {
         '/donor/discover',
         '/donor/cart',
         '/donor/wishlist',
+        '/donor/umkms',
         '/donor/fidyah',
         '/donor/fidyah/calculator',
         '/donor/fidyah/pay',

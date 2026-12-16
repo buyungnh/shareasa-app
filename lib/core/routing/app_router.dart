@@ -34,6 +34,7 @@ import '../../features/donor/pages/donor_discover_page.dart';
 import '../../features/donor/pages/donor_food_detail_page.dart';
 import '../../features/donor/pages/donor_history_page.dart';
 import '../../features/donor/pages/purchase_receipt_page.dart';
+import '../../features/donor/pages/umkm_search_page.dart';
 import '../../features/donor/pages/donor_home_page.dart';
 import '../../features/donor/pages/wishlist_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
@@ -135,6 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ---- Donatur (layar penuh, tanpa bottom nav)
       _page('/donor/cart', (_) => const CartPage()),
       _page('/donor/wishlist', (_) => const WishlistPage()),
+      _page('/donor/umkms', (_) => const UmkmSearchPage()),
       _page('/donor/food/:id', (s) => DonorFoodDetailPage(foodId: s.pathParameters['id']!)),
       _page('/donor/umkm/:id', (s) => UmkmDetailPage(umkmId: s.pathParameters['id']!, viewer: AppRole.donor)),
       _page('/donor/donate/new', (_) => const DonationFormPage()),
