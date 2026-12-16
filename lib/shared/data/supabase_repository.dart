@@ -830,11 +830,22 @@ class SupabaseRepository {
   }) async {
     final orderId = _orderIds[orderCode];
     if (orderId == null) return;
-    await _c.rpc('umkm_confirm_payment', params: {
-      'p_order': orderId,
-      'p_approved': approved,
-      'p_alasan': reason.trim().isEmpty ? null : reason.trim(),
-    });
+    try {
+      await _c.rpc('umkm_confirm_payment', params: {
+        'p_order': orderId,
+        'p_approved': approved,
+        'p_alasan': reason.trim().isEmpty ? null : reason.trim(),
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      // Fungsi server belum dipasang: jangan pura-pura berhasil, beri pesan yang jelas.
+      throw const PostgrestException(
+        code: 'PGRST202',
+        message: 'Fitur ACC pembayaran oleh warung belum aktif di server. '
+            'Jalankan migrasi 20261216100000_umkm_konfirmasi_pembayaran.sql di Supabase, '
+            'atau minta Admin yang mengonfirmasi.',
+      );
+    }
   }
 
   Future<void> adminUpsertVoucher(Voucher v) => _c.from('vouchers').upsert(DbMap.voucherToDb(v));
