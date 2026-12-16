@@ -209,7 +209,9 @@ class SupabaseRepository {
     }
 
     // Dompet & pencairan (tabel boleh belum dipasang → dilewati tanpa galat).
-    PayoutSettings? payoutSettings;
+    // Bila pengaturan belum ada di server, server juga belum memungut pajak →
+    // klien ikut 0% agar yang ditampilkan & ditagih sama dengan yang dicatat server.
+    PayoutSettings? payoutSettings = const PayoutSettings(restaurantTaxPercent: 0, adminVatPercent: 0);
     List<PayoutBatch> payoutBatches = const [];
     Map<String, VendorBankAccount> bankAccounts = const {};
     try {

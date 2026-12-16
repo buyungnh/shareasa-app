@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/payment_breakdown.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
 
 /// Rincian Pembelian setelah checkout: setiap pesanan (per toko) beserta harga makanan,
 /// pajak, ongkir, biaya admin, PPN, diskon, dan total keseluruhan.
@@ -33,7 +34,7 @@ class PurchaseReceiptPage extends ConsumerWidget {
                     children: [
                       const Icon(Icons.receipt_long_rounded, size: 34, color: AppColors.forest700),
                       const SizedBox(height: 8),
-                      Text('Checkout Berhasil', style: AppText.title, textAlign: TextAlign.center),
+                      Text('Pesanan Dibuat', style: AppText.title, textAlign: TextAlign.center),
                       const SizedBox(height: 4),
                       Text(
                         '${orders.length} pesanan · ${orders.fold<int>(0, (s, d) => s + d.portions)} porsi',
@@ -49,7 +50,7 @@ class PurchaseReceiptPage extends ConsumerWidget {
                         shippingLabel: 'Ongkir',
                         adminFeeLabel: 'Biaya Admin Shareasa (${orders.where((d) => d.serviceFee > 0).length} pesanan)',
                         voucherCode: orders.map((d) => d.voucherCode).firstWhere((c) => c.isNotEmpty, orElse: () => ''),
-                        totalLabel: 'Total Dibayar',
+                        totalLabel: 'Total Tagihan',
                       ),
                     ],
                   ),
@@ -74,6 +75,12 @@ class PurchaseReceiptPage extends ConsumerWidget {
                           voucherCode: d.voucherCode,
                           totalLabel: 'Subtotal Pesanan',
                           showNote: false,
+                        ),
+                        const SizedBox(height: 8),
+                        PaymentProofStatusBanner(
+                          donation: d,
+                          onUpload: () => showUploadPaymentProofSheet(context, ref, d),
+                          onPreview: () => showPaymentProofPreview(context, d),
                         ),
                         Align(
                           alignment: Alignment.centerRight,
