@@ -670,7 +670,14 @@ class _RecipientPickerState extends State<_RecipientPicker> {
 
 /// Kolom form "Lembaga Tujuan (Opsional)" untuk donasi & fidyah.
 class RecipientTargetField extends StatelessWidget {
-  const RecipientTargetField({super.key, required this.selectedId, required this.onChanged});
+  const RecipientTargetField({
+    super.key,
+    required this.selectedId,
+    required this.onChanged,
+    this.label = 'Lembaga Penerima Tujuan (Opsional)',
+  });
+
+  final String label;
 
   final String selectedId;
   final ValueChanged<String> onChanged;
@@ -687,7 +694,7 @@ class RecipientTargetField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ShFieldLabel('Lembaga Penerima Tujuan (Opsional)'),
+        ShFieldLabel(label),
         const SizedBox(height: 8),
         if (r == null)
           OptionCard(

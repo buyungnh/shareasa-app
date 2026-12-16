@@ -204,4 +204,46 @@ void main() {
     expect(confirmed.paymentConfirmationStatus, PaymentConfirmationStatus.confirmed);
     expect(confirmed.status, DonationStatus.accepted);
   });
+
+  testWidgets('Warung makan (UMKM) ikut mengonfirmasi dana masuk, hanya untuk pesanan tokonya', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    final store = c.read(appStoreProvider.notifier);
+    final myUmkm = c.read(appStoreProvider).myUmkmId;
+    final otherFood = c.read(appStoreProvider).products.firstWhere((p) => p.umkmId != myUmkm);
+    final myFood = c.read(appStoreProvider).products.firstWhere((p) => p.umkmId == myUmkm);
+
+    Donation order(String foodId) {
+      store.updateDonationDraft(
+        (d) => d.copyWith(
+          foodId: foodId,
+          portions: 2,
+          paymentMethod: 'QRIS',
+          paymentProofPath: 'assets/images/food/proof_handover.svg',
+        ),
+      );
+      return store.confirmDonation();
+    }
+
+    // Pesanan toko lain: warung tidak boleh memutuskan.
+    final foreign = order(otherFood.id);
+    expect(store.umkmConfirmPayment(foreign.id, approved: true), isFalse);
+    expect(
+      c.read(appStoreProvider).donationById(foreign.id)!.paymentConfirmationStatus,
+      PaymentConfirmationStatus.awaitingConfirmation,
+    );
+
+    // Pesanan toko sendiri: tampil kartu "Cek Dana Masuk" & bisa ditolak lalu dikonfirmasi.
+    final mine = order(myFood.id);
+    await goTo(tester, c, '/umkm/distributions/${mine.id}/status', push: true);
+    expect(find.text('Cek Dana Masuk'), findsOneWidget);
+
+    expect(store.umkmConfirmPayment(mine.id, approved: false, reason: 'Dana belum masuk'), isTrue);
+    expect(c.read(appStoreProvider).donationById(mine.id)!.paymentRejectionReason, 'Dana belum masuk');
+
+    store.submitPaymentProof(mine.id, proofPath: 'assets/images/food/proof_fidyah.svg', note: 'ulang');
+    await tapText(tester, 'Dana Masuk');
+    await tapText(tester, 'Ya, Dana Masuk');
+    final paid = c.read(appStoreProvider).donationById(mine.id)!;
+    expect(paid.paymentConfirmationStatus, PaymentConfirmationStatus.confirmed);
+  });
 }

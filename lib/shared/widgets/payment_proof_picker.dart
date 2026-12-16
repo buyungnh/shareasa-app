@@ -248,7 +248,7 @@ class PaymentProofStatusBanner extends StatelessWidget {
             children: [
               const Icon(Icons.verified_user_outlined, size: 18, color: AppColors.forest700),
               const SizedBox(width: 8),
-              Expanded(child: Text('Verifikasi Pembayaran Admin', style: AppText.cardTitle)),
+              Expanded(child: Text('Verifikasi Pembayaran', style: AppText.cardTitle)),
               const SizedBox(width: 6),
               // Lencana mengecil di layar sempit agar tidak meluber.
               Flexible(
@@ -275,20 +275,20 @@ class PaymentProofStatusBanner extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFF5B7B7)),
               ),
               child: Text(
-                'Alasan penolakan Admin: ${donation.paymentRejectionReason.isEmpty ? 'Bukti pembayaran tidak valid atau buram.' : donation.paymentRejectionReason}',
+                'Alasan penolakan: ${donation.paymentRejectionReason.isEmpty ? 'Bukti pembayaran tidak valid atau buram.' : donation.paymentRejectionReason}',
                 style: AppText.caption.withColor(AppColors.error),
               ),
             ),
             const SizedBox(height: 10),
           ] else if (payStatus == PaymentConfirmationStatus.awaitingConfirmation) ...[
             Text(
-              'Bukti pembayaran Anda sudah diterima sistem dan sedang menunggu konfirmasi dari Administrator Shareasa.',
+              'Bukti pembayaran Anda sudah diterima sistem dan sedang menunggu konfirmasi dari Admin Shareasa atau warung makan penerima.',
               style: AppText.caption,
             ),
             const SizedBox(height: 10),
           ] else if (payStatus == PaymentConfirmationStatus.confirmed) ...[
             Text(
-              'Pembayaran telah dikonfirmasi lunas oleh Admin${donation.paymentConfirmedAt.isNotEmpty ? ' (${donation.paymentConfirmedAt})' : ''}.',
+              'Pembayaran telah dikonfirmasi lunas oleh Admin / warung makan${donation.paymentConfirmedAt.isNotEmpty ? ' (${donation.paymentConfirmedAt})' : ''}.',
               style: AppText.caption.withColor(AppColors.success),
             ),
             const SizedBox(height: 10),

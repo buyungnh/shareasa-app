@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
+import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
 import '../../donor/widgets/delivery_proof.dart';
 import '../widgets/proof_photo_picker.dart';
@@ -520,6 +522,10 @@ class UmkmStatusPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (isDon && donation.umkmId == ref.watch(appStoreProvider.select((s) => s.myUmkmId))) ...[
+            const SizedBox(height: 16),
+            _UmkmPaymentCheckCard(donation: donation),
+          ],
           const SizedBox(height: 16),
           ShCard(
             child: Column(
@@ -835,6 +841,148 @@ class UmkmHistoryPage extends ConsumerWidget {
               onTap: () => context.push('/umkm/requests/${r.id}'),
             ),
             const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Warung makan ikut memverifikasi apakah dana donatur sudah benar-benar masuk
+/// (selain Admin). Hanya muncul untuk pesanan milik toko sendiri.
+class _UmkmPaymentCheckCard extends ConsumerWidget {
+  const _UmkmPaymentCheckCard({required this.donation});
+  final Donation donation;
+
+  Future<void> _reject(BuildContext context, WidgetRef ref) async {
+    final reasonCtrl = TextEditingController(text: 'Dana belum masuk ke rekening / QRIS warung.');
+    final reason = await showShModal<String>(
+      context,
+      title: 'Dana Belum Masuk?',
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Donatur akan diminta mengecek & mengunggah ulang bukti pembayaran.',
+            style: AppText.caption,
+          ),
+          const SizedBox(height: 12),
+          ShTextField(label: 'Alasan', controller: reasonCtrl, maxLines: 3, minLines: 2),
+        ],
+      ),
+      actionsBuilder: (ctx) => [
+        Expanded(
+          child: ShButton(
+            label: 'Batal',
+            variant: ShButtonVariant.ghost,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ShButton(
+            label: 'Tandai Belum Masuk',
+            variant: ShButtonVariant.danger,
+            onPressed: () => Navigator.of(ctx).pop(reasonCtrl.text.trim()),
+          ),
+        ),
+      ],
+    );
+    reasonCtrl.dispose();
+    if (reason == null || !context.mounted) return;
+    final ok = ref.read(appStoreProvider.notifier).umkmConfirmPayment(donation.id, approved: false, reason: reason);
+    showShToast(
+      context,
+      ok ? 'Ditandai dana belum masuk · donatur diberitahu.' : 'Pesanan ini bukan milik toko Anda.',
+      ok ? ToastType.warning : ToastType.error,
+    );
+  }
+
+  Future<void> _approve(BuildContext context, WidgetRef ref) async {
+    final yes = await showShConfirm(
+      context,
+      title: 'Dana Sudah Masuk?',
+      message: 'Pastikan nominal ${formatRupiah(donation.totalAmount)} benar-benar sudah diterima '
+          'di rekening / QRIS warung sebelum mengonfirmasi.',
+      confirmLabel: 'Ya, Dana Masuk',
+    );
+    if (!yes || !context.mounted) return;
+    final ok = ref.read(appStoreProvider.notifier).umkmConfirmPayment(donation.id, approved: true);
+    showShToast(
+      context,
+      ok ? 'Pembayaran ${donation.id} dikonfirmasi Lunas oleh warung.' : 'Pesanan ini bukan milik toko Anda.',
+      ok ? ToastType.success : ToastType.error,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = donation.paymentConfirmationStatus;
+    final canDecide = status == PaymentConfirmationStatus.awaitingConfirmation;
+    return ShCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Cek Dana Masuk', style: AppText.cardTitle)),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: StatusBadge(status.label, tone: paymentBadgeTone(status)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          KvRow(label: 'Total Dibayar Donatur', value: formatRupiah(donation.totalAmount), last: true),
+          const SizedBox(height: 4),
+          Text(
+            canDecide
+                ? 'Warung juga bisa memverifikasi pembayaran, tidak hanya Admin.'
+                : donation.hasPaymentProof
+                    ? 'Status pembayaran sudah diputuskan.'
+                    : 'Donatur belum mengunggah bukti pembayaran.',
+            style: AppText.caption,
+          ),
+          if (donation.hasPaymentProof) ...[
+            const SizedBox(height: 10),
+            ShButton(
+              label: 'Lihat Bukti Pembayaran',
+              icon: Icons.receipt_long_outlined,
+              variant: ShButtonVariant.outline,
+              small: true,
+              block: true,
+              onPressed: () => showPaymentProofPreview(context, donation),
+            ),
+          ],
+          if (canDecide) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ShButton(
+                    label: 'Belum Masuk',
+                    variant: ShButtonVariant.danger,
+                    small: true,
+                    block: true,
+                    onPressed: () => _reject(context, ref),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ShButton(
+                    label: 'Dana Masuk',
+                    icon: Icons.verified_rounded,
+                    small: true,
+                    block: true,
+                    onPressed: () => _approve(context, ref),
+                  ),
+                ),
+              ],
+            ),
           ],
         ],
       ),

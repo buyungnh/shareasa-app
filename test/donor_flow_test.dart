@@ -74,6 +74,21 @@ void main() {
     ]) {
       expect(find.text(removed), findsNothing);
     }
+    // Wajib memilih panti/lembaga dulu; tanpa itu tidak bisa lanjut.
+    expect(find.text('Berbagi ke Panti / Lembaga Mana?'), findsOneWidget);
+    await tapText(tester, 'Tinjau Ringkasan Fidyah');
+    expect(find.text('Formulir Pembayaran Fidyah'), findsOneWidget);
+
+    // Setelah lembaga dipilih, warung makan penyalur diacak otomatis.
+    final store = c.read(appStoreProvider.notifier);
+    store.chooseFidyahRecipient('pen-53');
+    await settle(tester);
+    final draft = c.read(appStoreProvider).fidyahDraft;
+    expect(draft.targetRecipientId, 'pen-53');
+    expect(store.fidyahUmkmCandidates().map((u) => u.id), contains(draft.umkmId));
+    expect(find.text('Warung Makan Penyalur (dipilih acak)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5)); // tunggu toast peringatan hilang
+
     await tapText(tester, 'Tinjau Ringkasan Fidyah');
     await tapText(tester, 'Konfirmasi & Tunaikan Fidyah');
     await tester.pump(const Duration(seconds: 1));
@@ -81,9 +96,11 @@ void main() {
 
     final tx = c.read(appStoreProvider).donations.first;
     expect(tx.isFidyah, isTrue);
+    expect(tx.targetRecipientId, 'pen-53');
+    expect(tx.umkmId, draft.umkmId);
     expect(tx.totalAmount, 360000);
     expect(tx.portions, 18);
-    expect(find.text('Belum Unggah Bukti'), findsOneWidget);
+    expect(find.text('Belum Unggah Bukti'), findsWidgets);
   });
 
   testWidgets('Donatur: riwayat, detail, pelacakan & update lokasi simulasi', (tester) async {

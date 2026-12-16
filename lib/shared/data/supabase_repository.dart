@@ -793,6 +793,21 @@ class SupabaseRepository {
     });
   }
 
+  /// Konfirmasi pembayaran oleh pemilik warung (UMKM) atas pesanan tokonya sendiri.
+  Future<void> umkmConfirmPayment(
+    String orderCode, {
+    required bool approved,
+    String reason = '',
+  }) async {
+    final orderId = _orderIds[orderCode];
+    if (orderId == null) return;
+    await _c.rpc('umkm_confirm_payment', params: {
+      'p_order': orderId,
+      'p_approved': approved,
+      'p_alasan': reason.trim().isEmpty ? null : reason.trim(),
+    });
+  }
+
   Future<void> adminUpsertVoucher(Voucher v) => _c.from('vouchers').upsert(DbMap.voucherToDb(v));
 
   Future<void> adminDeleteVoucher(String id) => _c.from('vouchers').delete().eq('id', id);

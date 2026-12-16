@@ -783,6 +783,23 @@ class AppStore extends Notifier<AppData> {
       updateDonationDraft((d) => d.copyWith(mode: DonationMode.umkmSponsor, foodId: foodId, portions: portions));
 
   // ---------------------------------------------------------------- Fidyah (DON-15)
+  /// Warung makan yang boleh menerima amanah fidyah: UMKM di kota donatur
+  /// (bila belum ada, semua UMKM agar fidyah tetap bisa disalurkan).
+  List<Umkm> fidyahUmkmCandidates() {
+    final local = state.umkmsIn(state.profileOf(AppRole.donor).city);
+    return local.isEmpty ? state.umkms : local;
+  }
+
+  /// Donatur memilih lembaga (panti/rusunawa) tujuan fidyah; warung makan
+  /// penyalurnya lalu dipilih secara acak.
+  void chooseFidyahRecipient(String recipientId) {
+    final candidates = fidyahUmkmCandidates();
+    final umkm = candidates.isEmpty ? null : candidates[_rand.nextInt(candidates.length)];
+    updateFidyahDraft(
+      (d) => d.copyWith(targetRecipientId: recipientId, umkmId: umkm?.id ?? d.umkmId),
+    );
+  }
+
   Donation confirmFidyah() {
     final f = state.fidyahDraft;
     final umkm = state.umkmById(f.umkmId) ?? state.umkms.first;
@@ -1946,6 +1963,27 @@ class AppStore extends Notifier<AppData> {
     String orderCode, {
     required bool approved,
     String reason = '',
+  }) =>
+      _confirmPayment(orderCode, approved: approved, reason: reason, byUmkm: false);
+
+  /// Warung makan (UMKM) penerima pesanan ikut memverifikasi apakah dana sudah masuk.
+  /// Hanya boleh untuk pesanan milik toko sendiri. Mengembalikan `false` bila ditolak.
+  bool umkmConfirmPayment(
+    String orderCode, {
+    required bool approved,
+    String reason = '',
+  }) {
+    final d = state.donationById(orderCode);
+    if (d == null || d.umkmId != state.myUmkmId) return false;
+    _confirmPayment(orderCode, approved: approved, reason: reason, byUmkm: true);
+    return true;
+  }
+
+  void _confirmPayment(
+    String orderCode, {
+    required bool approved,
+    required String reason,
+    required bool byUmkm,
   }) {
     final cleanReason = reason.trim().isEmpty
         ? 'Bukti pembayaran tidak valid atau buram. Silakan unggah ulang.'
@@ -1975,7 +2013,9 @@ class AppStore extends Notifier<AppData> {
     }
     _sync(
       approved ? 'Konfirmasi pembayaran' : 'Tolak bukti pembayaran',
-      (r) => r.adminConfirmPayment(orderCode, approved: approved, reason: cleanReason),
+      (r) => byUmkm
+          ? r.umkmConfirmPayment(orderCode, approved: approved, reason: cleanReason)
+          : r.adminConfirmPayment(orderCode, approved: approved, reason: cleanReason),
     );
   }
 

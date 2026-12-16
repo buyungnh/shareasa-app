@@ -309,7 +309,13 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
   }
 
   void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+    final formOk = _formKey.currentState!.validate();
+    final f = ref.read(appStoreProvider).fidyahDraft;
+    if (f.targetRecipientId.isEmpty) {
+      showShToast(context, 'Pilih panti / lembaga penerima fidyah terlebih dahulu.', ToastType.warning);
+      return;
+    }
+    if (!formOk) return;
     ref.read(appStoreProvider.notifier).updateFidyahDraft(
           (d) => d.copyWith(
             donorName: _name.text.trim(),
@@ -366,27 +372,16 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
               validator: Validators.all([Validators.required(), Validators.minLength(3)]),
             ),
             gap,
-            ShDropdown<String>(
-              label: 'Mitra UMKM Penyalur',
-              value: f.umkmId,
-              // UMKM di kota donatur; bila belum ada, semua UMKM agar fidyah tetap bisa disalurkan.
-              items: [
-                for (final u in (data.umkmsIn(data.profileOf(AppRole.donor).city).isEmpty
-                    ? data.umkms
-                    : data.umkmsIn(data.profileOf(AppRole.donor).city)))
-                  u.id,
-              ],
-              itemLabel: (id) {
-                final u = data.umkmById(id)!;
-                return '${u.name} (${u.area})';
-              },
-              onChanged: (id) => store.updateFidyahDraft((d) => d.copyWith(umkmId: id)),
-            ),
-            gap,
+            // Donatur memilih panti/lembaga tujuan; warung makan penyalur diacak otomatis.
             RecipientTargetField(
+              label: 'Berbagi ke Panti / Lembaga Mana?',
               selectedId: f.targetRecipientId,
-              onChanged: (id) => store.updateFidyahDraft((d) => d.copyWith(targetRecipientId: id)),
+              onChanged: store.chooseFidyahRecipient,
             ),
+            if (f.targetRecipientId.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _RandomUmkmCard(umkm: data.umkmById(f.umkmId)),
+            ],
             gap,
             ShTextField(
               label: 'Niat Fidyah',
@@ -411,6 +406,40 @@ class _FidyahPayPageState extends ConsumerState<FidyahPayPage> {
             ShButton(label: 'Tinjau Ringkasan Fidyah', block: true, onPressed: _submit),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Warung makan penyalur fidyah yang terpilih secara acak.
+class _RandomUmkmCard extends StatelessWidget {
+  const _RandomUmkmCard({required this.umkm});
+  final Umkm? umkm;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = umkm;
+    return ShCard(
+      soft: true,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          const IconBox(icon: Icons.shuffle_rounded, size: 32, iconSize: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Warung Makan Penyalur (dipilih acak)', style: AppText.caption),
+                const SizedBox(height: 2),
+                Text(
+                  u == null ? 'Belum ada warung makan tersedia' : '${u.name} (${u.area})',
+                  style: AppText.label,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -482,7 +511,7 @@ class _FidyahSummaryPageState extends ConsumerState<FidyahSummaryPage> {
                       KvRow(label: 'Atas Nama', value: f.donorName),
                       KvRow(label: 'Tarif per Hari', value: formatRupiah(f.ratePerDay)),
                       KvRow(label: 'Konversi Makanan', value: '±$portions Porsi Bergizi'),
-                      KvRow(label: 'Mitra Penyalur', value: umkm.name),
+                      KvRow(label: 'Warung Makan (acak)', value: umkm.name),
                       if (SurabayaDirectory.recipientById(f.targetRecipientId) case final target?)
                         KvRow(label: 'Lembaga Tujuan', value: target.name),
                       const KvRow(label: 'Metode Bayar', value: 'QRIS'),
@@ -599,7 +628,9 @@ class FidyahStatusPage extends ConsumerWidget {
                 KvRow(label: 'Atas Nama', value: tx.donorName),
                 KvRow(label: 'Jumlah Fidyah', value: '${tx.fidyahDays} Hari'),
                 KvRow(label: 'Setara Makanan', value: '${tx.portions} Porsi Bergizi'),
-                KvRow(label: 'Mitra Penyalur', value: tx.umkmName),
+                if (SurabayaDirectory.recipientById(tx.targetRecipientId) case final target?)
+                  KvRow(label: 'Lembaga Tujuan', value: target.name),
+                KvRow(label: 'Warung Makan Penyalur', value: tx.umkmName),
                 KvRow(
                   label: 'Total Bayar',
                   value: formatRupiah(tx.totalAmount),
