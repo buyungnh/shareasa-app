@@ -63,19 +63,21 @@ class UmkmWalletPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Rekening Tujuan Transfer', style: AppText.caption),
+                      Text(s.testMode ? 'Rekening Percobaan (Mode Uji)' : 'Rekening Tujuan Transfer', style: AppText.caption),
                       const SizedBox(height: 2),
                       Text(bank.label, style: AppText.label),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                ShButton(
-                  label: bank.isComplete ? 'Ubah' : 'Isi',
-                  variant: ShButtonVariant.secondary,
-                  small: true,
-                  onPressed: () => _editBank(context, ref, umkmId, bank),
-                ),
+                if (!s.testMode) ...[
+                  const SizedBox(width: 8),
+                  ShButton(
+                    label: bank.isComplete ? 'Ubah' : 'Isi',
+                    variant: ShButtonVariant.secondary,
+                    small: true,
+                    onPressed: () => _editBank(context, ref, umkmId, bank),
+                  ),
+                ],
               ],
             ),
           ),
@@ -309,7 +311,7 @@ class _TestClaimCardState extends ConsumerState<_TestClaimCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('MODE UJI · Klaim Dana', style: AppText.micro.muted),
-                    Text('Cair dalam 1 menit', style: AppText.label),
+                    Text('Cair 1 menit ke rekening percobaan', style: AppText.label),
                   ],
                 ),
               ),
@@ -331,14 +333,14 @@ class _TestClaimCardState extends ConsumerState<_TestClaimCard> {
             ),
             Text(
               ready
-                  ? 'Dana ${formatRupiah(amount)} sudah bisa masuk ke dompet Anda.'
+                  ? 'Dana ${formatRupiah(amount)} siap langsung cair ke rekening percobaan.'
                   : 'Dana ${formatRupiah(amount)} bisa diklaim setelah timer habis.',
               style: AppText.caption,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             ShButton(
-              label: ready ? 'Klaim Dana (${formatRupiah(amount)})' : 'Tunggu ${_mmss(left)}',
+              label: ready ? 'Cairkan Sekarang (${formatRupiah(amount)})' : 'Tunggu ${_mmss(left)}',
               icon: Icons.account_balance_wallet_outlined,
               block: true,
               loading: _claiming,

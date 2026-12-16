@@ -92,4 +92,11 @@ class VendorBankAccount {
   bool get isComplete => bankName.trim().isNotEmpty && accountNumber.trim().isNotEmpty && accountHolder.trim().isNotEmpty;
 
   String get label => isComplete ? '$bankName · $accountNumber · a.n. $accountHolder' : 'Belum diisi';
+
+  /// MODE UJI: rekening bohongan yang sama untuk semua UMKM (bukan rekening sungguhan).
+  static VendorBankAccount testAccount(String storeName) => VendorBankAccount(
+        bankName: 'Bank Percobaan',
+        accountNumber: '0000-1234-5678',
+        accountHolder: storeName.trim().isEmpty ? 'UMKM Percobaan' : storeName.trim(),
+      );
 }

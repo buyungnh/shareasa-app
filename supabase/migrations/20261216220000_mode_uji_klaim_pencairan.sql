@@ -1,6 +1,7 @@
 -- MODE UJI pencairan: untuk mencoba alur dompet vendor tanpa menunggu 23:59.
 -- Bila Admin menyalakan mode uji, vendor bisa mengeklaim sendiri bagian dananya
--- 1 menit setelah pesanan memenuhi syarat cair (Lunas [+ selesai disalurkan]).
+-- 1 menit setelah pesanan memenuhi syarat cair (Lunas [+ selesai disalurkan]), dan dananya
+-- langsung tercatat cair ke rekening percobaan (bukan transfer uang sungguhan).
 -- Default MATI → perilaku produksi (pencairan harian 23:59) tidak berubah.
 -- NON-DESTRUKTIF. Prasyarat: 20261216180000 & 20261216200000.
 
@@ -82,9 +83,10 @@ begin
     || upper(substr(md5(v_umkm_id::text || clock_timestamp()::text), 1, 6));
 
   insert into public.pencairan_batch (id, umkm_id, tanggal, jumlah, kode_pesanan, total_komisi, total_platform,
-    total_pajak_ppn, total_pajak_resto, catatan)
+    total_pajak_ppn, total_pajak_resto, status, ditransfer_at, catatan)
   values (v_id, v_umkm_id, v_tanggal, v_jumlah, v_kodes, v_komisi, v_platform, v_ppn, v_resto,
-    'Diklaim vendor (mode uji)');
+    'sudah_transfer', now(),
+    'Cair langsung ke rekening percobaan (mode uji, bukan transfer sungguhan)');
 
   update public.orders o
     set pencairan_id = v_id,
@@ -99,16 +101,17 @@ begin
     ) x
     where o.id = x.id;
 
-  insert into public.dompet_umkm (umkm_id, saldo, updated_at)
-  values (v_umkm_id, v_jumlah, now())
+  -- Mode uji: langsung tercatat cair ke rekening percobaan (tanpa menunggu transfer Admin).
+  insert into public.dompet_umkm (umkm_id, saldo, total_ditransfer, updated_at)
+  values (v_umkm_id, 0, v_jumlah, now())
   on conflict (umkm_id) do update
-    set saldo = public.dompet_umkm.saldo + excluded.saldo, updated_at = now();
+    set total_ditransfer = public.dompet_umkm.total_ditransfer + excluded.total_ditransfer, updated_at = now();
 
   perform public.notify(v_uid, 'Pembayaran',
-    'Dana Diklaim ke Dompet: Rp ' || to_char(v_jumlah, 'FM999G999G999G990'),
-    coalesce(array_length(v_kodes, 1), 0) || ' pesanan dicairkan (mode uji).',
+    'Dana Cair (Percobaan): Rp ' || to_char(v_jumlah, 'FM999G999G999G990'),
+    coalesce(array_length(v_kodes, 1), 0) || ' pesanan cair ke rekening percobaan.',
     'Bagian Anda dari ' || coalesce(array_length(v_kodes, 1), 0) || ' pesanan (' || v_id
-      || ') sudah masuk dompet. Admin Shareasa akan mentransfer ke rekening Anda.',
+      || ') langsung cair ke rekening percobaan. Ini mode uji, bukan transfer uang sungguhan.',
     '/umkm/wallet');
 
   return v_id;

@@ -260,7 +260,10 @@ void main() {
     final res = await store.claimPayout(myId, now: t0.add(const Duration(minutes: 1)));
     expect(res.ok, isTrue, reason: res.message);
     final data = c.read(appStoreProvider);
-    expect(data.walletBalance(myId), amount);
+    // Langsung cair ke rekening percobaan (tidak menunggu transfer Admin).
+    expect(data.walletBalance(myId), 0);
+    expect(data.walletTransferred(myId), amount);
+    expect(data.bankAccountOf(myId).accountNumber, '0000-1234-5678');
     expect(data.walletUpcoming(myId), 0);
     expect(store.claimReadyAt(myId), isNull);
     expect((await store.claimPayout(myId, now: t0.add(const Duration(minutes: 5)))).ok, isFalse);

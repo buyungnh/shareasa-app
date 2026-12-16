@@ -452,7 +452,10 @@ class AppData {
   int walletUpcoming(String umkmId) =>
       payoutEligible(umkmId: umkmId).fold(0, (s, d) => s + splitOf(d).vendorShare);
 
-  VendorBankAccount bankAccountOf(String umkmId) => bankAccounts[umkmId] ?? const VendorBankAccount();
+  /// Rekening tujuan pencairan. Mode uji: rekening percobaan yang sama untuk semua UMKM.
+  VendorBankAccount bankAccountOf(String umkmId) => payoutSettings.testMode
+      ? VendorBankAccount.testAccount(umkmById(umkmId)?.name ?? '')
+      : bankAccounts[umkmId] ?? const VendorBankAccount();
 
   int pendingRequestsFor(String umkmId) =>
       requests.where((r) => r.umkmId == umkmId && r.status == RequestStatus.submitted).length;
@@ -735,6 +738,10 @@ class AppStore extends Notifier<AppData> {
           platformTotal: splits.fold(0, (t, x) => t + x.platformShare),
           adminTaxTotal: splits.fold(0, (t, x) => t + x.adminTax),
           foodTaxTotal: splits.fold(0, (t, x) => t + x.foodTax),
+          // Mode uji: klaim vendor langsung tercatat cair ke rekening percobaan.
+          status: claimed ? PayoutBatchStatus.transferred : PayoutBatchStatus.pendingTransfer,
+          transferredAt: claimed ? 'Baru saja' : '',
+          note: claimed ? 'Cair langsung ke rekening percobaan (mode uji, bukan transfer sungguhan)' : '',
         ),
       );
     }
@@ -752,11 +759,14 @@ class AppStore extends Notifier<AppData> {
         for (final b in mine)
           _notif(
             role: AppRole.umkm,
-            title: 'Dana Cair ke Dompet: ${formatRupiah(b.amount)}',
+            title: claimed ? 'Dana Cair (Percobaan): ${formatRupiah(b.amount)}' : 'Dana Cair ke Dompet: ${formatRupiah(b.amount)}',
             preview: claimed
-                ? '${b.orderCount} pesanan dicairkan (klaim mode uji).'
+                ? '${b.orderCount} pesanan cair ke rekening percobaan.'
                 : '${b.orderCount} pesanan dicairkan pukul ${s.timeLabel}.',
-            body: 'Bagian Anda dari ${b.orderCount} pesanan (${b.id}) sudah masuk dompet. '
+            body: claimed
+                ? 'Bagian Anda dari ${b.orderCount} pesanan (${b.id}) langsung cair ke rekening percobaan '
+                    '(mode uji, bukan transfer uang sungguhan).'
+                : 'Bagian Anda dari ${b.orderCount} pesanan (${b.id}) sudah masuk dompet. '
                 'Admin Shareasa akan mentransfer ke rekening Anda.',
             category: 'Pembayaran',
             target: '/umkm/wallet',
@@ -815,7 +825,7 @@ class AppStore extends Notifier<AppData> {
         _claimTimerStart.remove(umkmId);
         return id == null
             ? (ok: false, message: 'Dana belum bisa diklaim di server. Coba lagi sebentar lagi.')
-            : (ok: true, message: 'Dana berhasil diklaim ke dompet ($id).');
+            : (ok: true, message: 'Dana langsung cair ke rekening percobaan ($id).');
       } catch (e) {
         final msg = '$e';
         if (msg.contains('PGRST202') || msg.contains('umkm_klaim_pencairan')) {
@@ -830,7 +840,10 @@ class AppStore extends Notifier<AppData> {
     final batches = _cairkan(now: at, onlyUmkmId: umkmId);
     _claimTimerStart.remove(umkmId);
     if (batches.isEmpty) return (ok: false, message: 'Belum ada dana yang siap dicairkan.');
-    return (ok: true, message: 'Dana ${formatRupiah(batches.first.amount)} berhasil diklaim ke dompet.');
+    return (
+      ok: true,
+      message: 'Dana ${formatRupiah(batches.first.amount)} langsung cair ke rekening percobaan.',
+    );
   }
 
   /// Admin menyalakan / mematikan mode uji (klaim dana 1 menit).
