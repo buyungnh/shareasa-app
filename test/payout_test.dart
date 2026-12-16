@@ -238,4 +238,35 @@ void main() {
     await settle(tester);
     expect(find.text('BCA · 1234567890 · a.n. Warung Uji'), findsOneWidget);
   });
+
+  testWidgets('Mode uji: timer 1 menit lalu vendor klaim dana sendiri ke dompet', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    final store = c.read(appStoreProvider.notifier);
+    // Toko yang punya pesanan siap cair di data demo.
+    final myId = c.read(appStoreProvider).payoutEligible().first.umkmId;
+    final amount = c.read(appStoreProvider).walletUpcoming(myId);
+    expect(amount, greaterThan(0));
+    final t0 = DateTime(2026, 12, 16, 10);
+
+    // Mode uji mati (default produksi): vendor tidak bisa klaim.
+    expect((await store.claimPayout(myId, now: t0)).ok, isFalse);
+
+    store.adminSetPayoutTestMode(true);
+    expect(store.claimReadyAt(myId, now: t0), t0.add(const Duration(minutes: 1)));
+    // Timer belum habis.
+    expect((await store.claimPayout(myId, now: t0.add(const Duration(seconds: 59)))).ok, isFalse);
+    expect(c.read(appStoreProvider).walletBalance(myId), 0);
+    // Timer habis → dana masuk dompet, tidak bisa diklaim dua kali.
+    final res = await store.claimPayout(myId, now: t0.add(const Duration(minutes: 1)));
+    expect(res.ok, isTrue, reason: res.message);
+    final data = c.read(appStoreProvider);
+    expect(data.walletBalance(myId), amount);
+    expect(data.walletUpcoming(myId), 0);
+    expect(store.claimReadyAt(myId), isNull);
+    expect((await store.claimPayout(myId, now: t0.add(const Duration(minutes: 5)))).ok, isFalse);
+
+    await goTo(tester, c, '/umkm/wallet', push: true);
+    expect(find.text('MODE UJI · Klaim Dana'), findsOneWidget);
+    expect(find.textContaining('Belum ada dana yang siap cair'), findsOneWidget);
+  });
 }

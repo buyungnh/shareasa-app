@@ -19,6 +19,7 @@ class PayoutSettings {
     this.gosendShippingToVendor = false,
     this.vendorShippingToVendor = true,
     this.enabled = true,
+    this.testMode = false,
   });
 
   /// Komisi Shareasa (%) dari harga makanan pesanan sponsor.
@@ -54,6 +55,13 @@ class PayoutSettings {
   /// Pencairan otomatis aktif.
   final bool enabled;
 
+  /// MODE UJI: vendor bisa mengeklaim dananya sendiri [testClaimDelay] setelah pesanan
+  /// memenuhi syarat cair, tanpa menunggu jadwal harian. Default mati (perilaku produksi).
+  final bool testMode;
+
+  /// Lama timer mundur sebelum dana bisa diklaim pada mode uji.
+  static const testClaimDelay = Duration(minutes: 1);
+
   String get timeLabel =>
       '${payoutHour.toString().padLeft(2, '0')}:${payoutMinute.toString().padLeft(2, '0')}';
 
@@ -69,6 +77,7 @@ class PayoutSettings {
     bool? gosendShippingToVendor,
     bool? vendorShippingToVendor,
     bool? enabled,
+    bool? testMode,
   }) =>
       PayoutSettings(
         commissionPercent: commissionPercent ?? this.commissionPercent,
@@ -82,6 +91,7 @@ class PayoutSettings {
         gosendShippingToVendor: gosendShippingToVendor ?? this.gosendShippingToVendor,
         vendorShippingToVendor: vendorShippingToVendor ?? this.vendorShippingToVendor,
         enabled: enabled ?? this.enabled,
+        testMode: testMode ?? this.testMode,
       );
 
   /// Waktu pencairan berikutnya setelah [now] (waktu lokal perangkat).

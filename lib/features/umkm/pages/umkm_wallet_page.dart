@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -47,6 +49,10 @@ class UmkmWalletPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (s.testMode) ...[
+            const SizedBox(height: 16),
+            _TestClaimCard(umkmId: umkmId),
+          ],
           const SizedBox(height: 16),
           ShCard(
             child: Row(
@@ -233,6 +239,112 @@ class _BankFormState extends State<_BankForm> {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// MODE UJI: timer mundur 1 menit sejak dana siap cair, lalu vendor bisa mengeklaim
+/// sendiri dananya ke dompet (tanpa menunggu pencairan harian).
+class _TestClaimCard extends ConsumerStatefulWidget {
+  const _TestClaimCard({required this.umkmId});
+  final String umkmId;
+
+  @override
+  ConsumerState<_TestClaimCard> createState() => _TestClaimCardState();
+}
+
+class _TestClaimCardState extends ConsumerState<_TestClaimCard> {
+  Timer? _ticker;
+  bool _claiming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _claim() async {
+    setState(() => _claiming = true);
+    final res = await ref.read(appStoreProvider.notifier).claimPayout(widget.umkmId);
+    if (!mounted) return;
+    setState(() => _claiming = false);
+    showShToast(context, res.message, res.ok ? ToastType.success : ToastType.warning);
+  }
+
+  static String _mmss(Duration d) =>
+      '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(appStoreProvider);
+    final amount = data.walletUpcoming(widget.umkmId);
+    final readyAt = ref.read(appStoreProvider.notifier).claimReadyAt(widget.umkmId);
+    // Dibulatkan ke atas agar tampilan "00:00" baru muncul saat benar-benar bisa diklaim.
+    final left = readyAt == null
+        ? Duration.zero
+        : Duration(seconds: (readyAt.difference(DateTime.now()).inMilliseconds / 1000).ceil());
+    final ready = readyAt != null && left <= Duration.zero;
+    final syarat = data.payoutSettings.requireCompleted ? 'Lunas & selesai disalurkan' : 'Lunas';
+
+    return ShCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconBox(icon: Icons.timer_outlined, size: 36, iconSize: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('MODE UJI · Klaim Dana', style: AppText.micro.muted),
+                    Text('Cair dalam 1 menit', style: AppText.label),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (readyAt == null)
+            Text(
+              'Belum ada dana yang siap cair. Pesanan harus berstatus $syarat dulu, '
+              'lalu timer 1 menit akan berjalan.',
+              style: AppText.caption,
+            )
+          else ...[
+            Text(
+              ready ? 'Siap diklaim' : _mmss(left),
+              key: const ValueKey('test-claim-countdown'),
+              style: AppText.title.forest.num,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              ready
+                  ? 'Dana ${formatRupiah(amount)} sudah bisa masuk ke dompet Anda.'
+                  : 'Dana ${formatRupiah(amount)} bisa diklaim setelah timer habis.',
+              style: AppText.caption,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            ShButton(
+              label: ready ? 'Klaim Dana (${formatRupiah(amount)})' : 'Tunggu ${_mmss(left)}',
+              icon: Icons.account_balance_wallet_outlined,
+              block: true,
+              loading: _claiming,
+              onPressed: ready && !_claiming ? _claim : null,
+            ),
+          ],
         ],
       ),
     );

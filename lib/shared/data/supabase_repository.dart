@@ -925,6 +925,11 @@ class SupabaseRepository {
   /// Admin menjalankan pencairan harian sekarang (juga dijalankan otomatis oleh pg_cron).
   Future<void> runDailyPayout() => _c.rpc('jalankan_pencairan_harian');
 
+  /// MODE UJI: vendor mengeklaim dana tokonya sendiri. `null` = belum ada dana yang bisa diklaim.
+  Future<String?> claimPayout() async => (await _c.rpc('umkm_klaim_pencairan')) as String?;
+
+  Future<void> setPayoutTestMode(bool on) => _c.rpc('admin_atur_mode_uji', params: {'p_aktif': on});
+
   Future<void> markPayoutTransferred(String batchId, {String note = ''}) =>
       _c.rpc('admin_tandai_pencairan_ditransfer', params: {
         'p_batch': batchId,

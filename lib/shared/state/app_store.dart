@@ -700,10 +700,19 @@ class AppStore extends Notifier<AppData> {
   /// saldo dompet vendor (satu batch per vendor). Admin lalu mentransfer manual.
   /// Untuk akun asli, pencairan dijalankan server (`jalankan_pencairan_harian`, pg_cron).
   List<PayoutBatch> runDailyPayout({DateTime? now}) {
+    final batches = _cairkan(now: now);
+    if (batches.isNotEmpty) _sync('Pencairan harian', (r) => r.runDailyPayout());
+    return batches;
+  }
+
+  /// Memindahkan bagian vendor dari pesanan yang memenuhi syarat ke saldo dompet.
+  /// [onlyUmkmId]: hanya toko ini (klaim vendor pada mode uji, tanpa minimum cair).
+  List<PayoutBatch> _cairkan({DateTime? now, String? onlyUmkmId}) {
+    final claimed = onlyUmkmId != null;
     final at = now ?? DateTime.now();
     final s = state.payoutSettings;
     final byUmkm = <String, List<Donation>>{};
-    for (final d in state.payoutEligible()) {
+    for (final d in state.payoutEligible(umkmId: onlyUmkmId)) {
       byUmkm.putIfAbsent(d.umkmId, () => []).add(d);
     }
     final date = _ymd(at);
@@ -712,7 +721,7 @@ class AppStore extends Notifier<AppData> {
       final splits = [for (final d in entry.value) state.splitOf(d)];
       final amount = splits.fold<int>(0, (t, x) => t + x.vendorShare);
       // Saldo di bawah minimum dibawa ke pencairan hari berikutnya.
-      if (amount <= 0 || amount < s.minPayout) continue;
+      if (amount <= 0 || (!claimed && amount < s.minPayout)) continue;
       final umkm = state.umkmById(entry.key);
       batches.add(
         PayoutBatch(
@@ -744,7 +753,9 @@ class AppStore extends Notifier<AppData> {
           _notif(
             role: AppRole.umkm,
             title: 'Dana Cair ke Dompet: ${formatRupiah(b.amount)}',
-            preview: '${b.orderCount} pesanan dicairkan pukul ${s.timeLabel}.',
+            preview: claimed
+                ? '${b.orderCount} pesanan dicairkan (klaim mode uji).'
+                : '${b.orderCount} pesanan dicairkan pukul ${s.timeLabel}.',
             body: 'Bagian Anda dari ${b.orderCount} pesanan (${b.id}) sudah masuk dompet. '
                 'Admin Shareasa akan mentransfer ke rekening Anda.',
             category: 'Pembayaran',
@@ -753,7 +764,6 @@ class AppStore extends Notifier<AppData> {
         ...state.notifications,
       ],
     );
-    _sync('Pencairan harian', (r) => r.runDailyPayout());
     return batches;
   }
 
@@ -767,6 +777,66 @@ class AppStore extends Notifier<AppData> {
     if (now.isBefore(due) || _lastAutoPayoutDate == today) return const [];
     _lastAutoPayoutDate = today;
     return runDailyPayout(now: now);
+  }
+
+  // ------------------------------------------------ MODE UJI: klaim dana oleh vendor
+  /// Kapan timer mundur mulai, per toko: saat dana siap cair pertama kali terlihat.
+  final Map<String, DateTime> _claimTimerStart = {};
+
+  /// Waktu dana toko [umkmId] boleh diklaim pada mode uji; `null` bila belum ada dana
+  /// yang siap cair. Timer mulai saat dana pertama kali terlihat lalu berjalan
+  /// [PayoutSettings.testClaimDelay].
+  DateTime? claimReadyAt(String umkmId, {DateTime? now}) {
+    if (state.walletUpcoming(umkmId) <= 0) {
+      _claimTimerStart.remove(umkmId);
+      return null;
+    }
+    final start = _claimTimerStart.putIfAbsent(umkmId, () => now ?? DateTime.now());
+    return start.add(PayoutSettings.testClaimDelay);
+  }
+
+  /// Vendor mengeklaim dananya ke dompet (hanya saat mode uji & timer habis).
+  /// Mengembalikan pesan hasil untuk ditampilkan.
+  Future<({bool ok, String message})> claimPayout(String umkmId, {DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    if (!state.payoutSettings.testMode) {
+      return (ok: false, message: 'Klaim dana hanya tersedia saat Mode Uji pencairan dinyalakan Admin.');
+    }
+    final ready = claimReadyAt(umkmId, now: at);
+    if (ready == null) return (ok: false, message: 'Belum ada dana yang siap dicairkan.');
+    if (at.isBefore(ready)) return (ok: false, message: 'Tunggu timer selesai dulu ya.');
+
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (_syncer.enabled && repo != null) {
+      // Akun asli: server yang mencairkan (cek mode uji, pemilik toko & timer 1 menit).
+      try {
+        final id = await repo.claimPayout();
+        await _syncer.refresh();
+        _claimTimerStart.remove(umkmId);
+        return id == null
+            ? (ok: false, message: 'Dana belum bisa diklaim di server. Coba lagi sebentar lagi.')
+            : (ok: true, message: 'Dana berhasil diklaim ke dompet ($id).');
+      } catch (e) {
+        final msg = '$e';
+        if (msg.contains('PGRST202') || msg.contains('umkm_klaim_pencairan')) {
+          return (
+            ok: false,
+            message: 'Fungsi klaim belum dipasang di server. Jalankan SQL migrasi mode uji di Supabase dulu.',
+          );
+        }
+        return (ok: false, message: 'Gagal klaim dana: ${msg.replaceFirst('PostgrestException', '').trim()}');
+      }
+    }
+    final batches = _cairkan(now: at, onlyUmkmId: umkmId);
+    _claimTimerStart.remove(umkmId);
+    if (batches.isEmpty) return (ok: false, message: 'Belum ada dana yang siap dicairkan.');
+    return (ok: true, message: 'Dana ${formatRupiah(batches.first.amount)} berhasil diklaim ke dompet.');
+  }
+
+  /// Admin menyalakan / mematikan mode uji (klaim dana 1 menit).
+  void adminSetPayoutTestMode(bool on) {
+    state = state.copyWith(payoutSettings: state.payoutSettings.copyWith(testMode: on));
+    _sync('Mode uji pencairan', (r) => r.setPayoutTestMode(on), refresh: false);
   }
 
   void adminMarkPayoutTransferred(String batchId, {String note = ''}) {

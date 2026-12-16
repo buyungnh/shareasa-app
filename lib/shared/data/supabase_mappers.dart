@@ -571,6 +571,7 @@ abstract final class DbMap {
       gosendShippingToVendor: _b(r['ongkir_gosend_ke_vendor']),
       vendorShippingToVendor: r['ongkir_vendor_ke_vendor'] != false,
       enabled: r['aktif'] != false,
+      testMode: r['mode_uji'] == true,
     );
   }
 

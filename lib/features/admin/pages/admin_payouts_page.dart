@@ -122,6 +122,40 @@ class AdminPayoutsPage extends ConsumerWidget {
             style: AppText.caption,
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 12),
+          ShCard(
+            child: Row(
+              children: [
+                const IconBox(icon: Icons.timer_outlined, size: 36, iconSize: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Mode Uji: Cair 1 Menit', style: AppText.label),
+                      Text(
+                        'Untuk testing. Vendor bisa klaim dana sendiri 1 menit setelah pesanan siap cair '
+                        '(timer mundur di Dompet Saya). Matikan setelah selesai menguji.',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const ValueKey('payout-test-mode'),
+                  value: s.testMode,
+                  onChanged: (v) {
+                    ref.read(appStoreProvider.notifier).adminSetPayoutTestMode(v);
+                    showShToast(
+                      context,
+                      v ? 'Mode uji aktif: vendor bisa klaim dana 1 menit.' : 'Mode uji dimatikan.',
+                      ToastType.success,
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 20),
           Text('Perlu Ditransfer (${pending.length})', style: AppText.cardTitle),
           const SizedBox(height: 8),
