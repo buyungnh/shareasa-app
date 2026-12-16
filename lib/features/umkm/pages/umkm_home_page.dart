@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
@@ -72,6 +73,8 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const StoreOnlineSwitch(),
+                  const SizedBox(height: 12),
+                  _WalletShortcut(data: data, umkmId: myId),
                   const SizedBox(height: 16),
                   WeekStrip(
                     start: monday,
@@ -268,6 +271,47 @@ class WeekStrip extends StatelessWidget {
               }),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Ringkasan dompet di beranda UMKM → halaman Dompet Saya.
+class _WalletShortcut extends StatelessWidget {
+  const _WalletShortcut({required this.data, required this.umkmId});
+  final AppData data;
+  final String umkmId;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = data.payoutSettings;
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      child: InkWell(
+        onTap: () => context.push('/umkm/wallet'),
+        child: Row(
+          children: [
+            const IconBox(icon: Icons.account_balance_wallet_outlined, size: 36, iconSize: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Dompet Saya', style: AppText.label),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Saldo ${formatRupiah(data.walletBalance(umkmId))} · '
+                    'cair ${s.timeLabel}: ${formatRupiah(data.walletUpcoming(umkmId))}',
+                    style: AppText.caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+          ],
+        ),
       ),
     );
   }

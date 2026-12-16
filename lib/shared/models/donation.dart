@@ -214,6 +214,8 @@ class Donation {
     this.paymentUploadedAt = '',
     this.paymentConfirmedAt = '',
     this.paymentRejectionReason = '',
+    this.payoutId = '',
+    this.paidOutAt = '',
   });
 
   final String id;
@@ -285,6 +287,11 @@ class Donation {
   final String paymentConfirmedAt;
   final String paymentRejectionReason;
 
+  /// Id batch pencairan harian (kosong = belum dicairkan ke dompet vendor).
+  final String payoutId;
+  final String paidOutAt;
+  bool get isPaidOut => payoutId.isNotEmpty;
+
   bool get hasPaymentProof => paymentProofUrl.isNotEmpty;
   PaymentConfirmationStatus get paymentConfirmationStatus =>
       PaymentConfirmationStatus.fromDb(paymentStatusDb, hasProof: hasPaymentProof);
@@ -325,6 +332,8 @@ class Donation {
     String? paymentUploadedAt,
     String? paymentConfirmedAt,
     String? paymentRejectionReason,
+    String? payoutId,
+    String? paidOutAt,
   }) {
     return Donation(
       id: id,
@@ -376,6 +385,8 @@ class Donation {
       paymentUploadedAt: paymentUploadedAt ?? this.paymentUploadedAt,
       paymentConfirmedAt: paymentConfirmedAt ?? this.paymentConfirmedAt,
       paymentRejectionReason: paymentRejectionReason ?? this.paymentRejectionReason,
+      payoutId: payoutId ?? this.payoutId,
+      paidOutAt: paidOutAt ?? this.paidOutAt,
     );
   }
 }

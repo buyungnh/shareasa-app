@@ -1,4 +1,5 @@
 import '../../core/utils/formatters.dart';
+import '../../core/utils/payout.dart';
 import '../models/models.dart';
 import 'surabaya_directory.dart';
 
@@ -229,6 +230,8 @@ abstract final class DbMap {
       paymentUploadedAt: _when(r['waktu_unggah_bayar']),
       paymentConfirmedAt: _when(r['waktu_konfirmasi_bayar']),
       paymentRejectionReason: _s(r['alasan_tolak_bayar']),
+      payoutId: _s(r['pencairan_id']),
+      paidOutAt: r['dicairkan_at'] == null ? '' : _s(r['dicairkan_at']).split('T').first,
       timeline: [
         for (final s in steps.whereType<Map>())
           TimelineStep(
@@ -549,4 +552,56 @@ abstract final class DbMap {
       ordersByPayment: intMap(r['orders_by_payment']),
     );
   }
+
+  // ------------------------------------------------------------ pencairan dana vendor
+  static PayoutSettings payoutSettings(Map<String, dynamic> r) {
+    final jam = _s(r['jam_cair'], '23:59').split(':');
+    return PayoutSettings(
+      commissionPercent: _d(r['komisi_persen']),
+      fidyahCommissionPercent: _d(r['komisi_fidyah_persen']),
+      payoutHour: (int.tryParse(jam.first) ?? 23).clamp(0, 23),
+      payoutMinute: (int.tryParse(jam.length > 1 ? jam[1] : '59') ?? 59).clamp(0, 59),
+      requireCompleted: _s(r['syarat_cair'], 'selesai') != 'lunas',
+      minPayout: _i(r['minimum_cair']),
+      gosendShippingToVendor: _b(r['ongkir_gosend_ke_vendor']),
+      vendorShippingToVendor: r['ongkir_vendor_ke_vendor'] != false,
+      enabled: r['aktif'] != false,
+    );
+  }
+
+  static Map<String, dynamic> payoutSettingsToDb(PayoutSettings s) => {
+        'p_komisi_persen': s.commissionPercent,
+        'p_komisi_fidyah_persen': s.fidyahCommissionPercent,
+        'p_jam_cair': s.timeLabel,
+        'p_syarat_cair': s.requireCompleted ? 'selesai' : 'lunas',
+        'p_minimum_cair': s.minPayout,
+        'p_ongkir_gosend_ke_vendor': s.gosendShippingToVendor,
+        'p_ongkir_vendor_ke_vendor': s.vendorShippingToVendor,
+        'p_aktif': s.enabled,
+      };
+
+  static PayoutBatch payoutBatch(Map<String, dynamic> r, {Map<String, Umkm> umkms = const {}}) {
+    final umkmId = _s(r['umkm_id']);
+    final codes = r['kode_pesanan'];
+    final transferredAt = DateTime.tryParse(_s(r['ditransfer_at']));
+    return PayoutBatch(
+      id: _s(r['id']),
+      umkmId: umkmId,
+      umkmName: umkms[umkmId]?.name ?? 'UMKM',
+      date: _s(r['tanggal']),
+      amount: _i(r['jumlah']),
+      orderIds: codes is List ? [for (final c in codes) '$c'] : const [],
+      commissionTotal: _i(r['total_komisi']),
+      platformTotal: _i(r['total_platform']),
+      status: PayoutBatchStatus.fromDb(_s(r['status'])),
+      transferredAt: transferredAt == null ? '' : formatDateTime(transferredAt.toLocal()),
+      note: _s(r['catatan']),
+    );
+  }
+
+  static VendorBankAccount bankAccount(Map<String, dynamic> r) => VendorBankAccount(
+        bankName: _s(r['nama_bank']),
+        accountNumber: _s(r['nomor_rekening']),
+        accountHolder: _s(r['atas_nama']),
+      );
 }

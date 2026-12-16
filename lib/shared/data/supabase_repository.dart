@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/payout.dart';
 import '../models/models.dart';
 import 'supabase_mappers.dart';
 import 'surabaya_directory.dart';
@@ -26,6 +27,9 @@ class RemoteSnapshot {
     this.wishlistIds = const {},
     this.adminUsers = const [],
     this.adminAnalytics,
+    this.payoutSettings,
+    this.payoutBatches = const [],
+    this.bankAccounts = const {},
   });
 
   final List<Umkm> umkms;
@@ -49,6 +53,11 @@ class RemoteSnapshot {
   final Set<String> wishlistIds;
   final List<AdminUserSummary> adminUsers;
   final AdminAnalyticsSummary? adminAnalytics;
+
+  /// `null` bila tabel pencairan belum dipasang di server.
+  final PayoutSettings? payoutSettings;
+  final List<PayoutBatch> payoutBatches;
+  final Map<String, VendorBankAccount> bankAccounts;
 }
 
 /// Semua akses data Supabase (selain Auth). UI tidak memanggil kelas ini langsung —
@@ -199,7 +208,27 @@ class SupabaseRepository {
       } catch (_) {}
     }
 
+    // Dompet & pencairan (tabel boleh belum dipasang → dilewati tanpa galat).
+    PayoutSettings? payoutSettings;
+    List<PayoutBatch> payoutBatches = const [];
+    Map<String, VendorBankAccount> bankAccounts = const {};
+    try {
+      final row = await _c.from('pengaturan_pencairan').select().eq('id', 1).maybeSingle();
+      if (row != null) payoutSettings = DbMap.payoutSettings(row);
+    } catch (_) {}
+    try {
+      final bRows = await _c.from('pencairan_batch').select().order('created_at', ascending: false).limit(200);
+      payoutBatches = [for (final r in bRows) DbMap.payoutBatch(r, umkms: umkmById)];
+    } catch (_) {}
+    try {
+      final wRows = await _c.from('dompet_umkm').select();
+      bankAccounts = {for (final r in wRows) '${r['umkm_id']}': DbMap.bankAccount(r)};
+    } catch (_) {}
+
     return RemoteSnapshot(
+      payoutSettings: payoutSettings,
+      payoutBatches: payoutBatches,
+      bankAccounts: bankAccounts,
       umkms: umkms,
       products: [for (final r in productRows) DbMap.product(r)],
       donations: donations,
@@ -873,6 +902,27 @@ class SupabaseRepository {
       );
     }
   }
+
+  // ---------------------------------------------------------------- pencairan dana vendor
+  /// Admin menjalankan pencairan harian sekarang (juga dijalankan otomatis oleh pg_cron).
+  Future<void> runDailyPayout() => _c.rpc('jalankan_pencairan_harian');
+
+  Future<void> markPayoutTransferred(String batchId, {String note = ''}) =>
+      _c.rpc('admin_tandai_pencairan_ditransfer', params: {
+        'p_batch': batchId,
+        'p_catatan': note.isEmpty ? null : note,
+      });
+
+  Future<void> updatePayoutSettings(PayoutSettings s) =>
+      _c.rpc('admin_atur_pencairan', params: DbMap.payoutSettingsToDb(s));
+
+  Future<void> setBankAccount(String umkmId, VendorBankAccount a) =>
+      _c.rpc('umkm_atur_rekening', params: {
+        'p_umkm': umkmId,
+        'p_bank': a.bankName.trim(),
+        'p_nomor': a.accountNumber.trim(),
+        'p_atas_nama': a.accountHolder.trim(),
+      });
 
   Future<void> adminUpsertVoucher(Voucher v) => _c.from('vouchers').upsert(DbMap.voucherToDb(v));
 

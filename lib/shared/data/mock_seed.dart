@@ -859,6 +859,12 @@ abstract final class MockSeed {
     ),
   ];
 
+  /// Rekening tujuan transfer pencairan (data contoh).
+  static const bankAccounts = {
+    'umkm-02': VendorBankAccount(bankName: 'BRI', accountNumber: '0123 0100 2233 507', accountHolder: 'Sari Rahayu'),
+    'umkm-03': VendorBankAccount(bankName: 'DANA', accountNumber: '0812 3344 5566', accountHolder: 'Budi Hartono'),
+  };
+
   static const vouchers = [
     Voucher(
       id: 'vch-01',

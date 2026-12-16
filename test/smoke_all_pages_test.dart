@@ -65,6 +65,7 @@ void main() {
         '/umkm/profile/edit',
         '/umkm/availability',
         '/umkm/history',
+        '/umkm/wallet',
         if (request != null) '/umkm/requests/$request',
         ...shared,
       ],
@@ -88,6 +89,7 @@ void main() {
         '/admin/products',
         '/admin/orders',
         '/admin/marketing',
+        '/admin/payouts',
         '/admin/users',
       ],
     };

@@ -6,6 +6,7 @@ import '../../features/admin/pages/admin_dashboard_page.dart';
 import '../../features/admin/pages/admin_login_page.dart';
 import '../../features/admin/pages/admin_marketing_page.dart';
 import '../../features/admin/pages/admin_orders_page.dart';
+import '../../features/admin/pages/admin_payouts_page.dart';
 import '../../features/admin/pages/admin_products_page.dart';
 import '../../features/admin/pages/admin_users_page.dart';
 import '../../features/admin/widgets/admin_shell.dart';
@@ -41,6 +42,7 @@ import '../../features/map/pages/umkm_map_page.dart';
 import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
+import '../../features/umkm/pages/umkm_wallet_page.dart';
 import '../../features/umkm/pages/umkm_product_pages.dart';
 import '../../shared/models/models.dart';
 import '../widgets/widgets.dart';
@@ -143,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ---- UMKM
       _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
       _page('/umkm/history', (_) => const UmkmHistoryPage()),
+      _page('/umkm/wallet', (_) => const UmkmWalletPage()),
       // ---- Penerima
       _page('/beneficiary/search', (_) => const BeneficiarySearchPage()),
       _page('/beneficiary/filters', (_) => const BeneficiaryFiltersPage()),
@@ -256,6 +259,7 @@ List<RouteBase> _roleShells() {
         tab('/admin/products', const AdminProductsPage()),
         tab('/admin/orders', const AdminOrdersPage()),
         tab('/admin/marketing', const AdminMarketingPage()),
+        tab('/admin/payouts', const AdminPayoutsPage()),
         tab('/admin/users', const AdminUsersPage()),
       ],
     ),

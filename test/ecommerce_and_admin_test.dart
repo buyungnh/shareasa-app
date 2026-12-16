@@ -136,7 +136,7 @@ void main() {
     expect(find.text('Traffic Kunjungan'), findsOneWidget);
     expect(find.text('Funnel Konversi E-Commerce'), findsOneWidget);
 
-    for (final route in ['/admin/products', '/admin/orders', '/admin/marketing', '/admin/users']) {
+    for (final route in ['/admin/products', '/admin/orders', '/admin/marketing', '/admin/payouts', '/admin/users']) {
       await goTo(tester, c, route);
       expect(tester.takeException(), isNull, reason: route);
     }

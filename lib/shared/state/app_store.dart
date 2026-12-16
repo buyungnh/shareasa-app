@@ -11,8 +11,10 @@ import '../data/surabaya_directory.dart';
 import '../data/sync_service.dart';
 import '../models/models.dart';
 import '../../core/utils/shipping.dart';
+import '../../core/utils/payout.dart';
 
 export '../../core/utils/shipping.dart';
+export '../../core/utils/payout.dart';
 
 /// Titik tujuan pengiriman (koordinat + nama tampilan).
 typedef DeliveryPoint = ({double lat, double lng, String label});
@@ -72,6 +74,9 @@ class AppData {
     this.communityPosts = const [],
     this.adminUsers = const [],
     this.adminAnalytics,
+    this.payoutSettings = const PayoutSettings(),
+    this.payoutBatches = const [],
+    this.bankAccounts = const {},
     this.localEventCounts = const {
       'page_view': 120,
       'product_view': 68,
@@ -93,6 +98,7 @@ class AppData {
     notifications: MockSeed.notifications,
     faqs: MockSeed.faqs,
     vouchers: MockSeed.vouchers,
+    bankAccounts: MockSeed.bankAccounts,
     reviews: MockSeed.reviews,
     returnRequests: MockSeed.returnRequests,
     communityPosts: MockSeed.communityPosts,
@@ -132,6 +138,13 @@ class AppData {
   final List<CommunityPost> communityPosts;
   final List<AdminUserSummary> adminUsers;
   final AdminAnalyticsSummary? adminAnalytics;
+
+  // ---- pencairan dana harian ke dompet vendor
+  final PayoutSettings payoutSettings;
+  final List<PayoutBatch> payoutBatches;
+
+  /// Rekening tujuan transfer per UMKM (umkmId → rekening).
+  final Map<String, VendorBankAccount> bankAccounts;
   final Map<String, int> localEventCounts;
 
   int get cartPortionsCount => cart.fold(0, (s, item) => s + item.portions);
@@ -347,6 +360,40 @@ class AppData {
 
   int unreadChats(AppRole role) => chats.where((c) => c.involves(role)).fold(0, (sum, c) => sum + c.unreadFor(role));
 
+  // ---------------------------------------------------------------- dompet & pencairan
+  RevenueSplit splitOf(Donation d) => Payout.split(d, payoutSettings);
+
+  /// Pesanan yang akan ikut dicairkan pada jadwal berikutnya.
+  List<Donation> payoutEligible({String? umkmId}) => donations
+      .where((d) => (umkmId == null || d.umkmId == umkmId) && Payout.isEligible(d, payoutSettings))
+      .toList();
+
+  /// Pesanan Lunas yang belum memenuhi syarat cair (mis. belum selesai disalurkan).
+  List<Donation> payoutWaiting(String umkmId) => donations
+      .where((d) =>
+          d.umkmId == umkmId &&
+          !d.isPaidOut &&
+          d.status != DonationStatus.cancelled &&
+          d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed &&
+          !Payout.isEligible(d, payoutSettings))
+      .toList();
+
+  List<PayoutBatch> payoutBatchesOf(String umkmId) => payoutBatches.where((b) => b.umkmId == umkmId).toList();
+
+  /// Saldo dompet vendor yang sudah cair tapi belum ditransfer Admin.
+  int walletBalance(String umkmId) =>
+      payoutBatchesOf(umkmId).where((b) => !b.isTransferred).fold(0, (s, b) => s + b.amount);
+
+  /// Total yang sudah ditransfer ke rekening vendor.
+  int walletTransferred(String umkmId) =>
+      payoutBatchesOf(umkmId).where((b) => b.isTransferred).fold(0, (s, b) => s + b.amount);
+
+  /// Estimasi yang masuk dompet vendor pada pencairan berikutnya.
+  int walletUpcoming(String umkmId) =>
+      payoutEligible(umkmId: umkmId).fold(0, (s, d) => s + splitOf(d).vendorShare);
+
+  VendorBankAccount bankAccountOf(String umkmId) => bankAccounts[umkmId] ?? const VendorBankAccount();
+
   int pendingRequestsFor(String umkmId) =>
       requests.where((r) => r.umkmId == umkmId && r.status == RequestStatus.submitted).length;
 
@@ -374,6 +421,9 @@ class AppData {
     List<AdminUserSummary>? adminUsers,
     AdminAnalyticsSummary? adminAnalytics,
     bool clearAdminAnalytics = false,
+    PayoutSettings? payoutSettings,
+    List<PayoutBatch>? payoutBatches,
+    Map<String, VendorBankAccount>? bankAccounts,
     Map<String, int>? localEventCounts,
   }) {
     return AppData(
@@ -401,6 +451,9 @@ class AppData {
       adminUsers: adminUsers ?? this.adminUsers,
       adminAnalytics: clearAdminAnalytics ? null : (adminAnalytics ?? this.adminAnalytics),
       localEventCounts: localEventCounts ?? this.localEventCounts,
+      payoutSettings: payoutSettings ?? this.payoutSettings,
+      payoutBatches: payoutBatches ?? this.payoutBatches,
+      bankAccounts: bankAccounts ?? this.bankAccounts,
     );
   }
 
@@ -538,6 +591,9 @@ class AppStore extends Notifier<AppData> {
       adminUsers: s.adminUsers,
       adminAnalytics: s.adminAnalytics,
       clearAdminAnalytics: s.adminAnalytics == null,
+      payoutSettings: s.payoutSettings,
+      payoutBatches: s.payoutBatches,
+      bankAccounts: s.bankAccounts,
       donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
           ? null
           : state.donationDraft.copyWith(foodId: firstFood.id),
@@ -569,6 +625,121 @@ class AppStore extends Notifier<AppData> {
     category: category,
     targetRoute: target,
   );
+
+  // ---------------------------------------------------------------- Pencairan harian
+  String? _lastAutoPayoutDate;
+
+  static String _ymd(DateTime t) =>
+      '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+
+  /// Pencairan harian: bagian vendor dari pesanan yang memenuhi syarat dipindahkan ke
+  /// saldo dompet vendor (satu batch per vendor). Admin lalu mentransfer manual.
+  /// Untuk akun asli, pencairan dijalankan server (`jalankan_pencairan_harian`, pg_cron).
+  List<PayoutBatch> runDailyPayout({DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final s = state.payoutSettings;
+    final byUmkm = <String, List<Donation>>{};
+    for (final d in state.payoutEligible()) {
+      byUmkm.putIfAbsent(d.umkmId, () => []).add(d);
+    }
+    final date = _ymd(at);
+    final batches = <PayoutBatch>[];
+    for (final entry in byUmkm.entries) {
+      final splits = [for (final d in entry.value) state.splitOf(d)];
+      final amount = splits.fold<int>(0, (t, x) => t + x.vendorShare);
+      // Saldo di bawah minimum dibawa ke pencairan hari berikutnya.
+      if (amount <= 0 || amount < s.minPayout) continue;
+      final umkm = state.umkmById(entry.key);
+      batches.add(
+        PayoutBatch(
+          id: 'PAY-${date.replaceAll('-', '')}-${entry.key}-${_rand.nextInt(9000) + 1000}',
+          umkmId: entry.key,
+          umkmName: umkm?.name ?? entry.value.first.umkmName,
+          date: date,
+          amount: amount,
+          orderIds: [for (final d in entry.value) d.id],
+          commissionTotal: splits.fold(0, (t, x) => t + x.commission),
+          platformTotal: splits.fold(0, (t, x) => t + x.platformShare),
+        ),
+      );
+    }
+    if (batches.isEmpty) return const [];
+    final batchOf = {for (final b in batches) for (final id in b.orderIds) id: b.id};
+    final myUmkm = state.myUmkmId;
+    final mine = batches.where((b) => b.umkmId == myUmkm).toList();
+    state = state.copyWith(
+      payoutBatches: [...batches, ...state.payoutBatches],
+      donations: [
+        for (final d in state.donations)
+          if (batchOf[d.id] case final id?) d.copyWith(payoutId: id, paidOutAt: date) else d,
+      ],
+      notifications: [
+        for (final b in mine)
+          _notif(
+            role: AppRole.umkm,
+            title: 'Dana Cair ke Dompet: ${formatRupiah(b.amount)}',
+            preview: '${b.orderCount} pesanan dicairkan pukul ${s.timeLabel}.',
+            body: 'Bagian Anda dari ${b.orderCount} pesanan (${b.id}) sudah masuk dompet. '
+                'Admin Shareasa akan mentransfer ke rekening Anda.',
+            category: 'Pembayaran',
+            target: '/umkm/wallet',
+          ),
+        ...state.notifications,
+      ],
+    );
+    _sync('Pencairan harian', (r) => r.runDailyPayout());
+    return batches;
+  }
+
+  /// Dipanggil berkala: menjalankan pencairan otomatis saat jam cair tiba
+  /// (hanya mode lokal/demo; akun asli dijalankan pg_cron di server).
+  List<PayoutBatch> autoPayoutTick(DateTime now) {
+    final s = state.payoutSettings;
+    if (!s.enabled) return const [];
+    final today = _ymd(now);
+    final due = DateTime(now.year, now.month, now.day, s.payoutHour, s.payoutMinute);
+    if (now.isBefore(due) || _lastAutoPayoutDate == today) return const [];
+    _lastAutoPayoutDate = today;
+    return runDailyPayout(now: now);
+  }
+
+  void adminMarkPayoutTransferred(String batchId, {String note = ''}) {
+    final b = state.payoutBatches.where((x) => x.id == batchId).firstOrNull;
+    if (b == null || b.isTransferred) return;
+    state = state.copyWith(
+      payoutBatches: [
+        for (final x in state.payoutBatches)
+          if (x.id == batchId)
+            x.copyWith(status: PayoutBatchStatus.transferred, transferredAt: 'Baru saja', note: note.trim())
+          else
+            x,
+      ],
+      notifications: [
+        if (b.umkmId == state.myUmkmId)
+          _notif(
+            role: AppRole.umkm,
+            title: 'Dana Ditransfer: ${formatRupiah(b.amount)}',
+            preview: 'Pencairan ${b.id} sudah ditransfer ke rekening Anda.',
+            body: 'Admin Shareasa telah mentransfer ${formatRupiah(b.amount)} ke rekening '
+                '${state.bankAccountOf(b.umkmId).label}.${note.trim().isEmpty ? '' : ' Catatan: ${note.trim()}'}',
+            category: 'Pembayaran',
+            target: '/umkm/wallet',
+          ),
+        ...state.notifications,
+      ],
+    );
+    _sync('Tandai sudah ditransfer', (r) => r.markPayoutTransferred(batchId, note: note.trim()));
+  }
+
+  void adminUpdatePayoutSettings(PayoutSettings s) {
+    state = state.copyWith(payoutSettings: s);
+    _sync('Pengaturan pencairan', (r) => r.updatePayoutSettings(s), refresh: false);
+  }
+
+  void setBankAccount(String umkmId, VendorBankAccount account) {
+    state = state.copyWith(bankAccounts: {...state.bankAccounts, umkmId: account});
+    _sync('Rekening pencairan', (r) => r.setBankAccount(umkmId, account), refresh: false);
+  }
 
   // ---------------------------------------------------------------- Profil
   /// [sync] `false` dipakai saat profil berasal dari server (tidak perlu ditulis balik).

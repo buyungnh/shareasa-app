@@ -10,6 +10,7 @@ import 'shared/data/presence_realtime.dart';
 import 'shared/data/sync_service.dart';
 import 'shared/state/in_app_alerts.dart';
 import 'shared/widgets/in_app_alert_banner.dart';
+import 'shared/widgets/payout_auto_runner.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -49,9 +50,11 @@ class ShareasaApp extends ConsumerWidget {
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: AppTheme.lightTheme,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => InAppAlertHost(
-        onOpenRoute: (route) => ref.read(routerProvider).push(route),
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => PayoutAutoRunner(
+        child: InAppAlertHost(
+          onOpenRoute: (route) => ref.read(routerProvider).push(route),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID'), Locale('en')],
