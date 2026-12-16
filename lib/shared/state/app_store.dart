@@ -964,19 +964,34 @@ class AppStore extends Notifier<AppData> {
     }
   }
 
-  /// UMKM-10: selesaikan donasi + unggah bukti penyerahan.
+  /// UMKM-10: selesaikan donasi + unggah bukti penyerahan (satu atau banyak foto).
   void completeDonationWithProof(
     String id, {
     required String photo,
+    List<String> photos = const [],
     required String receivedBy,
     required String location,
     required String note,
   }) {
     final d = state.donationById(id);
     if (d == null) return;
+    final seen = <String>{};
+    final allPhotos = <String>[
+      for (final p in (photos.isNotEmpty ? photos : [photo]))
+        if (p.trim().isNotEmpty && seen.add(p.trim())) p.trim(),
+    ];
+    final primary = allPhotos.isNotEmpty ? allPhotos.first : photo;
+    final photoWord = allPhotos.length > 1 ? '${allPhotos.length} foto bukti' : 'Foto bukti';
     _sync(
       'Bukti penyerahan',
-      (r) => r.completeOrderWithProof(id, photo: photo, receivedBy: receivedBy, location: location, note: note),
+      (r) => r.completeOrderWithProof(
+        id,
+        photo: primary,
+        photos: allPhotos,
+        receivedBy: receivedBy,
+        location: location,
+        note: note,
+      ),
     );
     _updateDonation(
       id,
@@ -992,7 +1007,8 @@ class AppStore extends Notifier<AppData> {
           lastUpdated: 'Baru saja',
         ),
         proof: DonationProof(
-          photo: photo,
+          photo: primary,
+          photos: allPhotos,
           receivedBy: receivedBy,
           deliveredAt: 'Baru saja',
           location: location,
@@ -1016,7 +1032,7 @@ class AppStore extends Notifier<AppData> {
                   senderRole: AppRole.umkm,
                   senderName: d.umkmName,
                   text:
-                      'Foto bukti penyerahan untuk ${d.id} telah kami unggah! Paket diterima oleh $receivedBy. Terima kasih atas kebaikannya Kak!',
+                      '$photoWord penyerahan untuk ${d.id} telah kami unggah! Paket diterima oleh $receivedBy. Terima kasih atas kebaikannya Kak!',
                   time: 'Baru saja',
                 ),
               ],
@@ -1030,7 +1046,8 @@ class AppStore extends Notifier<AppData> {
         _notif(
           role: AppRole.donor,
           title: 'Bukti Penyerahan Donasi Diunggah!',
-          preview: '${d.umkmName} telah mengunggah foto bukti selesai untuk ${d.id}.',
+          preview:
+              '${d.umkmName} telah mengunggah ${allPhotos.length > 1 ? '${allPhotos.length} foto' : 'foto'} bukti selesai untuk ${d.id}.',
           body:
               'Alhamdulillah, ${d.portions} porsi ${d.foodName} telah diterima oleh $receivedBy di $location. Silakan cek halaman Bukti Selesai untuk melihat dokumentasi lengkapnya.',
           category: d.isFidyah ? 'Fidyah' : 'Donasi',

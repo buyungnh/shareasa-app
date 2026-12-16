@@ -164,11 +164,21 @@ class DeliveryProofCard extends StatelessWidget {
                           const Icon(Icons.verified_rounded, size: 15, color: AppColors.success),
                           const SizedBox(width: 4),
                           Expanded(
-                            child: Text(
-                              'Bukti Pengiriman',
-                              style: AppText.micro.w700.success,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'Bukti Pengiriman',
+                                    style: AppText.micro.w700.success,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (info.proof.allPhotos.length > 1) ...[
+                                  const SizedBox(width: 6),
+                                  StatusBadge('${info.proof.allPhotos.length} Foto', tone: BadgeTone.forest),
+                                ],
+                              ],
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -215,7 +225,7 @@ class DeliveryProofCard extends StatelessWidget {
                 style: ShIconButtonStyle.soft,
                 iconSize: 18,
                 tooltip: 'Label Paket',
-                onTap: () => open(1),
+                onTap: () => open(info.proof.allPhotos.length),
               ),
             ],
           ),
@@ -376,6 +386,7 @@ class _ProofThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photos = info.proof.allPhotos;
     Widget img = FoodImage(
       info.proof.photo,
       width: size,
@@ -388,6 +399,20 @@ class _ProofThumb extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         img,
+        if (photos.length > 1)
+          Positioned(
+            left: -4,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.orange600,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: AppColors.white, width: 1.5),
+              ),
+              child: Text('+${photos.length - 1}', style: AppText.micro.w800.white.copyWith(fontSize: 9)),
+            ),
+          ),
         Positioned(
           right: -3,
           bottom: -3,
@@ -422,7 +447,14 @@ class _DeliveryProofViewer extends StatefulWidget {
 }
 
 class _DeliveryProofViewerState extends State<_DeliveryProofViewer> {
-  static const _titles = ['Foto Penyerahan', 'Label Paket'];
+  late final List<String> _photos = widget.info.proof.allPhotos;
+  late final List<String> _titles = [
+    if (_photos.length <= 1)
+      'Foto Penyerahan'
+    else
+      for (var i = 0; i < _photos.length; i++) 'Foto Penyerahan ${i + 1}',
+    'Label Paket',
+  ];
   late int _index = widget.initialIndex.clamp(0, _titles.length - 1);
   late final _pages = PageController(initialPage: _index);
 
@@ -483,15 +515,18 @@ class _DeliveryProofViewerState extends State<_DeliveryProofViewer> {
                 controller: _pages,
                 onPageChanged: (i) => setState(() => _index = i),
                 children: [
-                  _ZoomablePage(
-                    child: _PhotoWithStamp(
-                      info: info,
-                      child: Hero(
-                        tag: info.heroTag,
-                        child: FoodImage(info.proof.photo, fit: BoxFit.cover, background: AppColors.cream50),
+                  for (var i = 0; i < _photos.length; i++)
+                    _ZoomablePage(
+                      child: _PhotoWithStamp(
+                        info: info,
+                        child: i == 0
+                            ? Hero(
+                                tag: info.heroTag,
+                                child: FoodImage(_photos[i], fit: BoxFit.cover, background: AppColors.cream50),
+                              )
+                            : FoodImage(_photos[i], fit: BoxFit.cover, background: AppColors.cream50),
                       ),
                     ),
-                  ),
                   _ZoomablePage(
                     child: _PhotoWithStamp(info: info, child: _ParcelLabel(info: info)),
                   ),
@@ -499,40 +534,47 @@ class _DeliveryProofViewerState extends State<_DeliveryProofViewer> {
               ),
             ),
             const SizedBox(height: 12),
-            // Thumbnail
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _titles.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: GestureDetector(
-                      onTap: () => _goTo(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 58,
-                        height: 58,
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: i == _index ? AppColors.orange500 : const Color(0x33FFFFFF),
-                            width: 2,
+            // Thumbnail horizontal agar rapi hingga banyak foto
+            SizedBox(
+              height: 60,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < _titles.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: GestureDetector(
+                          onTap: () => _goTo(i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 58,
+                            height: 58,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: i == _index ? AppColors.orange500 : const Color(0x33FFFFFF),
+                                width: 2,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(7),
+                              child: i < _photos.length
+                                  ? FoodImage(_photos[i], background: AppColors.cream50)
+                                  : const ColoredBox(
+                                      color: AppColors.white,
+                                      child: Icon(Icons.qr_code_2_rounded, color: AppColors.forest700, size: 30),
+                                    ),
+                            ),
                           ),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(7),
-                          child: i == 0
-                              ? FoodImage(info.proof.photo, background: AppColors.cream50)
-                              : const ColoredBox(
-                                  color: AppColors.white,
-                                  child: Icon(Icons.qr_code_2_rounded, color: AppColors.forest700, size: 30),
-                                ),
-                        ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 14),
             _ViewerInfoPanel(info: info, onOpenReceipt: widget.onOpenReceipt),

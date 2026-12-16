@@ -281,6 +281,7 @@ class AppSettings {
     this.pushNotifications = true,
     this.donationUpdates = true,
     this.nearbyFoodAlerts = true,
+    this.notificationSound = true,
     this.compactCards = false,
     this.currency = 'IDR',
   });
@@ -288,6 +289,7 @@ class AppSettings {
   final bool pushNotifications;
   final bool donationUpdates;
   final bool nearbyFoodAlerts;
+  final bool notificationSound;
   final bool compactCards;
   final String currency;
 
@@ -295,6 +297,7 @@ class AppSettings {
     bool? pushNotifications,
     bool? donationUpdates,
     bool? nearbyFoodAlerts,
+    bool? notificationSound,
     bool? compactCards,
     String? currency,
   }) =>
@@ -302,6 +305,7 @@ class AppSettings {
         pushNotifications: pushNotifications ?? this.pushNotifications,
         donationUpdates: donationUpdates ?? this.donationUpdates,
         nearbyFoodAlerts: nearbyFoodAlerts ?? this.nearbyFoodAlerts,
+        notificationSound: notificationSound ?? this.notificationSound,
         compactCards: compactCards ?? this.compactCards,
         currency: currency ?? this.currency,
       );

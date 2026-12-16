@@ -655,7 +655,7 @@ class _ProofForm extends ConsumerStatefulWidget {
 
 class _ProofFormState extends ConsumerState<_ProofForm> {
   final _formKey = GlobalKey<FormState>();
-  String? _photo;
+  late List<String> _photos;
   String? _photoError;
   late final TextEditingController _by, _loc, _note;
 
@@ -668,7 +668,7 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
     super.initState();
     final d = widget.donation;
     final p = d.proof;
-    _photo = p?.photo;
+    _photos = p?.allPhotos ?? [];
     _by = TextEditingController(text: p?.receivedBy ?? (d.hasBeneficiary ? d.beneficiaryName : ''));
     _loc = TextEditingController(text: p?.location ?? d.liveTracking?.destinationLabel ?? '')
       ..addListener(() => setState(() {}));
@@ -686,7 +686,8 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
   }
 
   DonationProof _draftProof() => DonationProof(
-        photo: _photo!,
+        photo: _photos.first,
+        photos: List.of(_photos),
         receivedBy: _by.text.trim().isEmpty ? 'Penerima Manfaat' : _by.text.trim(),
         deliveredAt: 'Baru saja',
         location: _loc.text.trim().isEmpty ? (widget.donation.liveTracking?.destinationLabel ?? '-') : _loc.text.trim(),
@@ -696,7 +697,7 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
 
   /// Pratinjau tampilan "Bukti Pengiriman" seperti yang akan dilihat donatur.
   void _previewForDonor() {
-    if (_photo == null) {
+    if (_photos.isEmpty) {
       setState(() => _photoError = 'Tambahkan foto dulu untuk melihat pratinjau.');
       return;
     }
@@ -708,7 +709,7 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
 
   void _save() {
     final formOk = _formKey.currentState!.validate();
-    if (_photo == null) {
+    if (_photos.isEmpty) {
       setState(() => _photoError = 'Foto bukti pengiriman wajib diunggah (kamera atau galeri).');
       showShToast(context, 'Tambahkan foto bukti pengiriman terlebih dahulu.', ToastType.error);
       return;
@@ -716,7 +717,8 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
     if (!formOk) return;
     ref.read(appStoreProvider.notifier).completeDonationWithProof(
           widget.donation.id,
-          photo: _photo!,
+          photo: _photos.first,
+          photos: List.of(_photos),
           receivedBy: _by.text.trim(),
           location: _loc.text.trim(),
           note: _note.text.trim().isEmpty ? 'Penyaluran selesai dengan baik.' : _note.text.trim(),
@@ -744,8 +746,8 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Foto ini tampil sebagai "Bukti Pengiriman" di peta Live Tracking donatur, '
-                    'lengkap dengan cap waktu, lokasi & koordinat GPS.',
+                    'Unggah satu atau beberapa foto dokumentasi (kemasan, pengiriman, & saat diterima). '
+                    'Semua foto tampil sebagai "Bukti Pengiriman" di halaman Live Tracking donatur.',
                     style: AppText.caption.withColor(AppColors.textPrimary),
                   ),
                 ),
@@ -754,14 +756,14 @@ class _ProofFormState extends ConsumerState<_ProofForm> {
           ),
           const SizedBox(height: 14),
           ProofPhotoPicker(
-            photo: _photo,
+            photos: _photos,
             samplePhoto: _samplePhoto,
             location: _loc.text.trim(),
             donationId: widget.donation.id,
             errorText: _photoError,
-            onChanged: (photo, _) => setState(() {
-              _photo = photo;
-              if (photo != null) _photoError = null;
+            onChanged: (photos, _) => setState(() {
+              _photos = photos;
+              if (photos.isNotEmpty) _photoError = null;
             }),
           ),
           const SizedBox(height: 16),

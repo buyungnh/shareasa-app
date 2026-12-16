@@ -133,6 +133,10 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                           const Icon(Icons.photo_camera_outlined, size: 17, color: AppColors.forest700),
                           const SizedBox(width: 8),
                           Expanded(child: Text('Foto Bukti Penyerahan', style: AppText.cardTitle)),
+                          if (proof.allPhotos.length > 1) ...[
+                            StatusBadge('${proof.allPhotos.length} Foto', tone: BadgeTone.forest),
+                            const SizedBox(width: 6),
+                          ],
                           const StatusBadge('Terverifikasi', tone: BadgeTone.success),
                         ],
                       ),
@@ -164,6 +168,38 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                           ),
                         ),
                       ),
+                      if (proof.allPhotos.length > 1) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 62,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (var i = 0; i < proof.allPhotos.length; i++)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(AppRadius.md),
+                                    onTap: () => showDeliveryProofViewer(context, d, initialIndex: i),
+                                    child: Container(
+                                      width: 62,
+                                      height: 62,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(AppRadius.md),
+                                        border: Border.all(color: AppColors.border),
+                                      ),
+                                      child: FoodImage(
+                                        proof.allPhotos[i],
+                                        radius: 10,
+                                        background: AppColors.cream50,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       KvRow(label: 'Diterima Oleh', value: proof.receivedBy),
                       KvRow(label: 'Waktu Penyerahan', value: proof.deliveredAt),

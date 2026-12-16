@@ -251,16 +251,33 @@ abstract final class DbMap {
         lastUpdated: _when(r['updated_at']),
       ),
       proof: hasProof
-          ? DonationProof(
-              photo: _s(r['bukti_penyaluran_url'], 'assets/images/food/proof_handover.svg'),
-              receivedBy: _s(r['diterima_oleh']),
-              deliveredAt: _when(r['waktu_serah']),
-              location: _s(r['lokasi_serah']),
-              note: _s(r['catatan_serah']),
-              verifiedCode: _s(r['kode_verifikasi']),
-              rating: _i(r['rating']),
-              review: _s(r['ulasan']),
-            )
+          ? () {
+              final rawUrls = (r['bukti_penyaluran_urls'] as List?)
+                      ?.map((e) => '$e'.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList() ??
+                  const <String>[];
+              final primary = _s(
+                r['bukti_penyaluran_url'],
+                rawUrls.isNotEmpty ? rawUrls.first : 'assets/images/food/proof_handover.svg',
+              );
+              final seen = <String>{};
+              final proofUrls = <String>[
+                for (final u in [primary, ...rawUrls])
+                  if (u.isNotEmpty && seen.add(u)) u,
+              ];
+              return DonationProof(
+                photo: primary,
+                photos: proofUrls,
+                receivedBy: _s(r['diterima_oleh']),
+                deliveredAt: _when(r['waktu_serah']),
+                location: _s(r['lokasi_serah']),
+                note: _s(r['catatan_serah']),
+                verifiedCode: _s(r['kode_verifikasi']),
+                rating: _i(r['rating']),
+                review: _s(r['ulasan']),
+              );
+            }()
           : null,
     );
   }

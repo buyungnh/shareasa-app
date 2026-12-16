@@ -62,78 +62,94 @@ class UmkmDetailPage extends ConsumerWidget {
         children: [
           HeroForest(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            child: Row(
-              children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0x47FFFFFF), width: 2),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: FoodImage(umkm.image, background: AppColors.white),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(umkm.name, style: AppText.title.white),
-                      Text(
-                        umkm.owner.isNotEmpty ? 'Oleh ${umkm.owner} · ${umkm.category}' : umkm.category,
-                        style: AppText.caption.copyWith(color: const Color(0xD1FFFFFF)),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          UmkmOnlineBadge(umkm: umkm),
-                          StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white),
-                          if (shortAreaOf(umkm).isNotEmpty)
-                            StatusBadge(shortAreaOf(umkm), icon: Icons.location_on_outlined, tone: BadgeTone.white),
-                          if (umkm.halal && umkm.verified)
-                            const StatusBadge('Halal & Terverifikasi', tone: BadgeTone.success)
-                          else if (umkm.halal)
-                            const StatusBadge('Halal', tone: BadgeTone.success),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Row(
                   children: [
-                    Expanded(child: KpiCard(label: 'Total Tersalurkan', value: '${umkm.totalDistributed} Porsi')),
-                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: (!umkm.image.endsWith('.svg') && umkm.image.isNotEmpty)
+                          ? () => _showUmkmPhotoViewer(context, umkm.image, umkm.name)
+                          : null,
+                      child: Container(
+                        width: 62,
+                        height: 62,
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0x47FFFFFF), width: 2),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: FoodImage(umkm.image, fit: BoxFit.contain, background: AppColors.white),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: KpiCard(
-                        label: 'Jarak Lokasi',
-                        // Perlu lokasi pengguna & lokasi toko; bila belum ada, tampil "-".
-                        value: formatDistanceOrNull(umkm.distanceKm) ?? '-',
-                        valueColor: AppColors.orange600,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(umkm.name, style: AppText.title.white),
+                          Text(
+                            umkm.owner.isNotEmpty ? 'Oleh ${umkm.owner} · ${umkm.category}' : umkm.category,
+                            style: AppText.caption.copyWith(color: const Color(0xD1FFFFFF)),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              UmkmOnlineBadge(umkm: umkm),
+                              StatusBadge('★ ${umkm.rating}', tone: BadgeTone.white),
+                              if (shortAreaOf(umkm).isNotEmpty)
+                                StatusBadge(shortAreaOf(umkm), icon: Icons.location_on_outlined, tone: BadgeTone.white),
+                              if (umkm.halal && umkm.verified)
+                                const StatusBadge('Halal & Terverifikasi', tone: BadgeTone.success)
+                              else if (umkm.halal)
+                                const StatusBadge('Halal', tone: BadgeTone.success),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                ShCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!umkm.image.endsWith('.svg') && umkm.image.isNotEmpty) ...[
-                        FoodImage(umkm.image, width: double.infinity, height: 170, radius: AppRadius.md),
-                        const SizedBox(height: 12),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: KpiCard(label: 'Total Tersalurkan', value: '${umkm.totalDistributed} Porsi')),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: KpiCard(
+                            label: 'Jarak Lokasi',
+                            // Perlu lokasi pengguna & lokasi toko; bila belum ada, tampil "-".
+                            value: formatDistanceOrNull(umkm.distanceKm) ?? '-',
+                            valueColor: AppColors.orange600,
+                          ),
+                        ),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+                    ShCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!umkm.image.endsWith('.svg') && umkm.image.isNotEmpty) ...[
+                            _UmkmPhotoBanner(imageUrl: umkm.image, title: umkm.name),
+                            const SizedBox(height: 14),
+                          ],
                       Text('Informasi UMKM', style: AppText.cardTitle),
                       const SizedBox(height: 8),
                       Text(umkm.description, style: AppText.bodySm.secondary),
@@ -221,10 +237,137 @@ class UmkmDetailPage extends ConsumerWidget {
               ],
             ),
           ),
-        ],
+        ),
       ),
+    ],
+  ),
     );
   }
+}
+
+class _UmkmPhotoBanner extends StatelessWidget {
+  const _UmkmPhotoBanner({required this.imageUrl, required this.title});
+
+  final String imageUrl;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxWidth >= 520 ? 260.0 : 210.0;
+        return Material(
+          color: AppColors.cream50,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _showUmkmPhotoViewer(context, imageUrl, title),
+            child: SizedBox(
+              width: double.infinity,
+              height: height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: FoodImage(
+                      imageUrl,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                      background: Colors.transparent,
+                    ),
+                  ),
+                  Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC0F172A),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.zoom_in_rounded, size: 14, color: AppColors.white),
+                          const SizedBox(width: 4),
+                          Text('Perbesar', style: AppText.micro.w700.white),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+void _showUmkmPhotoViewer(BuildContext context, String imageUrl, String title) {
+  showDialog<void>(
+    context: context,
+    barrierColor: const Color(0xE00F172A),
+    builder: (ctx) => Dialog(
+      backgroundColor: const Color(0xFF0F172A),
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 620),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppText.cardTitle.white,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.white),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 4,
+                    child: Center(
+                      child: FoodImage(
+                        imageUrl,
+                        fit: BoxFit.contain,
+                        background: Colors.transparent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _DirectUmkmChatButton extends ConsumerStatefulWidget {

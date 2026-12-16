@@ -505,18 +505,44 @@ class SupabaseRepository {
   Future<void> completeOrderWithProof(
     String code, {
     required String photo,
+    List<String> photos = const [],
     required String receivedBy,
     required String location,
     required String note,
   }) async {
-    final url = await _uploadIfLocal(photo, bucket: 'proof-photos', name: code);
-    await _c.rpc('complete_order_with_proof', params: {
-      'p_order': _orderIds[code],
-      'p_foto_url': url,
-      'p_diterima_oleh': receivedBy,
-      'p_lokasi': location,
-      'p_catatan': note,
-    });
+    final sources = <String>[];
+    final seen = <String>{};
+    for (final s in [if (photos.isNotEmpty) ...photos else photo]) {
+      final trimmed = s.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) sources.add(trimmed);
+    }
+
+    final uploaded = <String>[];
+    for (var i = 0; i < sources.length; i++) {
+      final url = await _uploadIfLocal(sources[i], bucket: 'proof-photos', name: '$code-$i');
+      if (url != null && url.isNotEmpty) uploaded.add(url);
+    }
+
+    final primaryUrl = uploaded.isNotEmpty ? uploaded.first : null;
+    try {
+      await _c.rpc('complete_order_with_proof', params: {
+        'p_order': _orderIds[code],
+        'p_foto_url': primaryUrl,
+        'p_foto_urls': uploaded,
+        'p_diterima_oleh': receivedBy,
+        'p_lokasi': location,
+        'p_catatan': note,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      await _c.rpc('complete_order_with_proof', params: {
+        'p_order': _orderIds[code],
+        'p_foto_url': primaryUrl,
+        'p_diterima_oleh': receivedBy,
+        'p_lokasi': location,
+        'p_catatan': note,
+      });
+    }
   }
 
   Future<void> rateOrder(String code, int rating, String review) => _c.rpc('rate_order', params: {

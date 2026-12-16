@@ -13,12 +13,33 @@ class SystemNotifications {
   bool? _ready;
   int _nextId = 0;
 
-  static const _channel = AndroidNotificationDetails(
-    'shareasa_updates',
+  static const _generalChannel = AndroidNotificationDetails(
+    'shareasa_updates_v2',
     'Info Shareasa',
     channelDescription: 'Status donasi, permintaan, fidyah, dan pesan dari Shareasa.',
     importance: Importance.high,
     priority: Priority.high,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound('shareasa_notif'),
+  );
+
+  static const _orderChannel = AndroidNotificationDetails(
+    'shareasa_orders_v2',
+    'Pesanan Baru Shareasa',
+    channelDescription: 'Peringatan pesanan dan donasi baru untuk mitra UMKM.',
+    importance: Importance.max,
+    priority: Priority.max,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound('shareasa_order'),
+  );
+
+  static const _silentChannel = AndroidNotificationDetails(
+    'shareasa_silent_v2',
+    'Info Shareasa (Senyap)',
+    channelDescription: 'Notifikasi Shareasa tanpa suara.',
+    importance: Importance.high,
+    priority: Priority.high,
+    playSound: false,
   );
 
   bool get _platformSupported =>
@@ -76,14 +97,23 @@ class SystemNotifications {
     }
   }
 
-  Future<void> show(String title, String body) async {
+  Future<void> show(
+    String title,
+    String body, {
+    bool isOrder = false,
+    bool playSound = true,
+  }) async {
     if (await permission() != SystemNotificationPermission.granted) return;
+    final androidDetails = !playSound ? _silentChannel : (isOrder ? _orderChannel : _generalChannel);
     try {
       await _plugin.show(
         id: _nextId++,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(android: _channel),
+        notificationDetails: NotificationDetails(
+          android: androidDetails,
+          iOS: DarwinNotificationDetails(presentSound: playSound),
+        ),
       );
     } catch (_) {/* notifikasi di dalam aplikasi tetap ada */}
   }

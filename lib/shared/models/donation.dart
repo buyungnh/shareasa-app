@@ -118,6 +118,7 @@ class LiveTracking {
 class DonationProof {
   const DonationProof({
     required this.photo,
+    this.photos = const [],
     required this.receivedBy,
     required this.deliveredAt,
     required this.location,
@@ -128,6 +129,7 @@ class DonationProof {
   });
 
   final String photo;
+  final List<String> photos;
   final String receivedBy;
   final String deliveredAt;
   final String location;
@@ -136,8 +138,20 @@ class DonationProof {
   final int rating;
   final String review;
 
-  DonationProof copyWith({int? rating, String? review}) => DonationProof(
+  /// Semua foto bukti penyerahan (utama + tambahan) tanpa duplikat atau string kosong.
+  List<String> get allPhotos {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final raw in [photo, ...photos]) {
+      final p = raw.trim();
+      if (p.isNotEmpty && seen.add(p)) result.add(p);
+    }
+    return result;
+  }
+
+  DonationProof copyWith({int? rating, String? review, List<String>? photos}) => DonationProof(
         photo: photo,
+        photos: photos ?? this.photos,
         receivedBy: receivedBy,
         deliveredAt: deliveredAt,
         location: location,

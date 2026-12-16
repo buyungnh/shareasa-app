@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/notification_sound.dart';
 import '../../core/services/system_notifications.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../data/sync_service.dart';
@@ -103,14 +106,24 @@ InAppAlert alertFromChat(ChatThread thread, ChatMessage msg) {
 /// Pop-up hanya untuk **pesanan baru (UMKM)** dan **pesan chat**; notifikasi lain
 /// ([InAppAlertKind.info]) cukup masuk daftar Notifikasi saat aplikasi dibuka.
 void deliverAlert(Ref ref, InAppAlert alert) {
+  final settings = ref.read(appStoreProvider).settings;
+  final isOrder = alert.kind == InAppAlertKind.order;
   final lifecycle = WidgetsBinding.instance.lifecycleState;
   final foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
   if (foreground) {
     if (alert.kind != InAppAlertKind.info) ref.read(inAppAlertProvider.notifier).show(alert);
+    if (settings.notificationSound) {
+      unawaited(ref.read(notificationSoundProvider).playForKind(isOrder));
+    }
     return;
   }
-  if (!ref.read(appStoreProvider).settings.pushNotifications) return;
-  ref.read(systemNotificationsProvider).show(alert.title, alert.body);
+  if (!settings.pushNotifications) return;
+  ref.read(systemNotificationsProvider).show(
+        alert.title,
+        alert.body,
+        isOrder: isOrder,
+        playSound: settings.notificationSound,
+      );
 }
 
 /// Mode demo (tanpa server): pantau perubahan data lokal dan munculkan pop-up untuk

@@ -51,6 +51,7 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   camera: 0.12.2
+  audioplayers: ^6.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -73,6 +74,7 @@ flutter:
     - assets/images/food/
     - assets/images/umkm/
     - assets/logos/
+    - assets/sounds/
 
   fonts:
     - family: PlusJakartaSans

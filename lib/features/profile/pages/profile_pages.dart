@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/services/location_service.dart';
+import '../../../core/services/notification_sound.dart';
 import '../../../core/services/system_notifications.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/sync_service.dart';
@@ -585,6 +586,22 @@ class SettingsPage extends ConsumerWidget {
                 'Pemberitahuan kuota baru dari UMKM sekitar',
                 s.nearbyFoodAlerts,
                 (s) => s.copyWith(nearbyFoodAlerts: !s.nearbyFoodAlerts),
+              ),
+              toggleRow(
+                'Suara Notifikasi',
+                'Bunyikan nada lonceng saat pesanan atau pesan masuk',
+                s.notificationSound,
+                (s) => s.copyWith(notificationSound: !s.notificationSound),
+                onTurnedOn: () => ref.read(notificationSoundProvider).playGeneral(),
+              ),
+              MenuRow(
+                icon: Icons.volume_up_outlined,
+                title: 'Tes Suara Notifikasi',
+                subtitle: 'Putar contoh nada pesanan & pesan masuk',
+                onTap: () {
+                  ref.read(notificationSoundProvider).playOrder();
+                  showShToast(context, 'Memutar contoh suara notifikasi...', ToastType.success);
+                },
               ),
             ],
           ),
