@@ -6,6 +6,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_breakdown.dart';
 import '../../../shared/widgets/shipping_section.dart';
 import '../../directory/pages/directory_pages.dart';
 
@@ -121,7 +122,8 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
     final serviceFee = shipment?.serviceFee ?? 0;
     final voucher = draft.voucherCode.isEmpty ? null : data.voucherByCode(draft.voucherCode);
     final discount = voucher?.calculateDiscount(subtotal, shipping) ?? 0;
-    final total = (subtotal - discount + shipping + serviceFee).clamp(0, 999999999);
+    final charges = data.chargesFor(food: subtotal, shipping: shipping, adminFee: serviceFee, discount: discount);
+    final total = charges.total;
     const gap = SizedBox(height: 12);
 
     return Scaffold(
@@ -275,6 +277,25 @@ class _DonationFormPageState extends ConsumerState<DonationFormPage> {
             minLines: 3,
           ),
           const SizedBox(height: 20),
+          if (selected != null) ...[
+            ShCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Rincian Pembayaran', style: AppText.cardTitle),
+                  const SizedBox(height: 8),
+                  PaymentBreakdown(
+                    charges: charges,
+                    foodLabel: 'Harga Makanan (${draft.portions} × ${formatRupiah(selected.pricePerPortion)})',
+                    shippingLabel: 'Ongkir (${CourierOption.byId(draft.courierId).tariff.name})',
+                    shippingPending: shipment == null || !shipment.ready,
+                    voucherCode: draft.voucherCode,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           ShButton(
             label: 'Lanjut ke Ringkasan (${formatRupiah(total)})',
             block: true,

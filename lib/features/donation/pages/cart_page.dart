@@ -1,4 +1,3 @@
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +8,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_breakdown.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/payment_simulation.dart';
 import '../../../shared/widgets/shipping_section.dart';
@@ -122,7 +122,7 @@ class _CartPageState extends ConsumerState<CartPage> {
           : '${created.length} pesanan donasi berhasil dibuat (${created.first.trackingNumber}).',
       ToastType.success,
     );
-    context.go('/donor/donation/${created.first.id}/status');
+    context.go('/donor/receipt?ids=${created.map((d) => d.id).join(',')}');
   }
 
   @override
@@ -140,11 +140,12 @@ class _CartPageState extends ConsumerState<CartPage> {
     // Ongkir per toko dari jarak & berat + biaya layanan per pesanan.
     final shipments = data.shipmentsFor(items, courierId: _courierId, targetRecipientId: _targetRecipientId);
     final shipping = shipments.fold<int>(0, (s, g) => s + g.shippingFee);
-    final serviceFee = shipments.fold<int>(0, (s, g) => s + g.serviceFee);
     final shippingReady = shipments.isNotEmpty && shipments.every((g) => g.ready);
     final voucher = _appliedVoucherCode.isEmpty ? null : data.voucherByCode(_appliedVoucherCode);
     final discount = voucher?.calculateDiscount(subtotal, shipping) ?? 0;
-    final grandTotal = max(0, subtotal - discount + shipping + serviceFee);
+    // Satu rumus dengan checkout: per pesanan (pajak, ongkir, biaya admin, PPN) + diskon teralokasi.
+    final charges = OrderCharges.sum(data.cartCharges(shipments, discount: discount));
+    final grandTotal = charges.total;
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -345,26 +346,15 @@ class _CartPageState extends ConsumerState<CartPage> {
                     children: [
                       Text('Rincian Biaya Transparan', style: AppText.cardTitle),
                       const SizedBox(height: 8),
-                      KvRow(label: 'Subtotal (${data.cartPortionsCount} Porsi)', value: formatCurrency(subtotal, currency)),
-                      KvRow(
-                        label: 'Ongkir (${courier.tariff.name})',
-                        value: shippingReady ? formatCurrency(shipping, currency) : 'Belum bisa dihitung',
-                      ),
-                      if (discount > 0)
-                        KvRow(
-                          label: 'Diskon Voucher ($_appliedVoucherCode)',
-                          value: '-${formatCurrency(discount, currency)}',
-                          valueStyle: AppText.bodySm.w700.success.num,
-                        ),
-                      KvRow(
-                        label: 'Biaya Layanan Shareasa (${shipments.length} pesanan)',
-                        value: formatCurrency(serviceFee, currency),
-                      ),
-                      KvRow(
-                        label: 'Total Pembayaran',
-                        value: formatCurrency(grandTotal, currency),
-                        valueStyle: AppText.title.forest.num,
-                        last: true,
+                      PaymentBreakdown(
+                        charges: charges,
+                        foodLabel: 'Harga Makanan (${data.cartPortionsCount} Porsi)',
+                        shippingLabel: 'Ongkir (${courier.tariff.name})',
+                        shippingPending: !shippingReady,
+                        adminFeeLabel: 'Biaya Admin Shareasa (${shipments.length} pesanan)',
+                        voucherCode: _appliedVoucherCode,
+                        currency: currency,
+                        showNote: true,
                       ),
                       const SizedBox(height: 8),
                       Row(

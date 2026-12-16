@@ -8,6 +8,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../shared/data/surabaya_directory.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_breakdown.dart';
 import '../../../shared/widgets/cards.dart';
 
 /// DON-06 — Ringkasan Donasi.
@@ -25,7 +26,7 @@ class DonationSummaryPage extends ConsumerWidget {
     final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
     final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
     final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, d.shippingFee) ?? d.discountAmount);
-    final total = isDirect ? 0 : (subtotal - discount + d.shippingFee + d.serviceFee).clamp(0, 999999999);
+    final charges = data.chargesFor(food: subtotal, shipping: d.shippingFee, adminFee: d.serviceFee, discount: discount);
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
@@ -55,26 +56,19 @@ class DonationSummaryPage extends ConsumerWidget {
                   KvRow(label: 'Masak / Kedaluwarsa', value: '${d.customCookingTime} – ${d.customExpiryTime}', last: true),
                 ] else ...[
                   KvRow(label: 'Harga per Porsi', value: formatRupiah(food?.pricePerPortion ?? 0)),
-                  KvRow(label: 'Subtotal', value: formatRupiah(subtotal)),
-                  KvRow(
-                    label: 'Ongkir (${courier.tariff.name}${d.distanceKm == null ? '' : ' · ${formatDistance(d.distanceKm!)}'})',
-                    value: formatRupiah(d.shippingFee),
-                  ),
                   if (d.deliveryAddress.isNotEmpty)
                     KvRow(label: 'Alamat Penyaluran', value: d.deliveryAddress),
-                  if (discount > 0)
-                    KvRow(
-                      label: 'Diskon Voucher (${d.voucherCode})',
-                      value: '-${formatRupiah(discount)}',
-                      valueStyle: AppText.bodySm.w700.success,
-                    ),
-                  KvRow(label: 'Biaya Layanan Shareasa', value: formatRupiah(d.serviceFee)),
                   const KvRow(label: 'Metode Pembayaran', value: 'QRIS'),
-                  KvRow(
-                    label: 'Total Donasi',
-                    value: formatRupiah(total),
-                    valueStyle: AppText.section.forest.num,
-                    last: true,
+                  const Divider(height: 20),
+                  Text('Rincian Pembayaran', style: AppText.cardTitle),
+                  const SizedBox(height: 8),
+                  PaymentBreakdown(
+                    charges: charges,
+                    foodLabel: 'Harga Makanan (${d.portions} porsi)',
+                    shippingLabel:
+                        'Ongkir (${courier.tariff.name}${d.distanceKm == null ? '' : ' · ${formatDistance(d.distanceKm!)}'})',
+                    voucherCode: d.voucherCode,
+                    totalLabel: 'Total Donasi',
                   ),
                 ],
                 if (d.note.isNotEmpty) ...[

@@ -7,7 +7,8 @@ import '../models/models.dart';
 
 String _pct(double v) => v == v.roundToDouble() ? '${v.toInt()}%' : '${v.toStringAsFixed(1)}%';
 
-/// Rincian pembagian uang satu pesanan antara vendor & Shareasa.
+/// Rincian pembagian uang satu pesanan: vendor, Shareasa, dan pajak.
+/// Selalu berlaku: Bagian Vendor + Keuntungan Shareasa + PPN = Dibayar Donatur.
 class RevenueSplitDetail extends StatelessWidget {
   const RevenueSplitDetail({super.key, required this.split, this.showPlatform = true});
   final RevenueSplit split;
@@ -20,27 +21,47 @@ class RevenueSplitDetail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KvRow(label: 'Dibayar Donatur (masuk Admin)', value: formatRupiah(s.total)),
-        KvRow(label: 'Nilai Makanan', value: formatRupiah(s.foodSubtotal)),
+        const SizedBox(height: 6),
+        Text('BAGIAN VENDOR', style: AppText.micro.muted),
+        KvRow(label: 'Harga Makanan', value: formatRupiah(s.foodSubtotal)),
         KvRow(label: 'Komisi Shareasa (${_pct(s.commissionPercent)})', value: '-${formatRupiah(s.commission)}'),
         if (s.shipping > 0)
           KvRow(
-            label: s.shippingToVendor > 0 ? 'Ongkir (antar sendiri)' : 'Ongkir (tetap di Admin)',
+            label: s.shippingToVendor > 0 ? 'Ongkir (vendor mengantar)' : 'Ongkir (tetap di Admin)',
             value: s.shippingToVendor > 0 ? '+${formatRupiah(s.shippingToVendor)}' : formatRupiah(0),
           ),
-        KvRow(
-          label: 'Bagian Vendor',
-          value: formatRupiah(s.vendorShare),
-          valueStyle: AppText.label.forest,
-          last: !showPlatform,
-        ),
+        if (s.foodTax > 0) KvRow(label: 'Pajak Restoran (vendor setor)', value: '+${formatRupiah(s.foodTax)}'),
+        KvRow(label: 'Masuk Dompet Vendor', value: formatRupiah(s.vendorShare), valueStyle: AppText.label.forest),
+        if (s.foodTax > 0)
+          KvRow(
+            label: 'Pendapatan Bersih Vendor',
+            value: formatRupiah(s.vendorNetIncome),
+            last: !showPlatform,
+          ),
         if (showPlatform) ...[
           const Divider(height: 16),
+          Text('BAGIAN SHARESA', style: AppText.micro.muted),
           KvRow(label: 'Komisi', value: formatRupiah(s.commission)),
-          if (s.serviceFee > 0) KvRow(label: 'Biaya Layanan', value: formatRupiah(s.serviceFee)),
+          if (s.serviceFee > 0) KvRow(label: 'Biaya Admin', value: formatRupiah(s.serviceFee)),
           if (s.shippingKeptByAdmin > 0)
             KvRow(label: 'Ongkir GoSend (untuk bayar driver)', value: formatRupiah(s.shippingKeptByAdmin)),
           if (s.discount > 0) KvRow(label: 'Diskon Voucher (ditanggung Shareasa)', value: '-${formatRupiah(s.discount)}'),
-          KvRow(label: 'Bagian Shareasa', value: formatRupiah(s.platformShare), valueStyle: AppText.label, last: true),
+          KvRow(label: 'Keuntungan Shareasa', value: formatRupiah(s.platformShare), valueStyle: AppText.label),
+          if (s.shippingKeptByAdmin > 0)
+            KvRow(
+              label: 'Untung Bersih (setelah bayar driver)',
+              value: formatRupiah(s.platformProfitAfterCourier),
+            ),
+          if (s.adminTax > 0) ...[
+            const Divider(height: 16),
+            KvRow(label: 'PPN Biaya Admin (disetor Shareasa)', value: formatRupiah(s.adminTax)),
+          ],
+          const SizedBox(height: 4),
+          Text(
+            'Cek: ${formatRupiah(s.vendorShare)} + ${formatRupiah(s.platformShare)}'
+            '${s.adminTax > 0 ? ' + ${formatRupiah(s.adminTax)}' : ''} = ${formatRupiah(s.total)}',
+            style: AppText.micro.muted,
+          ),
         ],
       ],
     );
@@ -63,6 +84,10 @@ class PayoutRulesCard extends StatelessWidget {
           : 'Pesanan ikut cair begitu pembayarannya Lunas.',
       'Komisi Shareasa ${_pct(s.commissionPercent)} dari nilai makanan'
           '${s.fidyahCommissionPercent == s.commissionPercent ? '' : ' (fidyah ${_pct(s.fidyahCommissionPercent)})'}.',
+      if (s.restaurantTaxPercent > 0)
+        'Pajak restoran ${_pct(s.restaurantTaxPercent)} dari harga makanan ikut masuk dompet vendor untuk disetor vendor.',
+      if (s.adminVatPercent > 0)
+        'PPN ${_pct(s.adminVatPercent)} atas biaya admin ditahan Admin untuk disetor (bukan keuntungan).',
       s.vendorShippingToVendor
           ? 'Ongkir "Diantar Vendor" 100% untuk vendor.'
           : 'Ongkir "Diantar Vendor" tetap di Admin.',

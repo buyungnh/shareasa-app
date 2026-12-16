@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
@@ -101,6 +102,80 @@ void main() {
     });
   });
 
+  group('Pajak & rincian pembayaran', () {
+    test('Tagihan: makanan + pajak resto 10% + ongkir + biaya admin + PPN 11% − diskon', () {
+      final c = OrderCharges.compute(food: 83000, shipping: 15000, adminFee: 2000, settings: s);
+      expect(c.foodTax, 8300);
+      expect(c.adminTax, 220);
+      expect(c.total, 83000 + 8300 + 15000 + 2000 + 220);
+      // Fidyah tidak dikenai pajak.
+      final f = OrderCharges.compute(food: 300000, settings: s, fidyah: true);
+      expect((f.foodTax, f.adminTax, f.total), (0, 0, 300000));
+      // Tarif 0% = tidak dipungut.
+      final none = OrderCharges.compute(
+        food: 83000,
+        adminFee: 2000,
+        settings: s.copyWith(restaurantTaxPercent: 0, adminVatPercent: 0),
+      );
+      expect(none.totalTax, 0);
+    });
+
+    test('Bagi hasil dengan pajak selalu pas: vendor + untung Shareasa + PPN = dibayar donatur', () {
+      final c = OrderCharges.compute(food: 83000, shipping: 15000, adminFee: 2000, discount: 5000, settings: s);
+      final d = _order(total: c.total, shipping: 15000, service: 2000, discount: 5000)
+          .copyWith(foodTax: c.foodTax, adminTax: c.adminTax);
+      final x = Payout.split(d, s);
+      expect(x.foodSubtotal, 83000); // harga makanan tetap utuh walau ada pajak & diskon
+      expect(x.commission, 8300);
+      expect(x.vendorShare, 83000 - 8300 + 8300); // + pajak resto yang wajib disetor vendor
+      expect(x.vendorNetIncome, 83000 - 8300);
+      expect(x.platformShare, 8300 + 2000 + 15000 - 5000);
+      expect(x.adminTax, 220);
+      expect(x.vendorShare + x.platformShare + x.adminTax, d.totalAmount);
+    });
+
+    test('Diskon keranjang dibagi berurutan tanpa total pesanan negatif', () {
+      final orders = [
+        OrderCharges.compute(food: 3000, settings: s),
+        OrderCharges.compute(food: 50000, shipping: 15000, adminFee: 2000, settings: s),
+      ];
+      final out = OrderCharges.allocateDiscount(orders, 10000);
+      expect(out[0].discount, orders[0].gross);
+      expect(out.fold<int>(0, (t, o) => t + o.discount), 10000);
+      expect(out.every((o) => o.total >= 0), isTrue);
+    });
+  });
+
+  testWidgets('Checkout keranjang: diskon & total yang ditagih sama persis dengan rincian keranjang', (tester) async {
+    final c = await loginAs(tester, AppRole.donor);
+    final store = c.read(appStoreProvider.notifier);
+    store.setUserLocation(-7.2905, 112.7398);
+    store.addToCart('food-01', portions: 2);
+    store.addToCart('food-02', portions: 1);
+    final data = c.read(appStoreProvider);
+    final groups = data.shipmentsFor(data.cart, courierId: 'gosend', targetRecipientId: '');
+    final voucher = data.voucherByCode('BERBAGI10')!;
+    final subtotal = groups.fold<int>(0, (t, g) => t + g.subtotal);
+    final shipping = groups.fold<int>(0, (t, g) => t + g.shippingFee);
+    final discount = voucher.calculateDiscount(subtotal, shipping);
+    final shown = OrderCharges.sum(data.cartCharges(groups, discount: discount));
+
+    final created = store.checkoutCart(
+      deliveryAddress: 'Jl. Uji',
+      courierId: 'gosend',
+      scheduledDate: 'Hari ini',
+      voucherCode: 'BERBAGI10',
+    );
+    final charged = OrderCharges.sum(created.map(OrderCharges.of));
+    expect(charged.discount, discount); // dulu: diskon dihitung ulang dari item pertama saja
+    expect(created.fold<int>(0, (t, d) => t + d.totalAmount), shown.total);
+    expect((charged.foodTax, charged.adminTax), (shown.foodTax, shown.adminTax));
+    for (final d in created) {
+      final x = c.read(appStoreProvider).splitOf(d);
+      expect(x.vendorShare + x.platformShare + x.adminTax, d.totalAmount, reason: d.id);
+    }
+  });
+
   testWidgets('Pencairan 23:59: saldo masuk dompet vendor, tidak dobel, lalu Admin tandai transfer', (tester) async {
     final c = await loginAs(tester, AppRole.admin);
     final store = c.read(appStoreProvider.notifier);
@@ -135,6 +210,7 @@ void main() {
 
     await goTo(tester, c, '/admin/payouts');
     expect(find.text('Pencairan Vendor'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Pengaturan Pencairan'), 400, scrollable: find.byType(Scrollable).first);
     expect(find.text('Pengaturan Pencairan'), findsOneWidget);
   });
 

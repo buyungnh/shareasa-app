@@ -215,6 +215,8 @@ class Donation {
     this.paymentConfirmedAt = '',
     this.paymentRejectionReason = '',
     this.payoutId = '',
+    this.foodTax = 0,
+    this.adminTax = 0,
     this.paidOutAt = '',
   });
 
@@ -290,6 +292,12 @@ class Donation {
   /// Id batch pencairan harian (kosong = belum dicairkan ke dompet vendor).
   final String payoutId;
   final String paidOutAt;
+
+  /// Pajak restoran (dari harga makanan) — diteruskan ke vendor untuk disetor.
+  final int foodTax;
+
+  /// PPN atas biaya admin — ditahan Shareasa untuk disetor.
+  final int adminTax;
   bool get isPaidOut => payoutId.isNotEmpty;
 
   bool get hasPaymentProof => paymentProofUrl.isNotEmpty;
@@ -334,6 +342,8 @@ class Donation {
     String? paymentRejectionReason,
     String? payoutId,
     String? paidOutAt,
+    int? foodTax,
+    int? adminTax,
   }) {
     return Donation(
       id: id,
@@ -387,6 +397,8 @@ class Donation {
       paymentRejectionReason: paymentRejectionReason ?? this.paymentRejectionReason,
       payoutId: payoutId ?? this.payoutId,
       paidOutAt: paidOutAt ?? this.paidOutAt,
+      foodTax: foodTax ?? this.foodTax,
+      adminTax: adminTax ?? this.adminTax,
     );
   }
 }

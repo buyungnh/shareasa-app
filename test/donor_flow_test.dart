@@ -30,7 +30,7 @@ void main() {
     ]) {
       expect(find.text(removed), findsNothing);
     }
-    await tapText(tester, 'Lanjut ke Ringkasan (Rp 107.000)');
+    await tapText(tester, 'Lanjut ke Ringkasan (Rp 116.220)');
     expect(find.text('Ringkasan Donasi'), findsOneWidget);
     await tapText(tester, 'Lanjut Konfirmasi Donasi');
     await tapText(tester, 'Konfirmasi Pembayaran QRIS');
@@ -41,8 +41,10 @@ void main() {
     expect(data.donations.length, before + 1);
     expect(data.donations.first.isSimulated, isFalse);
     expect(data.donations.first.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingUpload);
-    expect(data.donations.first.totalAmount, 107000); // 90.000 paket + 15.000 ongkir + 2.000 layanan
+    // 90.000 paket + 9.000 pajak restoran 10% + 15.000 ongkir + 2.000 biaya admin + 220 PPN 11% biaya admin
+    expect(data.donations.first.totalAmount, 116220);
     expect((data.donations.first.shippingFee, data.donations.first.serviceFee), (15000, 2000));
+    expect((data.donations.first.foodTax, data.donations.first.adminTax), (9000, 220));
     expect(data.profileOf(AppRole.donor).points, pointsBefore + 50);
     expect(find.text('Status Donasi'), findsOneWidget);
     expect(c.read(routerProvider).state.matchedLocation, startsWith('/donor/donation/'));

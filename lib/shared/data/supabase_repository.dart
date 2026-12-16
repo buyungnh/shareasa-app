@@ -437,12 +437,28 @@ class SupabaseRepository {
       'p_bukti_bayar_url': proofUrl,
       'p_catatan_bayar': d.paymentNote.isEmpty ? null : d.paymentNote,
     };
+    // v4: + pajak restoran & PPN biaya admin (server memvalidasi tarifnya).
+    try {
+      final row = await _c.rpc('create_food_donation_v4', params: {
+        ...common,
+        'p_ongkir': d.shippingFee,
+        'p_biaya_layanan': d.serviceFee,
+        'p_jarak_km': d.distanceKm,
+        'p_pajak_resto': d.foodTax,
+        'p_pajak_ppn': d.adminTax,
+      });
+      _orderIds[d.id] = '${(row as Map)['id']}';
+      return;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow; // v4 belum dipasang → pakai v3
+    }
     // v3: ongkir per jarak & berat + biaya layanan tersimpan terpisah.
+    // (Pajak, bila ada, digabung ke biaya layanan agar total yang dibayar tetap sama.)
     try {
       final row = await _c.rpc('create_food_donation_v3', params: {
         ...common,
         'p_ongkir': d.shippingFee,
-        'p_biaya_layanan': d.serviceFee,
+        'p_biaya_layanan': d.serviceFee + d.foodTax + d.adminTax,
         'p_jarak_km': d.distanceKm,
       });
       _orderIds[d.id] = '${(row as Map)['id']}';
@@ -454,7 +470,7 @@ class SupabaseRepository {
       // v2 tidak punya kolom biaya layanan: digabung ke ongkir agar total yang dibayar tetap sama.
       final row = await _c.rpc('create_food_donation_v2', params: {
         ...common,
-        'p_ongkir': d.shippingFee + d.serviceFee,
+        'p_ongkir': d.shippingFee + d.serviceFee + d.foodTax + d.adminTax,
       });
       _orderIds[d.id] = '${(row as Map)['id']}';
       return;

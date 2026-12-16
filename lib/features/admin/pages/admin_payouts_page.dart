@@ -77,6 +77,10 @@ class AdminPayoutsPage extends ConsumerWidget {
     final upcomingVendor = eligible.fold<int>(0, (t, d) => t + data.splitOf(d).vendorShare);
     final upcomingPlatform = eligible.fold<int>(0, (t, d) => t + data.splitOf(d).platformShare);
     final earned = data.payoutBatches.fold<int>(0, (t, b) => t + b.platformTotal);
+    // PPN biaya admin dari semua pesanan Lunas (ditahan Admin untuk disetor, bukan keuntungan).
+    final vatHeld = data.donations
+        .where((d) => d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed)
+        .fold<int>(0, (t, d) => t + d.adminTax);
 
     final byVendor = <String, List<Donation>>{};
     for (final d in eligible) {
@@ -98,6 +102,7 @@ class AdminPayoutsPage extends ConsumerWidget {
                 ('Cair ${s.timeLabel} (Vendor)', formatRupiah(upcomingVendor), Icons.schedule_outlined),
                 ('Untung Shareasa (Cair)', formatRupiah(earned), Icons.savings_outlined),
                 ('Untung Shareasa (Akan Cair)', formatRupiah(upcomingPlatform), Icons.trending_up_rounded),
+                ('PPN Perlu Disetor', formatRupiah(vatHeld), Icons.account_balance_outlined),
               ])
                 SizedBox(width: 165, child: KpiCard(label: k.$1, value: k.$2, icon: k.$3)),
             ],
@@ -206,6 +211,8 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
   final _formKey = GlobalKey<FormState>();
   late final _commission = TextEditingController(text: _num(widget.settings.commissionPercent));
   late final _fidyah = TextEditingController(text: _num(widget.settings.fidyahCommissionPercent));
+  late final _restoTax = TextEditingController(text: _num(widget.settings.restaurantTaxPercent));
+  late final _vat = TextEditingController(text: _num(widget.settings.adminVatPercent));
   late final _time = TextEditingController(text: widget.settings.timeLabel);
   late final _min = TextEditingController(text: '${widget.settings.minPayout}');
   late bool _requireCompleted = widget.settings.requireCompleted;
@@ -219,6 +226,8 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
   void dispose() {
     _commission.dispose();
     _fidyah.dispose();
+    _restoTax.dispose();
+    _vat.dispose();
     _time.dispose();
     _min.dispose();
     super.dispose();
@@ -236,6 +245,8 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
     final next = widget.settings.copyWith(
       commissionPercent: double.parse(_commission.text.replaceAll(',', '.').trim()),
       fidyahCommissionPercent: double.parse(_fidyah.text.replaceAll(',', '.').trim()),
+      restaurantTaxPercent: double.parse(_restoTax.text.replaceAll(',', '.').trim()),
+      adminVatPercent: double.parse(_vat.text.replaceAll(',', '.').trim()),
       payoutHour: int.parse(hm[0]),
       payoutMinute: int.parse(hm[1]),
       requireCompleted: _requireCompleted,
@@ -297,6 +308,33 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
                   child: ShTextField(
                     label: 'Komisi Fidyah (%)',
                     controller: _fidyah,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: digits,
+                    validator: _percent,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ShTextField(
+                    label: 'Pajak Restoran (%)',
+                    controller: _restoTax,
+                    helper: '0 = tidak dipungut',
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: digits,
+                    validator: _percent,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ShTextField(
+                    label: 'PPN Biaya Admin (%)',
+                    controller: _vat,
+                    helper: '0 = tidak dipungut',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: digits,
                     validator: _percent,

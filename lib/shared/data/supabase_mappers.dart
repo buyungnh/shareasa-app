@@ -232,6 +232,8 @@ abstract final class DbMap {
       paymentRejectionReason: _s(r['alasan_tolak_bayar']),
       payoutId: _s(r['pencairan_id']),
       paidOutAt: r['dicairkan_at'] == null ? '' : _s(r['dicairkan_at']).split('T').first,
+      foodTax: _i(r['pajak_resto']),
+      adminTax: _i(r['pajak_ppn']),
       timeline: [
         for (final s in steps.whereType<Map>())
           TimelineStep(
@@ -559,6 +561,9 @@ abstract final class DbMap {
     return PayoutSettings(
       commissionPercent: _d(r['komisi_persen']),
       fidyahCommissionPercent: _d(r['komisi_fidyah_persen']),
+      // Kolom pajak belum ada di server → server belum memungut pajak, jadi aplikasi juga 0%.
+      restaurantTaxPercent: r.containsKey('pajak_resto_persen') ? _d(r['pajak_resto_persen']) : 0,
+      adminVatPercent: r.containsKey('ppn_admin_persen') ? _d(r['ppn_admin_persen']) : 0,
       payoutHour: (int.tryParse(jam.first) ?? 23).clamp(0, 23),
       payoutMinute: (int.tryParse(jam.length > 1 ? jam[1] : '59') ?? 59).clamp(0, 59),
       requireCompleted: _s(r['syarat_cair'], 'selesai') != 'lunas',
@@ -572,6 +577,8 @@ abstract final class DbMap {
   static Map<String, dynamic> payoutSettingsToDb(PayoutSettings s) => {
         'p_komisi_persen': s.commissionPercent,
         'p_komisi_fidyah_persen': s.fidyahCommissionPercent,
+        'p_pajak_resto_persen': s.restaurantTaxPercent,
+        'p_ppn_admin_persen': s.adminVatPercent,
         'p_jam_cair': s.timeLabel,
         'p_syarat_cair': s.requireCompleted ? 'selesai' : 'lunas',
         'p_minimum_cair': s.minPayout,
@@ -593,6 +600,8 @@ abstract final class DbMap {
       orderIds: codes is List ? [for (final c in codes) '$c'] : const [],
       commissionTotal: _i(r['total_komisi']),
       platformTotal: _i(r['total_platform']),
+      adminTaxTotal: _i(r['total_pajak_ppn']),
+      foodTaxTotal: _i(r['total_pajak_resto']),
       status: PayoutBatchStatus.fromDb(_s(r['status'])),
       transferredAt: transferredAt == null ? '' : formatDateTime(transferredAt.toLocal()),
       note: _s(r['catatan']),

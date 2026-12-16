@@ -52,6 +52,7 @@ void main() {
           '/donor/donation/$donation/status',
           '/donor/donation/$donation/track',
           '/donor/donation/$donation/proof',
+          '/donor/receipt?ids=$donation',
         ],
         ...shared,
       ],

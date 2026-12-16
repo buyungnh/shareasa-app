@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/widgets/payment_breakdown.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
@@ -75,6 +75,8 @@ class DonationStatusPage extends ConsumerWidget {
             onPreview: () => showPaymentProofPreview(context, d),
           ),
           const SizedBox(height: 16),
+          DonationReceiptCard(donation: d),
+          const SizedBox(height: 16),
           ShCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,21 +90,6 @@ class DonationStatusPage extends ConsumerWidget {
                 KvRow(label: 'Kurir', value: d.courier),
                 if (d.trackingNumber.isNotEmpty)
                   KvRow(label: 'No. Resi', value: d.trackingNumber, valueStyle: AppText.bodySm.w700.forest.num),
-                if (d.shippingFee > 0) KvRow(label: 'Ongkos Kirim', value: formatRupiah(d.shippingFee)),
-                if (d.serviceFee > 0) KvRow(label: 'Biaya Layanan Shareasa', value: formatRupiah(d.serviceFee)),
-                if (d.discountAmount > 0)
-                  KvRow(
-                    label: 'Diskon (${d.voucherCode})',
-                    value: '-${formatRupiah(d.discountAmount)}',
-                    valueStyle: AppText.bodySm.w700.success.num,
-                  ),
-                KvRow(
-                  label: 'Total Donasi',
-                  value: formatRupiah(d.totalAmount),
-                  valueStyle: AppText.bodySm.w700.forest.num,
-                ),
-                KvRow(label: 'Metode Pembayaran', value: d.paymentMethod),
-                KvRow(label: 'Status Pembayaran', value: d.paymentConfirmationStatus.label),
                 if (d.gatewayRef.isNotEmpty) KvRow(label: 'Ref. Pembayaran', value: d.gatewayRef),
                 KvRow(label: 'Jadwal', value: d.scheduledDate, last: true),
                 if (d.trackingNumber.isNotEmpty) ...[

@@ -27,6 +27,8 @@ class PayoutBatch {
     required this.orderIds,
     this.commissionTotal = 0,
     this.platformTotal = 0,
+    this.adminTaxTotal = 0,
+    this.foodTaxTotal = 0,
     this.status = PayoutBatchStatus.pendingTransfer,
     this.transferredAt = '',
     this.note = '',
@@ -48,6 +50,12 @@ class PayoutBatch {
 
   /// Total pendapatan bersih Shareasa dari pesanan dalam batch ini.
   final int platformTotal;
+
+  /// PPN biaya admin yang ditahan Shareasa untuk disetor.
+  final int adminTaxTotal;
+
+  /// Pajak restoran yang ikut ditransfer ke vendor (vendor yang menyetor).
+  final int foodTaxTotal;
   final PayoutBatchStatus status;
   final String transferredAt;
   final String note;
@@ -64,6 +72,8 @@ class PayoutBatch {
         orderIds: orderIds,
         commissionTotal: commissionTotal,
         platformTotal: platformTotal,
+        adminTaxTotal: adminTaxTotal,
+        foodTaxTotal: foodTaxTotal,
         status: status ?? this.status,
         transferredAt: transferredAt ?? this.transferredAt,
         note: note ?? this.note,

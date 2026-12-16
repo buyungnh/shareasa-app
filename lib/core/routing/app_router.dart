@@ -33,6 +33,7 @@ import '../../features/donor/pages/donation_tracking_page.dart';
 import '../../features/donor/pages/donor_discover_page.dart';
 import '../../features/donor/pages/donor_food_detail_page.dart';
 import '../../features/donor/pages/donor_history_page.dart';
+import '../../features/donor/pages/purchase_receipt_page.dart';
 import '../../features/donor/pages/donor_home_page.dart';
 import '../../features/donor/pages/wishlist_page.dart';
 import '../../features/fidyah/pages/fidyah_pages.dart';
@@ -142,6 +143,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/donor/donation/:id/status', (s) => DonationStatusPage(donationId: s.pathParameters['id']!)),
       _page('/donor/donation/:id/track', (s) => DonationTrackingPage(donationId: s.pathParameters['id']!)),
       _page('/donor/donation/:id/proof', (s) => DonationProofPage(donationId: s.pathParameters['id']!)),
+      _page(
+        '/donor/receipt',
+        (s) => PurchaseReceiptPage(
+          orderIds: (s.uri.queryParameters['ids'] ?? '').split(',').where((x) => x.isNotEmpty).toList(),
+        ),
+      ),
       // ---- UMKM
       _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
       _page('/umkm/history', (_) => const UmkmHistoryPage()),

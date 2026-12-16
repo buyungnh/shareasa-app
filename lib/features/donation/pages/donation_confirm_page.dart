@@ -60,7 +60,9 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     final subtotal = isDirect ? 0 : (food?.pricePerPortion ?? 0) * d.portions;
     final voucher = d.voucherCode.isEmpty ? null : data.voucherByCode(d.voucherCode);
     final discount = isDirect ? 0 : (voucher?.calculateDiscount(subtotal, d.shippingFee) ?? d.discountAmount);
-    final total = isDirect ? 0 : (subtotal - discount + d.shippingFee + d.serviceFee).clamp(0, 999999999);
+    final total = isDirect
+        ? 0
+        : data.chargesFor(food: subtotal, shipping: d.shippingFee, adminFee: d.serviceFee, discount: discount).total;
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '');
 
     return Scaffold(

@@ -363,6 +363,46 @@ class AppData {
   // ---------------------------------------------------------------- dompet & pencairan
   RevenueSplit splitOf(Donation d) => Payout.split(d, payoutSettings);
 
+  /// Tagihan satu pesanan menurut aturan pajak yang berlaku (satu-satunya rumus total).
+  OrderCharges chargesFor({
+    required int food,
+    int shipping = 0,
+    int adminFee = 0,
+    int discount = 0,
+    bool fidyah = false,
+  }) =>
+      OrderCharges.compute(
+        food: food,
+        shipping: shipping,
+        adminFee: adminFee,
+        discount: discount,
+        settings: payoutSettings,
+        fidyah: fidyah,
+      );
+
+  /// Tagihan per item keranjang — urutan sama persis dengan pesanan yang dibuat
+  /// [AppStore.checkoutCart]. Ongkir, biaya admin & PPN-nya ada di item pertama tiap toko;
+  /// diskon voucher dialokasikan berurutan.
+  List<OrderCharges> cartCharges(List<ShipmentGroup> groups, {int discount = 0}) {
+    final lines = <OrderCharges>[];
+    for (final g in groups) {
+      var first = true;
+      for (final item in g.items) {
+        final food = foodById(item.productId);
+        if (food == null) continue;
+        lines.add(
+          chargesFor(
+            food: food.pricePerPortion * item.portions,
+            shipping: first ? g.shippingFee : 0,
+            adminFee: first ? g.serviceFee : 0,
+          ),
+        );
+        first = false;
+      }
+    }
+    return OrderCharges.allocateDiscount(lines, discount);
+  }
+
   /// Pesanan yang akan ikut dicairkan pada jadwal berikutnya.
   List<Donation> payoutEligible({String? umkmId}) => donations
       .where((d) => (umkmId == null || d.umkmId == umkmId) && Payout.isEligible(d, payoutSettings))
@@ -660,6 +700,8 @@ class AppStore extends Notifier<AppData> {
           orderIds: [for (final d in entry.value) d.id],
           commissionTotal: splits.fold(0, (t, x) => t + x.commission),
           platformTotal: splits.fold(0, (t, x) => t + x.platformShare),
+          adminTaxTotal: splits.fold(0, (t, x) => t + x.adminTax),
+          foodTaxTotal: splits.fold(0, (t, x) => t + x.foodTax),
         ),
       );
     }
@@ -813,7 +855,9 @@ class AppStore extends Notifier<AppData> {
 
   // ---------------------------------------------------------------- Donasi (DON-07)
   /// Membuat donasi dari draf dengan metode QRIS dan verifikasi bukti bayar oleh Admin.
-  Donation confirmDonation() {
+  /// [discountOverride]: diskon yang sudah dialokasikan oleh checkout keranjang
+  /// (agar yang ditagih sama persis dengan yang ditampilkan).
+  Donation confirmDonation({int? discountOverride}) {
     final d = state.donationDraft;
     final isDirect = d.mode == DonationMode.directFood;
     final food = isDirect ? null : state.foodById(d.foodId);
@@ -826,8 +870,16 @@ class AppStore extends Notifier<AppData> {
     final shipping = isDirect ? 0 : d.shippingFee;
     final serviceFee = isDirect ? 0 : d.serviceFee;
     final voucher = isDirect ? null : state.voucherByCode(d.voucherCode);
-    final discount = voucher?.calculateDiscount(subtotal, shipping) ?? d.discountAmount;
-    final total = isDirect ? 0 : max(0, subtotal - discount + shipping + serviceFee);
+    final charges = isDirect
+        ? const OrderCharges(food: 0)
+        : state.chargesFor(
+            food: subtotal,
+            shipping: shipping,
+            adminFee: serviceFee,
+            discount: discountOverride ?? voucher?.calculateDiscount(subtotal, shipping) ?? d.discountAmount,
+          );
+    final discount = charges.discount;
+    final total = charges.total;
     final umkmName = isDirect ? 'Posko Shareasa ${AppData.cityLabel(donor.city)}'.trim() : (umkm?.name ?? '-');
     final foodName = isDirect ? d.customFoodName : (food?.name ?? '-');
     final target = SurabayaDirectory.recipientById(d.targetRecipientId);
@@ -866,6 +918,8 @@ class AppStore extends Notifier<AppData> {
       shippingFee: shipping,
       serviceFee: serviceFee,
       distanceKm: d.distanceKm,
+      foodTax: charges.foodTax,
+      adminTax: charges.adminTax,
       trackingNumber: resi,
       deliveryAddress: d.deliveryAddress.isNotEmpty ? d.deliveryAddress : (target?.name ?? donor.address),
       voucherCode: voucher?.code ?? d.voucherCode,
@@ -1907,14 +1961,20 @@ class AppStore extends Notifier<AppData> {
     final shippingAll = groups.fold<int>(0, (s, g) => s + g.shippingFee);
     final voucher = state.voucherByCode(voucherCode);
     final totalDiscount = voucher?.calculateDiscount(subtotalAll, shippingAll) ?? 0;
+    // Diskon dialokasikan berurutan ke pesanan (sama persis dengan rincian di keranjang).
+    final lines = state.cartCharges(groups, discount: totalDiscount);
+    var lineIndex = 0;
+    var voucherUsed = false;
 
-    var firstOverall = true;
     for (final g in groups) {
       var firstInGroup = true;
       for (final item in g.items) {
         final food = state.foodById(item.productId);
         if (food == null) continue;
-        final isFirst = firstOverall;
+        final lineDiscount = lines[lineIndex++].discount;
+        // Kode voucher dicatat sekali (kuota terpakai satu kali per checkout).
+        final carriesVoucher = !voucherUsed && lineDiscount > 0;
+        if (carriesVoucher) voucherUsed = true;
         state = state.copyWith(
           donationDraft: state.donationDraft.copyWith(
             mode: DonationMode.umkmSponsor,
@@ -1926,8 +1986,8 @@ class AppStore extends Notifier<AppData> {
             shippingFee: firstInGroup ? g.shippingFee : 0,
             serviceFee: firstInGroup ? g.serviceFee : 0,
             distanceKm: g.quote?.distanceKm,
-            voucherCode: isFirst ? (voucher?.code ?? '') : '',
-            discountAmount: isFirst ? totalDiscount : 0,
+            voucherCode: carriesVoucher ? (voucher?.code ?? '') : '',
+            discountAmount: lineDiscount,
             paymentMethod: 'QRIS',
             scheduledDate: scheduledDate,
             targetRecipientId: targetRecipientId,
@@ -1936,8 +1996,7 @@ class AppStore extends Notifier<AppData> {
             paymentNote: paymentNote,
           ),
         );
-        created.add(confirmDonation());
-        firstOverall = false;
+        created.add(confirmDonation(discountOverride: lineDiscount));
         firstInGroup = false;
       }
     }
