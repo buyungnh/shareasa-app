@@ -126,4 +126,26 @@ void main() {
     expect(p.umkmId, 'toko-1');
     expect(p.halalCertified, isTrue);
   });
+
+  test('Update profil UMKM menyinkronkan foto profil ke data toko (POV donatur)', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final store = container.read(appStoreProvider.notifier);
+    final myUmkmId = container.read(appStoreProvider).myUmkmId;
+
+    const remoteUrl = 'https://obthnjnaaftzzrsywtqk.supabase.co/storage/v1/object/public/profile-pictures/u1/a.png';
+    store.updateProfile(
+      AppRole.umkm,
+      (p) => p.copyWith(avatarUrl: remoteUrl),
+      sync: false,
+    );
+    expect(container.read(appStoreProvider).umkmById(myUmkmId)!.image, remoteUrl);
+
+    store.updateProfile(
+      AppRole.umkm,
+      (p) => p.copyWith(clearAvatar: true),
+      sync: false,
+    );
+    expect(container.read(appStoreProvider).umkmById(myUmkmId)!.image, startsWith('assets/'));
+  });
 }

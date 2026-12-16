@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/services/providers.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/state/app_store.dart';
@@ -50,17 +49,6 @@ class _AdminLoginPageState extends ConsumerState<AdminLoginPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<void> _demoAdmin() async {
-    final service = ref.read(authServiceProvider);
-    if (service.currentSession != null) {
-      await service.signOut();
-    }
-    if (!mounted) return;
-    ref.read(authControllerProvider.notifier).loginDemoAdmin();
-    showShToast(context, 'Masuk sebagai Demo Admin (Offline)', ToastType.success);
-    context.go('/admin/dashboard');
   }
 
   @override
@@ -209,15 +197,6 @@ class _AdminLoginPageState extends ConsumerState<AdminLoginPage> {
                           block: true,
                           loading: _loading,
                           onPressed: _submit,
-                        ),
-                        const SizedBox(height: 14),
-                        ShButton(
-                          label: 'Masuk Demo Admin (Offline)',
-                          icon: Icons.preview_outlined,
-                          variant: ShButtonVariant.glass,
-                          small: true,
-                          block: true,
-                          onPressed: _demoAdmin,
                         ),
                         const SizedBox(height: 20),
                         Center(

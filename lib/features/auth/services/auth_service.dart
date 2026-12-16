@@ -234,6 +234,9 @@ class AuthService {
     );
     final url = storage.getPublicUrl(path);
     await _client.from('profiles').update({'avatar_url': url, 'avatar_path': path}).eq('id', uid);
+    try {
+      await _client.from('umkm').update({'foto_url': url}).eq('owner_id', uid);
+    } catch (_) {}
 
     if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
       try {
@@ -252,6 +255,9 @@ class AuthService {
       oldPath = row?['avatar_path'] as String?;
     } catch (_) {}
     await _client.from('profiles').update({'avatar_url': null, 'avatar_path': null}).eq('id', uid);
+    try {
+      await _client.from('umkm').update({'foto_url': null}).eq('owner_id', uid);
+    } catch (_) {}
     if (oldPath != null && oldPath.isNotEmpty) {
       try {
         await _client.storage.from(profilePicturesBucket).remove([oldPath]);

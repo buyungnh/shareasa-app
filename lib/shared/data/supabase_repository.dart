@@ -302,11 +302,21 @@ class SupabaseRepository {
     final coords = (p.storeLat != null && p.storeLng != null)
         ? (lat: p.storeLat!, lng: p.storeLng!)
         : SurabayaDirectory.coordsForCity(p.city);
-    final existing = await _c.from('umkm').select('id, lat, lng').eq('owner_id', _uid).maybeSingle();
+    final avatarUrl = (p.avatarUrl != null && p.avatarUrl!.startsWith('http')) ? p.avatarUrl : null;
+    final existing = await _c.from('umkm').select('id, lat, lng, foto_url').eq('owner_id', _uid).maybeSingle();
     if (existing != null) {
+      final patch = <String, dynamic>{};
       if ((existing['lat'] == null || existing['lng'] == null) && coords != null) {
+        patch['lat'] = coords.lat;
+        patch['lng'] = coords.lng;
+      }
+      final existingFoto = existing['foto_url'] as String?;
+      if ((existingFoto == null || existingFoto.isEmpty) && avatarUrl != null) {
+        patch['foto_url'] = avatarUrl;
+      }
+      if (patch.isNotEmpty) {
         try {
-          await _c.from('umkm').update({'lat': coords.lat, 'lng': coords.lng}).eq('id', existing['id'] as String);
+          await _c.from('umkm').update(patch).eq('id', existing['id'] as String);
         } catch (_) {}
       }
       return existing['id'] as String;
@@ -322,6 +332,7 @@ class SupabaseRepository {
       'no_hp': p.phone,
       'deskripsi': p.bio,
       'halal': p.halalCertified,
+      'foto_url': ?avatarUrl,
       'lat': ?coords?.lat,
       'lng': ?coords?.lng,
     };
@@ -518,6 +529,18 @@ class SupabaseRepository {
   Future<void> upsertProduct(FoodProduct p) async {
     final url = await _uploadIfLocal(p.image, bucket: 'product-images', name: p.id);
     final row = DbMap.productToDb(p)..['foto_url'] = url;
+    final sanitizedGallery = <String>{
+      for (final g in p.galleryImages)
+        if (g == p.image && url != null)
+          url
+        else if (g.startsWith('http') || g.startsWith('assets/'))
+          g,
+    }.toList();
+    if (url != null) {
+      row['galeri_url'] = sanitizedGallery.isEmpty ? [url] : sanitizedGallery;
+    } else {
+      row['galeri_url'] = const <String>[];
+    }
     try {
       await _c.from('products').upsert(row);
     } on PostgrestException catch (e) {
@@ -674,18 +697,24 @@ class SupabaseRepository {
       .neq('pengirim_id', _uid);
 
   // ---------------------------------------------------------------- storage
-  /// Unggah foto lokal (dari kamera/galeri) ke `<bucket>/<uid>/<name>.jpg`;
+  /// Unggah foto lokal (dari kamera/galeri) ke `<bucket>/<uid>/<name>.<ext>`;
   /// aset bawaan atau URL dibiarkan apa adanya.
   Future<String?> _uploadIfLocal(String source, {required String bucket, required String name}) async {
     if (source.startsWith('http')) return source;
     if (source.startsWith('assets/') || source.isEmpty) return null;
-    final path = '$_uid/$name-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final lower = source.toLowerCase();
+    final (ext, mime) = lower.endsWith('.png')
+        ? ('png', 'image/png')
+        : lower.endsWith('.webp')
+            ? ('webp', 'image/webp')
+            : ('jpg', 'image/jpeg');
+    final path = '$_uid/$name-${DateTime.now().millisecondsSinceEpoch}.$ext';
     // XFile membaca file lokal (Android) maupun URL blob (web) dengan cara yang sama.
     final bytes = await XFile(source).readAsBytes();
     await _c.storage.from(bucket).uploadBinary(
           path,
           bytes,
-          fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+          fileOptions: FileOptions(upsert: true, contentType: mime),
         );
     return _c.storage.from(bucket).getPublicUrl(path);
   }

@@ -203,7 +203,7 @@ class AuthController extends Notifier<AuthState> {
     }
     final service = ref.read(authServiceProvider);
     if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+      throw const AuthFailure('Server belum tersedia. Periksa koneksi internet Anda lalu coba lagi.');
     }
     try {
       final profile = await service.signIn(email, password);
@@ -232,7 +232,7 @@ class AuthController extends Notifier<AuthState> {
       return;
     }
     if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan Mode Demo Admin.');
+      throw const AuthFailure('Server belum tersedia. Periksa koneksi internet Anda lalu coba lagi.');
     }
     try {
       if (service.currentSession != null) {
@@ -292,7 +292,7 @@ class AuthController extends Notifier<AuthState> {
     }
     final service = ref.read(authServiceProvider);
     if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+      throw const AuthFailure('Server belum tersedia. Periksa koneksi internet Anda lalu coba lagi.');
     }
     try {
       // `null` = fungsi cek belum diterapkan; email lama tetap ditolak setelah kode cocok.
@@ -331,7 +331,7 @@ class AuthController extends Notifier<AuthState> {
     if (form == null) throw const AuthFailure('Data pendaftaran tidak ditemukan. Isi form lagi.');
     final service = ref.read(authServiceProvider);
     if (!service.isAvailable) {
-      throw const AuthFailure('Server belum tersedia. Gunakan tombol Masuk Cepat Demo.');
+      throw const AuthFailure('Server belum tersedia. Periksa koneksi internet Anda lalu coba lagi.');
     }
     final RemoteProfile remote;
     try {

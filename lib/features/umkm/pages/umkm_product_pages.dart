@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/validators.dart';
@@ -117,8 +118,12 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
   late final TextEditingController _name, _price, _stock, _weight, _cook, _expiry, _pickup, _desc;
   late String _category, _dietary, _image;
   bool _missing = false;
+  bool _pickingPhoto = false;
 
   bool get _isEdit => widget.productId != null;
+  bool get _isCustomPhoto => _image.isNotEmpty && !CatalogOptions.foodImages.containsKey(_image);
+  String get _selectedIllustration =>
+      CatalogOptions.foodImages.containsKey(_image) ? _image : CatalogOptions.foodImages.keys.first;
 
   @override
   void initState() {
@@ -157,6 +162,28 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _pickingPhoto = true);
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 82,
+      );
+      if (file != null && mounted) {
+        setState(() => _image = file.path);
+        showShToast(context, 'Foto produk dipilih. Simpan produk untuk mengunggah.', ToastType.success);
+      }
+    } catch (_) {
+      if (mounted) {
+        showShToast(context, 'Tidak dapat membuka kamera/galeri.', ToastType.error);
+      }
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
+  }
+
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     final store = ref.read(appStoreProvider.notifier);
@@ -171,6 +198,7 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
           expiryTime: _expiry.text.trim(),
           pickupWindow: _pickup.text.trim(),
           image: _image,
+          galleryImages: _image == p.image ? null : (_isCustomPhoto ? [_image] : const []),
           description: _desc.text.trim(),
         );
     if (_isEdit) {
@@ -329,15 +357,77 @@ class _UmkmProductFormPageState extends ConsumerState<UmkmProductFormPage> {
               validator: Validators.required(),
             ),
             gap,
-            ShDropdown<String>(
-              label: 'Ilustrasi Menu',
-              value: _image,
-              items: CatalogOptions.foodImages.keys.toList(),
-              itemLabel: (k) => CatalogOptions.foodImages[k]!,
-              onChanged: (v) => setState(() => _image = v),
+            ShCard(
+              soft: true,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Foto Produk', style: AppText.bodySm.w700),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Unggah foto asli makanan dari galeri/kamera, atau pilih ilustrasi bawaan.',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 160,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        FoodImage(_image, height: 160, radius: AppRadius.md, fit: BoxFit.cover),
+                        if (_isCustomPhoto)
+                          const Positioned(
+                            top: 8,
+                            left: 8,
+                            child: StatusBadge('Foto Produk', tone: BadgeTone.white),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ShButton(
+                        label: _isCustomPhoto ? 'Ganti dari Galeri' : 'Pilih dari Galeri',
+                        icon: Icons.photo_library_outlined,
+                        variant: ShButtonVariant.outline,
+                        small: true,
+                        loading: _pickingPhoto,
+                        onPressed: () => _pickPhoto(ImageSource.gallery),
+                      ),
+                      ShButton(
+                        label: 'Kamera',
+                        icon: Icons.photo_camera_outlined,
+                        variant: ShButtonVariant.outline,
+                        small: true,
+                        loading: _pickingPhoto,
+                        onPressed: () => _pickPhoto(ImageSource.camera),
+                      ),
+                      if (_isCustomPhoto)
+                        ShButton(
+                          label: 'Hapus Foto',
+                          icon: Icons.delete_outline_rounded,
+                          variant: ShButtonVariant.ghost,
+                          small: true,
+                          onPressed: () => setState(() => _image = CatalogOptions.foodImages.keys.first),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ShDropdown<String>(
+                    label: 'Atau Pilih Ilustrasi Bawaan',
+                    value: _selectedIllustration,
+                    items: CatalogOptions.foodImages.keys.toList(),
+                    itemLabel: (k) => CatalogOptions.foodImages[k]!,
+                    onChanged: (v) => setState(() => _image = v),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            FoodImage(_image, height: 120, radius: AppRadius.md, fit: BoxFit.cover),
             gap,
             ShTextField(
               label: 'Deskripsi Komposisi',

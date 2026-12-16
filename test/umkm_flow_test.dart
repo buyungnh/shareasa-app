@@ -104,4 +104,34 @@ void main() {
     expect(data.notifications.first.title, 'Bukti Penyerahan Donasi Diunggah!');
     expect(data.chatByTx('DON-2026-084')!.unreadForDonor, 2);
   });
+
+  testWidgets('UMKM: form tambah & edit produk menampilkan opsi unggah foto dan aman untuk URL foto', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    await goTo(tester, c, '/umkm/products/add');
+    expect(find.text('Foto Produk'), findsOneWidget);
+    expect(find.text('Pilih dari Galeri'), findsOneWidget);
+    expect(find.text('Kamera'), findsOneWidget);
+
+    final store = c.read(appStoreProvider.notifier);
+    final created = store.addProduct(
+      const FoodProduct(
+        id: '',
+        umkmId: '',
+        name: 'Ayam Bakar Foto URL',
+        pricePerPortion: 18000,
+        stockAvailable: 12,
+        cookingTime: '09.00 WIB',
+        expiryTime: '17.00 WIB',
+        pickupWindow: '11.00 - 16.00 WIB',
+        image: 'https://example.com/produk-ayam.jpg',
+        description: 'Ayam bakar bumbu kecap manis dan sambal.',
+      ),
+    );
+    await settle(tester);
+
+    await goTo(tester, c, '/umkm/products/${created.id}/edit');
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ganti dari Galeri'), findsOneWidget);
+    expect(find.text('Hapus Foto'), findsOneWidget);
+  });
 }

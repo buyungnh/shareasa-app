@@ -55,7 +55,7 @@ abstract final class DbMap {
     return t == null ? '-' : formatDateTime(t.toLocal());
   }
 
-  static String _defaultFoodImage(String category) => switch (category) {
+  static String defaultFoodImage(String category) => switch (category) {
         'Sayur & Lauk' || 'Pecel & Rawon' || 'Warung Prasmanan' => 'assets/images/food/food_sayur_lodeh.svg',
         'Roti & Kue' || 'Roti dan Kue' => 'assets/images/food/food_roti_kue.svg',
         'Sarapan' || 'Mie & Bakso' || 'Mie Ayam' || 'Bakso & Mie Ayam' => 'assets/images/food/food_bubur_ayam.svg',
@@ -83,7 +83,7 @@ abstract final class DbMap {
       lat: (r['lat'] as num?)?.toDouble(),
       lng: (r['lng'] as num?)?.toDouble(),
       description: _s(r['deskripsi']),
-      image: _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']),
+      image: _s(r['foto_url']).isEmpty ? defaultFoodImage(category) : _s(r['foto_url']),
       isOnline: r['is_online'] == true,
       lastActiveAt: DateTime.tryParse(_s(r['terakhir_aktif']))?.toLocal(),
       ownerId: r['owner_id'] as String?,
@@ -103,7 +103,7 @@ abstract final class DbMap {
   // ------------------------------------------------------------ produk
   static FoodProduct product(Map<String, dynamic> r) {
     final category = _s(r['kategori'], 'Nasi Box');
-    final primaryImg = _s(r['foto_url']).isEmpty ? _defaultFoodImage(category) : _s(r['foto_url']);
+    final primaryImg = _s(r['foto_url']).isEmpty ? defaultFoodImage(category) : _s(r['foto_url']);
     final gallery = _strList(r['galeri_url']);
     return FoodProduct(
       id: _s(r['id']),

@@ -1,9 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/core/routing/app_router.dart';
-import 'package:shareasa_app/core/routing/role_shell.dart';
-import 'package:shareasa_app/features/auth/state/auth_controller.dart';
-import 'package:shareasa_app/shared/models/models.dart';
 
 import 'helpers.dart';
 
@@ -43,21 +39,17 @@ void main() {
     expect(find.text('Wajib diisi.'), findsNWidgets(2));
   });
 
-  testWidgets('Login demo membuka dasbor sesuai peran', (tester) async {
-    for (final (label, role) in [
-      ('Donatur', AppRole.donor),
-      ('UMKM', AppRole.umkm),
-      ('Penerima', AppRole.beneficiary),
-    ]) {
-      final container = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
-      await tapText(tester, 'Sudah punya akun? Masuk');
-      await tapText(tester, label);
-      final auth = container.read(authControllerProvider);
-      expect(auth.isLoggedIn, isTrue);
-      expect(auth.role, role);
-      expect(find.byType(ShBottomNav), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    }
+  testWidgets('Halaman Masuk & Portal Admin tidak menampilkan tombol demo maupun link portal admin',
+      (tester) async {
+    final container = await pumpShareasa(tester, prefs: {'shareasa_onboarding_seen': true});
+    await tapText(tester, 'Sudah punya akun? Masuk');
+    expect(find.text('Selamat Datang'), findsOneWidget);
+    expect(find.text('Masuk Cepat Demo (Pilih Peran)'), findsNothing);
+    expect(find.text('Portal Khusus Administrator →'), findsNothing);
+
+    await goTo(tester, container, '/admin/login');
+    expect(find.text('Portal Admin Shareasa'), findsOneWidget);
+    expect(find.text('Masuk Demo Admin (Offline)'), findsNothing);
   });
 
   testWidgets('Form daftar: validasi & isian menyesuaikan peran', (tester) async {

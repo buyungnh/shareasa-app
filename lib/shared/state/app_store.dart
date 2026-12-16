@@ -590,6 +590,9 @@ class AppStore extends Notifier<AppData> {
               phone: updated.phone,
               halal: updated.halalCertified,
               description: updated.bio,
+              image: (updated.avatarUrl != null && updated.avatarUrl!.trim().isNotEmpty)
+                  ? updated.avatarUrl!.trim()
+                  : (u.image.startsWith('assets/') ? u.image : DbMap.defaultFoodImage(updated.category)),
               lat: updated.storeLat,
               lng: updated.storeLng,
             )
@@ -1074,6 +1077,7 @@ class AppStore extends Notifier<AppData> {
       pickupWindow: draft.pickupWindow,
       description: draft.description,
       image: draft.image,
+      galleryImages: draft.galleryImages,
       weightGrams: draft.weightGrams,
     );
     state = state.copyWith(products: [product, ...state.products]);
@@ -1084,7 +1088,11 @@ class AppStore extends Notifier<AppData> {
   void updateProduct(String id, FoodProduct Function(FoodProduct p) change, {bool sync = true}) {
     state = state.copyWith(products: [for (final p in state.products) p.id == id ? change(p) : p]);
     final updated = state.foodById(id);
-    if (sync && updated != null) _sync('Produk', (r) => r.upsertProduct(updated), refresh: false);
+    if (sync && updated != null) {
+      final hasLocalPhoto =
+          updated.image.isNotEmpty && !updated.image.startsWith('http') && !updated.image.startsWith('assets/');
+      _sync('Produk', (r) => r.upsertProduct(updated), refresh: hasLocalPhoto);
+    }
   }
 
   void deleteProduct(String id) {
