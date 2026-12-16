@@ -30,6 +30,8 @@ class RemoteSnapshot {
     this.payoutSettings,
     this.payoutBatches = const [],
     this.bankAccounts = const {},
+    this.ratings = const [],
+    this.reports = const [],
   });
 
   final List<Umkm> umkms;
@@ -58,6 +60,10 @@ class RemoteSnapshot {
   final PayoutSettings? payoutSettings;
   final List<PayoutBatch> payoutBatches;
   final Map<String, VendorBankAccount> bankAccounts;
+
+  /// Rating dua arah & laporan (tabel boleh belum dipasang → kosong).
+  final List<TransactionRating> ratings;
+  final List<UserReport> reports;
 }
 
 /// Semua akses data Supabase (selain Auth). UI tidak memanggil kelas ini langsung —
@@ -227,7 +233,20 @@ class SupabaseRepository {
       bankAccounts = {for (final r in wRows) '${r['umkm_id']}': DbMap.bankAccount(r)};
     } catch (_) {}
 
+    List<TransactionRating> ratings = const [];
+    List<UserReport> reports = const [];
+    try {
+      final rRows = await _c.from('penilaian_transaksi').select().order('updated_at', ascending: false).limit(300);
+      ratings = [for (final r in rRows) DbMap.rating(r)];
+    } catch (_) {}
+    try {
+      final lRows = await _c.from('laporan_pengguna').select().order('created_at', ascending: false).limit(200);
+      reports = [for (final r in lRows) DbMap.report(r)];
+    } catch (_) {}
+
     return RemoteSnapshot(
+      ratings: ratings,
+      reports: reports,
       payoutSettings: payoutSettings,
       payoutBatches: payoutBatches,
       bankAccounts: bankAccounts,
@@ -596,6 +615,42 @@ class SupabaseRepository {
         'p_order': _orderIds[code],
         'p_rating': rating,
         'p_ulasan': review,
+      });
+
+  /// Rating dua arah setelah transaksi selesai (`beri_penilaian`). Bila fungsi belum
+  /// dipasang di server, rating Donatur → UMKM tetap disimpan lewat `rate_order` lama.
+  Future<void> giveRating(String code, AppRole from, AppRole to, int stars, String review, List<String> tags) async {
+    try {
+      await _c.rpc('beri_penilaian', params: {
+        'p_kode': code,
+        'p_peran_pemberi': from.dbValue,
+        'p_peran_dinilai': to.dbValue,
+        'p_bintang': stars,
+        'p_ulasan': review,
+        'p_tag': tags,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202' || from != AppRole.donor || to != AppRole.umkm) rethrow;
+      await rateOrder(code, stars, review);
+    }
+  }
+
+  /// Kirim laporan pengguna ke Admin (`kirim_laporan`).
+  Future<void> submitReport(UserReport r) => _c.rpc('kirim_laporan', params: {
+        'p_kode': r.id,
+        'p_kode_transaksi': r.txId,
+        'p_peran_pelapor': r.reporterRole.dbValue,
+        'p_peran_terlapor': r.reportedRole.dbValue,
+        'p_kategori': r.category,
+        'p_deskripsi': r.description,
+      });
+
+  /// Admin menindaklanjuti laporan (`admin_tindak_laporan`).
+  Future<void> adminUpdateReport(UserReport r, ReportStatus status, String note) =>
+      _c.rpc('admin_tindak_laporan', params: {
+        'p_kode': r.id,
+        'p_status': status.db,
+        'p_catatan': note,
       });
 
   // ---------------------------------------------------------------- produk

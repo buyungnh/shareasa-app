@@ -241,10 +241,24 @@ class ProfilePage extends ConsumerWidget {
                         subtitle: 'Lembaga penerima & vendor UMKM terdekat',
                         onTap: () => context.push('/directory'),
                       ),
+                      if (isUmkm)
+                        MenuRow(
+                          icon: Icons.insights_rounded,
+                          title: 'Analitik Penjualan',
+                          subtitle: 'Terjual per hari, minggu, & bulan',
+                          onTap: () => context.push('/umkm/analytics'),
+                        ),
+                      MenuRow(
+                        icon: Icons.star_outline_rounded,
+                        title: 'Rating & Laporan Saya',
+                        subtitle: 'Ulasan yang Anda terima & status laporan',
+                        onTap: () => context.push('/feedback'),
+                      ),
                       MenuRow(
                         icon: Icons.help_outline_rounded,
                         title: 'Bantuan & FAQ',
-                        onTap: () => context.push('/help'),
+                        subtitle: 'FAQ ${roleNoun(role)}',
+                        onTap: () => context.push('/help?role=${role.path}'),
                       ),
                       MenuRow(
                         icon: Icons.assignment_return_outlined,

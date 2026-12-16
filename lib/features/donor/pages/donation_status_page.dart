@@ -10,6 +10,7 @@ import '../../../shared/widgets/payment_breakdown.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
+import '../../../shared/widgets/transaction_feedback.dart';
 import '../../directory/pages/directory_pages.dart';
 
 /// DON-08 — Status Donasi.
@@ -74,6 +75,11 @@ class DonationStatusPage extends ConsumerWidget {
             onUpload: () => showUploadPaymentProofSheet(context, ref, d),
             onPreview: () => showPaymentProofPreview(context, d),
           ),
+          if (d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed &&
+              d.status != DonationStatus.cancelled) ...[
+            const SizedBox(height: 12),
+            EscrowNotice(donation: d),
+          ],
           const SizedBox(height: 16),
           DonationReceiptCard(donation: d),
           const SizedBox(height: 16),
@@ -109,6 +115,8 @@ class DonationStatusPage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          TransactionFeedbackCard(txId: d.id),
           const SizedBox(height: 16),
           if (done)
             ShButton(

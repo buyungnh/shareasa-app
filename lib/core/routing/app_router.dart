@@ -8,6 +8,7 @@ import '../../features/admin/pages/admin_marketing_page.dart';
 import '../../features/admin/pages/admin_orders_page.dart';
 import '../../features/admin/pages/admin_payouts_page.dart';
 import '../../features/admin/pages/admin_products_page.dart';
+import '../../features/admin/pages/admin_reports_page.dart';
 import '../../features/admin/pages/admin_users_page.dart';
 import '../../features/admin/widgets/admin_shell.dart';
 import '../../features/auth/pages/forgot_password_page.dart';
@@ -41,8 +42,10 @@ import '../../features/fidyah/pages/fidyah_pages.dart';
 import '../../features/info/pages/info_pages.dart';
 import '../../features/notification/pages/notification_pages.dart';
 import '../../features/map/pages/umkm_map_page.dart';
+import '../../features/profile/pages/feedback_page.dart';
 import '../../features/profile/pages/profile_pages.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
+import '../../features/umkm/pages/umkm_analytics_page.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
 import '../../features/umkm/pages/umkm_wallet_page.dart';
 import '../../features/umkm/pages/umkm_product_pages.dart';
@@ -155,6 +158,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
       _page('/umkm/history', (_) => const UmkmHistoryPage()),
       _page('/umkm/wallet', (_) => const UmkmWalletPage()),
+      _page('/umkm/analytics', (_) => const UmkmAnalyticsPage()),
       // ---- Penerima
       _page('/beneficiary/search', (_) => const BeneficiarySearchPage()),
       _page('/beneficiary/filters', (_) => const BeneficiaryFiltersPage()),
@@ -174,6 +178,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/community', (_) => const CommunityPage()),
       _page('/return-policy', (_) => const ReturnPolicyPage()),
       _page('/notifications', (_) => const NotificationsPage()),
+      _page('/feedback', (_) => const FeedbackCenterPage()),
+      _page('/admin/reports', (_) => const AdminReportsPage()),
       _page('/notifications/:id', (s) => NotificationDetailPage(notificationId: s.pathParameters['id']!)),
       _page('/chat', (_) => const ChatInboxPage()),
       _page(
@@ -190,7 +196,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/directory/recipients/:id', (s) => RecipientDetailPage(recipientId: s.pathParameters['id']!)),
       _page('/directory/vendors/:id', (s) => VendorDetailPage(vendorId: s.pathParameters['id']!)),
       _page('/map', (s) => UmkmMapPage(focusUmkmId: s.uri.queryParameters['umkmId'])),
-      _page('/help', (_) => const HelpPage()),
+      _page('/help', (s) => HelpPage(initialRole: HelpPage.roleFromQuery(s.uri.queryParameters['role']))),
       _page('/about', (_) => const AboutPage()),
       _page('/terms', (_) => const TermsPage()),
       _page('/privacy', (_) => const PrivacyPage()),

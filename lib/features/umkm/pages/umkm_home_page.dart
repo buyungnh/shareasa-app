@@ -7,6 +7,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/state/in_app_alerts.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/nav_buttons.dart';
 import '../../../shared/widgets/online_badge.dart';
@@ -75,6 +76,8 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
                   const StoreOnlineSwitch(),
                   const SizedBox(height: 12),
                   _WalletShortcut(data: data, umkmId: myId),
+                  const SizedBox(height: 12),
+                  _OrderInbox(data: data),
                   const SizedBox(height: 16),
                   WeekStrip(
                     start: monday,
@@ -137,6 +140,15 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
                           label: 'Riwayat Donasi',
                           bg: AppColors.tileRose,
                           onTap: () => context.push('/umkm/history'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: QuickTile(
+                          icon: Icons.insights_rounded,
+                          label: 'Analitik',
+                          bg: AppColors.tileMint,
+                          onTap: () => context.push('/umkm/analytics'),
                         ),
                       ),
                     ],
@@ -312,6 +324,95 @@ class _WalletShortcut extends StatelessWidget {
             const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Kotak "Pesanan Masuk" di dasbor: notifikasi order baru yang belum dibaca.
+class _OrderInbox extends ConsumerWidget {
+  const _OrderInbox({required this.data});
+  final AppData data;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = data.notifications
+        .where((n) => n.role == AppRole.umkm && orderCategories.contains(n.category))
+        .toList();
+    final unread = orders.where((n) => !n.read).toList();
+    final shown = (unread.isNotEmpty ? unread : orders).take(3).toList();
+
+    return ShCard(
+      key: const ValueKey('umkm-order-inbox'),
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconBox(
+                icon: Icons.receipt_long_rounded,
+                bg: AppColors.tileAmber,
+                fg: AppColors.orange600,
+                size: 36,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Pesanan Masuk', style: AppText.label)),
+              if (unread.isNotEmpty)
+                StatusBadge('${unread.length} Baru', tone: BadgeTone.orange)
+              else
+                Text('Tidak ada yang baru', style: AppText.micro.muted),
+            ],
+          ),
+          if (shown.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Notifikasi pesanan baru dari donatur & penerima akan muncul di sini.', style: AppText.caption),
+          ] else
+            for (final n in shown) ...[
+              const Divider(height: 16),
+              InkWell(
+                onTap: () {
+                  ref.read(appStoreProvider.notifier).markNotificationRead(n.id);
+                  context.push(n.targetRoute ?? '/notifications/${n.id}');
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: n.read ? Colors.transparent : AppColors.orange500,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(n.title, style: AppText.bodySm.w700, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(n.preview, style: AppText.caption, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(n.time, style: AppText.micro.muted),
+                  ],
+                ),
+              ),
+            ],
+          if (orders.length > shown.length) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => context.push('/notifications'),
+                child: Text('Lihat semua notifikasi', style: AppText.caption.w700.forest),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

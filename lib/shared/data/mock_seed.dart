@@ -836,26 +836,101 @@ abstract final class MockSeed {
     ),
   ];
 
+  static const _d = {AppRole.donor};
+  static const _u = {AppRole.umkm};
+  static const _p = {AppRole.beneficiary};
+
   static const faqs = [
+    // ---- Umum
+    Faq(
+      'Apa itu Shareasa?',
+      'Shareasa menghubungkan Donatur, Mitra UMKM kuliner, dan Penerima manfaat. Donatur membeli paket makanan dari UMKM, UMKM memasak & menyalurkannya, dan Penerima menerima makanan layak secara gratis.',
+    ),
+    Faq(
+      'Bagaimana cara melaporkan pengguna yang bermasalah?',
+      'Buka detail transaksi terkait, lalu ketuk "Laporkan" pada pihak yang ingin dilaporkan. Pilih kategori masalah dan jelaskan kronologinya. Tim Admin akan meninjau laporan dan memberi kabar lewat notifikasi. Identitas pelapor tidak ditampilkan kepada pihak yang dilaporkan.',
+    ),
+    Faq(
+      'Bagaimana sistem rating di Shareasa?',
+      'Setelah transaksi selesai, setiap pihak bisa saling memberi rating 1–5 bintang beserta ulasan: Donatur ↔ UMKM, UMKM ↔ Penerima, dan Penerima ↔ Donatur. Rating membantu menjaga kepercayaan di Shareasa.',
+    ),
+    // ---- Donatur
     Faq(
       'Bagaimana cara berdonasi makanan di Shareasa?',
-      'Pilih peran Donatur, telusuri paket makanan dari mitra UMKM terverifikasi, tentukan jumlah porsi, lalu bayar via QRIS dan unggah screenshot bukti pembayaran untuk diverifikasi Admin. UMKM akan memasak dan menyalurkan paket tersebut kepada penerima manfaat.',
+      'Telusuri paket makanan dari mitra UMKM terverifikasi, tentukan jumlah porsi, lalu bayar via QRIS dan unggah screenshot bukti pembayaran untuk diverifikasi Admin. UMKM akan memasak dan menyalurkan paket tersebut kepada penerima manfaat.',
+      _d,
+    ),
+    Faq(
+      'Ke mana uang donasi saya masuk?',
+      'Semua pembayaran masuk ke rekening resmi Shareasa, bukan langsung ke UMKM. Dana ditahan (escrow) oleh Admin selama pesanan diproses, dan baru diteruskan ke dompet UMKM setelah makanan terbukti sampai ke penerima (ada foto bukti penyerahan).',
+      _d,
+    ),
+    Faq(
+      'Apa yang terjadi bila pesanan saya tidak disalurkan?',
+      'Karena dana masih ditahan Shareasa, UMKM tidak menerima uang sampai pesanan selesai. Ajukan komplain/retur atau laporkan UMKM dari halaman transaksi — Admin akan meninjau dan menindaklanjuti, termasuk penggantian bila terbukti.',
+      _d,
     ),
     Faq(
       'Bagaimana perhitungan Fidyah di Shareasa?',
       'Fidyah dihitung berdasarkan jumlah hari puasa yang ditinggalkan dikalikan biaya makan per hari yang Anda pilih (Rp 45.000 – Rp 75.000). Dana Fidyah disalurkan dalam bentuk paket makanan bergizi lewat mitra UMKM. Besaran tarif masih menunggu verifikasi tim Shareasa.',
-    ),
-    Faq(
-      'Siapa yang dapat menjadi mitra UMKM Shareasa?',
-      'Warung makan, katering, warteg, bakery, maupun usaha kuliner rumahan yang memiliki standar kebersihan baik serta komitmen menyediakan makanan halal dan layak konsumsi.',
-    ),
-    Faq(
-      'Bagaimana cara Penerima mengambil makanan yang disetujui?',
-      'Setelah permintaan disetujui UMKM, buka menu Status atau Informasi Pengambilan untuk melihat Kode Pengambilan / QR, lalu tunjukkan di lokasi UMKM pada jam operasional.',
+      _d,
     ),
     Faq(
       'Bagaimana alur pembayaran di aplikasi ini?',
       'Pembayaran donasi dan Fidyah dilakukan melalui QRIS resmi Shareasa. Setelah transfer, unggah screenshot bukti bayar agar Admin dapat memverifikasi transaksi menjadi Lunas.',
+      _d,
+    ),
+    Faq(
+      'Bagaimana saya tahu donasi sudah sampai?',
+      'Pantau status di menu Riwayat. Saat selesai, UMKM mengunggah foto bukti penyerahan yang bisa Anda buka di halaman Bukti Selesai dan peta Live Tracking.',
+      _d,
+    ),
+    // ---- UMKM
+    Faq(
+      'Siapa yang dapat menjadi mitra UMKM Shareasa?',
+      'Warung makan, katering, warteg, bakery, maupun usaha kuliner rumahan yang memiliki standar kebersihan baik serta komitmen menyediakan makanan halal dan layak konsumsi.',
+      _u,
+    ),
+    Faq(
+      'Kapan uang pesanan masuk ke dompet saya?',
+      'Pembayaran donatur ditahan Shareasa terlebih dulu. Setelah Anda menandai pesanan "Selesai Tersalurkan" dengan foto bukti penyerahan, bagian Anda ikut pencairan harian pukul 23:59 ke Dompet Saya, lalu Admin mentransfernya ke rekening Anda.',
+      _u,
+    ),
+    Faq(
+      'Bagaimana saya tahu ada pesanan baru?',
+      'Pesanan baru muncul sebagai notifikasi pop-up "PESANAN BARU", di kotak Pesanan Masuk pada dasbor, dan di menu Notifikasi. Pastikan status toko Online dan notifikasi aplikasi diizinkan.',
+      _u,
+    ),
+    Faq(
+      'Di mana saya melihat penjualan harian?',
+      'Buka Dasbor → Analitik Penjualan. Anda bisa melihat porsi terjual & pendapatan per hari, serta akumulasi per minggu dan per bulan.',
+      _u,
+    ),
+    Faq(
+      'Bagaimana cara mengunggah bukti penyerahan?',
+      'Buka Kelola Status Distribusi → "Unggah Bukti & Tandai Selesai". Foto bisa diambil langsung dari kamera atau dipilih dari galeri, maksimal beberapa foto sekaligus.',
+      _u,
+    ),
+    // ---- Penerima
+    Faq(
+      'Bagaimana cara Penerima mengambil makanan yang disetujui?',
+      'Setelah permintaan disetujui UMKM, buka menu Status atau Informasi Pengambilan untuk melihat Kode Pengambilan / QR, lalu tunjukkan di lokasi UMKM pada jam operasional.',
+      _p,
+    ),
+    Faq(
+      'Apakah saya harus membayar makanan?',
+      'Tidak. Makanan untuk penerima manfaat sepenuhnya gratis karena sudah dibayar oleh donatur. Jika ada pihak yang meminta bayaran, segera laporkan lewat tombol Laporkan.',
+      _p,
+    ),
+    Faq(
+      'Berapa porsi yang bisa saya minta?',
+      'Maksimal 3 porsi per permintaan agar bantuan merata. Anda bisa mengajukan lagi setelah permintaan sebelumnya selesai diambil.',
+      _p,
+    ),
+    Faq(
+      'Bagaimana jika makanan yang saya terima tidak layak?',
+      'Beri rating dan ulasan setelah pengambilan, lalu laporkan UMKM dengan kategori "Makanan basi / tidak layak" beserta penjelasannya. Admin akan menindaklanjuti.',
+      _p,
     ),
   ];
 
@@ -913,6 +988,64 @@ abstract final class MockSeed {
       minOrder: 0,
       quota: 1000,
       usedCount: 64,
+    ),
+  ];
+
+  /// Rating dua arah antar pihak transaksi (data contoh).
+  static const ratings = [
+    TransactionRating(
+      id: 'rat-seed-01',
+      txId: 'DON-2026-079',
+      fromRole: AppRole.umkm,
+      fromName: 'Dapur Berkah Cak Dedi',
+      toRole: AppRole.donor,
+      toName: 'Nadia Kusuma',
+      stars: 5,
+      review: 'Terima kasih Kak Nadia, pembayaran cepat dan instruksinya jelas.',
+      tags: ['Pembayaran lancar', 'Instruksi jelas'],
+      createdAt: '20 Nov 2026, 13:05 WIB',
+    ),
+    TransactionRating(
+      id: 'rat-seed-02',
+      txId: 'REQ-2026-198',
+      fromRole: AppRole.umkm,
+      fromName: 'Warteg Barokah Mas Agung',
+      toRole: AppRole.beneficiary,
+      toName: 'Bapak Hendra Wijaya',
+      stars: 5,
+      review: 'Datang tepat waktu sesuai slot.',
+      tags: ['Tepat waktu ambil', 'Sopan'],
+      createdAt: '26 Nov 2026, 12:15 WIB',
+    ),
+    TransactionRating(
+      id: 'rat-seed-03',
+      txId: 'REQ-2026-198',
+      fromRole: AppRole.beneficiary,
+      fromName: 'Bapak Hendra Wijaya',
+      toRole: AppRole.umkm,
+      toName: 'Warteg Barokah Mas Agung',
+      toId: 'umkm-03',
+      stars: 4,
+      review: 'Lauknya enak, hanya antre sedikit.',
+      tags: ['Makanan enak'],
+      createdAt: '26 Nov 2026, 12:40 WIB',
+    ),
+  ];
+
+  /// Laporan pengguna (data contoh untuk panel Admin).
+  static const reports = [
+    UserReport(
+      id: 'LAP-2026-104512',
+      txId: 'REQ-2026-198',
+      reporterRole: AppRole.beneficiary,
+      reporterName: 'Bapak Hendra Wijaya',
+      reportedRole: AppRole.umkm,
+      reportedName: 'Warteg Barokah Mas Agung',
+      reportedId: 'umkm-03',
+      category: 'Makanan tidak sesuai pesanan',
+      description: 'Porsi yang diterima 1 bungkus, padahal permintaan 2 porsi.',
+      status: ReportStatus.reviewing,
+      createdAt: '26 Nov 2026, 13:02 WIB',
     ),
   ];
 

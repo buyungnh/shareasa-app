@@ -13,6 +13,7 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/status.dart';
+import '../../../shared/widgets/transaction_feedback.dart';
 import 'beneficiary_catalog_pages.dart' show myRequests;
 
 const pickupSlots = ['Hari Ini, 11.30 – 13.00 WIB', 'Hari Ini, 13.00 – 15.00 WIB', 'Hari Ini, 15.30 – 17.30 WIB'];
@@ -455,6 +456,10 @@ class RequestStatusPage extends ConsumerWidget {
               block: true,
               onPressed: () => context.push('/chat/${r.id}?channel=donor_beneficiary'),
             ),
+          ],
+          if (r.status != RequestStatus.submitted) ...[
+            const SizedBox(height: 16),
+            TransactionFeedbackCard(txId: r.id, viewer: AppRole.beneficiary),
           ],
         ],
       ),

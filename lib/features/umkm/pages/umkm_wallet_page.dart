@@ -45,6 +45,11 @@ class UmkmWalletPage extends ConsumerWidget {
                   value: formatRupiah(data.walletUpcoming(umkmId)),
                   valueStyle: AppText.label.forest,
                 ),
+                KvRow(
+                  label: 'Ditahan Shareasa (pesanan belum selesai)',
+                  value: formatRupiah(data.escrowHeldAmount(umkmId: umkmId)),
+                  valueStyle: AppText.label.copyWith(color: AppColors.orange600),
+                ),
                 KvRow(label: 'Total Sudah Ditransfer', value: formatRupiah(data.walletTransferred(umkmId)), last: true),
               ],
             ),
@@ -99,9 +104,13 @@ class UmkmWalletPage extends ConsumerWidget {
             for (final d in upcoming) _OrderShareRow(donation: d, split: data.splitOf(d), settings: s),
           if (waiting.isNotEmpty) ...[
             const SizedBox(height: 20),
-            Text('Lunas, Menunggu Selesai Disalurkan (${waiting.length})', style: AppText.cardTitle),
+            Text('Dana Ditahan Shareasa (${waiting.length})', style: AppText.cardTitle),
             const SizedBox(height: 4),
-            Text('Cair setelah status pesanan "Selesai Tersalurkan".', style: AppText.caption),
+            Text(
+              'Donatur sudah membayar, dana aman di Shareasa. Cair ke dompet Anda setelah pesanan '
+              '"Selesai Tersalurkan" sampai ke penerima.',
+              style: AppText.caption,
+            ),
             const SizedBox(height: 8),
             for (final d in waiting) _OrderShareRow(donation: d, split: data.splitOf(d), settings: s),
           ],

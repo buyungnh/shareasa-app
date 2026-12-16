@@ -502,6 +502,38 @@ abstract final class DbMap {
         createdAt: _when(r['created_at']),
       );
 
+  /// Baris `penilaian_transaksi` → rating dua arah.
+  static TransactionRating rating(Map<String, dynamic> r) => TransactionRating(
+        id: _s(r['id']),
+        txId: _s(r['kode_transaksi']),
+        fromRole: AppRole.fromDb(_s(r['peran_pemberi'])),
+        fromName: _s(r['nama_pemberi'], 'Pengguna'),
+        toRole: AppRole.fromDb(_s(r['peran_dinilai'])),
+        toName: _s(r['nama_dinilai'], 'Pengguna'),
+        toId: _s(r['umkm_id']),
+        stars: _i(r['bintang']).clamp(1, 5),
+        review: _s(r['ulasan']),
+        tags: _strList(r['tag']),
+        createdAt: _when(r['updated_at'] ?? r['created_at']),
+      );
+
+  /// Baris `laporan_pengguna` → laporan.
+  static UserReport report(Map<String, dynamic> r) => UserReport(
+        id: _s(r['kode'], _s(r['id'])),
+        remoteId: _s(r['id']),
+        txId: _s(r['kode_transaksi']),
+        reporterRole: AppRole.fromDb(_s(r['peran_pelapor'])),
+        reporterName: _s(r['nama_pelapor'], 'Pengguna'),
+        reportedRole: AppRole.fromDb(_s(r['peran_terlapor'])),
+        reportedName: _s(r['nama_terlapor'], 'Pengguna'),
+        reportedId: _s(r['umkm_id']),
+        category: _s(r['kategori']),
+        description: _s(r['deskripsi']),
+        status: ReportStatus.fromDb(_s(r['status'])),
+        adminNote: _s(r['catatan_admin']),
+        createdAt: _when(r['created_at']),
+      );
+
   static CommunityPost communityPost(Map<String, dynamic> r) => CommunityPost(
         id: _s(r['id']),
         userId: _s(r['user_id']),

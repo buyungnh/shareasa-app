@@ -11,6 +11,7 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
+import '../../../shared/widgets/transaction_feedback.dart';
 import '../../donor/widgets/delivery_proof.dart';
 import '../widgets/proof_photo_picker.dart';
 
@@ -333,6 +334,10 @@ class UmkmRequestDetailPage extends ConsumerWidget {
               block: true,
               onPressed: () => context.push('/umkm/distributions/${r.id}/status'),
             ),
+          if (r.status != RequestStatus.submitted) ...[
+            const SizedBox(height: 16),
+            TransactionFeedbackCard(txId: r.id, viewer: AppRole.umkm),
+          ],
         ],
       ),
     );
@@ -583,6 +588,8 @@ class UmkmStatusPage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          TransactionFeedbackCard(txId: itemId, viewer: AppRole.umkm),
           if (isDon) ...[
             const SizedBox(height: 16),
             ShCard(

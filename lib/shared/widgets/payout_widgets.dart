@@ -77,11 +77,12 @@ class PayoutRulesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = settings;
     final lines = [
-      'Pembayaran QRIS donatur masuk ke rekening Admin Shareasa.',
-      'Setiap hari pukul ${s.timeLabel} WIB, bagian vendor otomatis masuk dompet${s.enabled ? '' : ' (sedang dinonaktifkan Admin)'}.',
+      'Pembayaran QRIS donatur masuk ke rekening Shareasa dan DITAHAN Admin (escrow) selama pesanan diproses.',
       s.requireCompleted
-          ? 'Pesanan ikut cair bila sudah Lunas dan selesai disalurkan.'
+          ? 'Dana baru diteruskan ke vendor setelah pesanan selesai sampai ke penerima (ada foto bukti penyerahan).'
           : 'Pesanan ikut cair begitu pembayarannya Lunas.',
+      'Setiap hari pukul ${s.timeLabel} WIB, bagian vendor dari pesanan yang selesai masuk dompet'
+          '${s.enabled ? '' : ' (sedang dinonaktifkan Admin)'}.',
       'Komisi Shareasa ${_pct(s.commissionPercent)} dari nilai makanan'
           '${s.fidyahCommissionPercent == s.commissionPercent ? '' : ' (fidyah ${_pct(s.fidyahCommissionPercent)})'}.',
       if (s.restaurantTaxPercent > 0)

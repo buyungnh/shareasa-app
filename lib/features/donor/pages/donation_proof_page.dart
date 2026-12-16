@@ -11,9 +11,10 @@ import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/return_request_sheet.dart';
 import '../../../shared/widgets/social_share_sheet.dart';
+import '../../../shared/widgets/transaction_feedback.dart';
 import '../widgets/delivery_proof.dart';
 
-/// DON-20 — Bukti Selesai & E-Struk + penilaian UMKM.
+/// DON-20 — Bukti Selesai & E-Struk + rating & laporan antar pihak.
 class DonationProofPage extends ConsumerStatefulWidget {
   const DonationProofPage({super.key, required this.donationId});
   final String donationId;
@@ -23,16 +24,6 @@ class DonationProofPage extends ConsumerStatefulWidget {
 }
 
 class _DonationProofPageState extends ConsumerState<DonationProofPage> {
-  int? _stars;
-  late final _review = TextEditingController(
-    text: ref.read(appStoreProvider).donationById(widget.donationId)?.proof?.review ?? '',
-  );
-
-  @override
-  void dispose() {
-    _review.dispose();
-    super.dispose();
-  }
 
   DonationProof _fallbackProof(Donation d) => DonationProof(
         photo: d.isFidyah ? 'assets/images/food/proof_fidyah.svg' : 'assets/images/food/proof_handover.svg',
@@ -54,7 +45,6 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
       );
     }
     final proof = d.proof ?? _fallbackProof(d);
-    final stars = _stars ?? (proof.rating > 0 ? proof.rating : 5);
     final isDonor = ref.watch(authControllerProvider.select((a) => a.role)) == AppRole.donor;
 
     void zoom() => showDeliveryProofViewer(context, d);
@@ -300,58 +290,8 @@ class _DonationProofPageState extends ConsumerState<DonationProofPage> {
                     ],
                   ),
                 ),
-                if (isDonor) ...[
-                  const SizedBox(height: 16),
-                  ShCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          proof.rating > 0 ? 'Penilaian Anda untuk Mitra UMKM' : 'Beri Penilaian Mitra UMKM',
-                          style: AppText.cardTitle,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(d.umkmName, style: AppText.caption, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var n = 1; n <= 5; n++)
-                              IconButton(
-                                tooltip: '$n bintang',
-                                onPressed: () => setState(() => _stars = n),
-                                icon: Icon(
-                                  n <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                                  size: 30,
-                                  color: n <= stars ? AppColors.orange500 : AppColors.brown200,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _review,
-                          maxLines: 3,
-                          style: AppText.body,
-                          decoration: shInputDecoration(
-                            hint: 'Tulis ulasan pengalaman berbagi bersama mitra UMKM ini...',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        ShButton(
-                          label: proof.rating > 0 ? 'Perbarui Ulasan' : 'Kirim Penilaian',
-                          small: true,
-                          block: true,
-                          onPressed: () {
-                            ref.read(appStoreProvider.notifier).rateDonation(d.id, stars, _review.text.trim());
-                            showShToast(context, 'Terima kasih! Penilaian Anda tersimpan.', ToastType.success);
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 16),
+                TransactionFeedbackCard(txId: d.id),
                 const SizedBox(height: 16),
                 Row(
                   children: [
