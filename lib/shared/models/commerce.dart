@@ -308,6 +308,87 @@ class AdminAnalyticsSummary {
   final Map<String, int> ordersByPayment;
 }
 
+/// Statistik produk terlaris di dasbor analitik UMKM.
+class TopProductStat {
+  const TopProductStat({
+    required this.name,
+    required this.portions,
+    required this.revenue,
+    required this.orders,
+  });
+
+  final String name;
+  final int portions;
+  final int revenue;
+  final int orders;
+}
+
+/// Titik penjualan harian (7 hari terakhir) di dasbor analitik UMKM.
+class DailySalesPoint {
+  const DailySalesPoint({
+    required this.date,
+    required this.label,
+    required this.revenue,
+    required this.portions,
+    required this.orders,
+  });
+
+  final String date;
+  final String label;
+  final int revenue;
+  final int portions;
+  final int orders;
+}
+
+/// Ringkasan analitik pembelian & penjualan untuk akun UMKM.
+class UmkmAnalyticsSummary {
+  const UmkmAnalyticsSummary({
+    this.totalOrders = 0,
+    this.paidOrders = 0,
+    this.completedOrders = 0,
+    this.pendingAccUmkm = 0,
+    this.totalGmv = 0,
+    this.netRevenue = 0,
+    this.walletBalance = 0,
+    this.totalWithdrawn = 0,
+    this.totalPortions = 0,
+    this.aov = 0,
+    this.productViews = 0,
+    this.addToCartCount = 0,
+    this.conversionRate = 0,
+    this.totalProducts = 0,
+    this.lowStockProducts = 0,
+    this.averageRating = 0,
+    this.reviewCount = 0,
+    this.topProducts = const [],
+    this.dailyTrend = const [],
+    this.ordersByStatus = const {},
+    this.ordersByCourier = const {},
+  });
+
+  final int totalOrders;
+  final int paidOrders;
+  final int completedOrders;
+  final int pendingAccUmkm;
+  final int totalGmv;
+  final int netRevenue;
+  final int walletBalance;
+  final int totalWithdrawn;
+  final int totalPortions;
+  final int aov;
+  final int productViews;
+  final int addToCartCount;
+  final double conversionRate;
+  final int totalProducts;
+  final int lowStockProducts;
+  final double averageRating;
+  final int reviewCount;
+  final List<TopProductStat> topProducts;
+  final List<DailySalesPoint> dailyTrend;
+  final Map<String, int> ordersByStatus;
+  final Map<String, int> ordersByCourier;
+}
+
 /// Ringkasan akun pengguna untuk manajemen di Panel Admin.
 class AdminUserSummary {
   const AdminUserSummary({

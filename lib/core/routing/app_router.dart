@@ -41,6 +41,7 @@ import '../../features/info/pages/info_pages.dart';
 import '../../features/notification/pages/notification_pages.dart';
 import '../../features/map/pages/umkm_map_page.dart';
 import '../../features/profile/pages/profile_pages.dart';
+import '../../features/umkm/pages/umkm_analytics_page.dart';
 import '../../features/umkm/pages/umkm_distribution_pages.dart';
 import '../../features/umkm/pages/umkm_home_page.dart';
 import '../../features/umkm/pages/umkm_wallet_page.dart';
@@ -127,6 +128,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginPage()),
       GoRoute(path: '/admin/login', builder: (_, _) => const AdminLoginPage()),
       GoRoute(path: '/admin', redirect: (_, _) => '/admin/dashboard'),
+      GoRoute(path: '/admin/payouts', redirect: (_, _) => '/admin/payout-settings'),
+      _page('/admin/payout-settings', (_) => const AdminPayoutsPage()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterPage()),
       GoRoute(path: '/register/verify', builder: (_, _) => const SignupVerifyPage()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordPage()),
@@ -153,6 +156,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       _page('/umkm/availability', (_) => const UmkmAvailabilityPage()),
       _page('/umkm/history', (_) => const UmkmHistoryPage()),
       _page('/umkm/wallet', (_) => const UmkmWalletPage()),
+      _page('/umkm/analytics', (_) => const UmkmAnalyticsPage()),
       // ---- Penerima
       _page('/beneficiary/search', (_) => const BeneficiarySearchPage()),
       _page('/beneficiary/filters', (_) => const BeneficiaryFiltersPage()),
@@ -266,7 +270,6 @@ List<RouteBase> _roleShells() {
         tab('/admin/products', const AdminProductsPage()),
         tab('/admin/orders', const AdminOrdersPage()),
         tab('/admin/marketing', const AdminMarketingPage()),
-        tab('/admin/payouts', const AdminPayoutsPage()),
         tab('/admin/users', const AdminUsersPage()),
       ],
     ),

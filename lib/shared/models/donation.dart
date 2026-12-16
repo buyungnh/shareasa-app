@@ -4,6 +4,30 @@ enum DonationMode { umkmSponsor, directFood }
 
 enum DonationStatus { pending, accepted, preparing, ready, completed, cancelled }
 
+enum PaymentPartyApproval {
+  pending,
+  approved,
+  rejected;
+
+  static PaymentPartyApproval fromDb(String? raw) => switch (raw) {
+        'disetujui' => PaymentPartyApproval.approved,
+        'ditolak' => PaymentPartyApproval.rejected,
+        _ => PaymentPartyApproval.pending,
+      };
+
+  String get dbValue => switch (this) {
+        PaymentPartyApproval.approved => 'disetujui',
+        PaymentPartyApproval.rejected => 'ditolak',
+        PaymentPartyApproval.pending => 'menunggu',
+      };
+
+  String get label => switch (this) {
+        PaymentPartyApproval.approved => 'Disetujui',
+        PaymentPartyApproval.rejected => 'Ditolak',
+        PaymentPartyApproval.pending => 'Menunggu',
+      };
+}
+
 enum PaymentConfirmationStatus {
   simulated,
   awaitingUpload,
@@ -37,9 +61,9 @@ enum PaymentConfirmationStatus {
   String get label => switch (this) {
         PaymentConfirmationStatus.simulated => 'Simulasi',
         PaymentConfirmationStatus.awaitingUpload => 'Belum Unggah Bukti',
-        PaymentConfirmationStatus.awaitingConfirmation => 'Menunggu Konfirmasi Admin',
+        PaymentConfirmationStatus.awaitingConfirmation => 'Menunggu ACC Admin & UMKM',
         PaymentConfirmationStatus.confirmed => 'Lunas · Terkonfirmasi',
-        PaymentConfirmationStatus.rejected => 'Ditolak Admin',
+        PaymentConfirmationStatus.rejected => 'Bukti Ditolak',
         PaymentConfirmationStatus.notRequired => 'Tidak Perlu Bayar',
       };
 }
@@ -214,6 +238,12 @@ class Donation {
     this.paymentUploadedAt = '',
     this.paymentConfirmedAt = '',
     this.paymentRejectionReason = '',
+    this.adminPaymentApproval = PaymentPartyApproval.pending,
+    this.umkmPaymentApproval = PaymentPartyApproval.pending,
+    this.adminPaymentRejectionReason = '',
+    this.umkmPaymentRejectionReason = '',
+    this.creditedToWallet = false,
+    this.vendorShareAmount,
     this.payoutId = '',
     this.foodTax = 0,
     this.adminTax = 0,
@@ -281,13 +311,19 @@ class Donation {
   final String currency;
   final String gatewayRef;
 
-  /// Bukti pembayaran donatur & status konfirmasi Admin.
+  /// Bukti pembayaran donatur & status konfirmasi Admin + UMKM.
   final String paymentProofUrl;
   final String paymentNote;
   final String paymentStatusDb;
   final String paymentUploadedAt;
   final String paymentConfirmedAt;
   final String paymentRejectionReason;
+  final PaymentPartyApproval adminPaymentApproval;
+  final PaymentPartyApproval umkmPaymentApproval;
+  final String adminPaymentRejectionReason;
+  final String umkmPaymentRejectionReason;
+  final bool creditedToWallet;
+  final int? vendorShareAmount;
 
   /// Id batch pencairan harian (kosong = belum dicairkan ke dompet vendor).
   final String payoutId;
@@ -303,6 +339,24 @@ class Donation {
   bool get hasPaymentProof => paymentProofUrl.isNotEmpty;
   PaymentConfirmationStatus get paymentConfirmationStatus =>
       PaymentConfirmationStatus.fromDb(paymentStatusDb, hasProof: hasPaymentProof);
+  bool get isFullyPaymentConfirmed =>
+      paymentConfirmationStatus == PaymentConfirmationStatus.confirmed;
+  bool get needsAdminPaymentAcc =>
+      !isDirect &&
+      !isFullyPaymentConfirmed &&
+      paymentConfirmationStatus != PaymentConfirmationStatus.notRequired &&
+      (hasPaymentProof ||
+          paymentConfirmationStatus == PaymentConfirmationStatus.awaitingConfirmation ||
+          paymentConfirmationStatus == PaymentConfirmationStatus.rejected) &&
+      adminPaymentApproval != PaymentPartyApproval.approved;
+  bool get needsUmkmPaymentAcc =>
+      !isDirect &&
+      !isFullyPaymentConfirmed &&
+      paymentConfirmationStatus != PaymentConfirmationStatus.notRequired &&
+      (hasPaymentProof ||
+          paymentConfirmationStatus == PaymentConfirmationStatus.awaitingConfirmation ||
+          paymentConfirmationStatus == PaymentConfirmationStatus.rejected) &&
+      umkmPaymentApproval != PaymentPartyApproval.approved;
   bool get needsPaymentUpload =>
       !isDirect &&
       paymentConfirmationStatus != PaymentConfirmationStatus.confirmed &&
@@ -340,6 +394,12 @@ class Donation {
     String? paymentUploadedAt,
     String? paymentConfirmedAt,
     String? paymentRejectionReason,
+    PaymentPartyApproval? adminPaymentApproval,
+    PaymentPartyApproval? umkmPaymentApproval,
+    String? adminPaymentRejectionReason,
+    String? umkmPaymentRejectionReason,
+    bool? creditedToWallet,
+    int? vendorShareAmount,
     String? payoutId,
     String? paidOutAt,
     int? foodTax,
@@ -395,6 +455,12 @@ class Donation {
       paymentUploadedAt: paymentUploadedAt ?? this.paymentUploadedAt,
       paymentConfirmedAt: paymentConfirmedAt ?? this.paymentConfirmedAt,
       paymentRejectionReason: paymentRejectionReason ?? this.paymentRejectionReason,
+      adminPaymentApproval: adminPaymentApproval ?? this.adminPaymentApproval,
+      umkmPaymentApproval: umkmPaymentApproval ?? this.umkmPaymentApproval,
+      adminPaymentRejectionReason: adminPaymentRejectionReason ?? this.adminPaymentRejectionReason,
+      umkmPaymentRejectionReason: umkmPaymentRejectionReason ?? this.umkmPaymentRejectionReason,
+      creditedToWallet: creditedToWallet ?? this.creditedToWallet,
+      vendorShareAmount: vendorShareAmount ?? this.vendorShareAmount,
       payoutId: payoutId ?? this.payoutId,
       paidOutAt: paidOutAt ?? this.paidOutAt,
       foodTax: foodTax ?? this.foodTax,

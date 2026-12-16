@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
@@ -176,60 +175,72 @@ void main() {
     }
   });
 
-  testWidgets('Pencairan 23:59: saldo masuk dompet vendor, tidak dobel, lalu Admin tandai transfer', (tester) async {
-    final c = await loginAs(tester, AppRole.admin);
-    final store = c.read(appStoreProvider.notifier);
-    final eligible = c.read(appStoreProvider).payoutEligible();
-    expect(eligible, isNotEmpty);
-    final expectedPerVendor = <String, int>{};
-    for (final d in eligible) {
-      expectedPerVendor.update(d.umkmId, (v) => v + c.read(appStoreProvider).splitOf(d).vendorShare,
-          ifAbsent: () => c.read(appStoreProvider).splitOf(d).vendorShare);
-    }
-
-    // Sebelum jam cair: belum ada pencairan.
-    expect(store.autoPayoutTick(DateTime(2026, 12, 16, 23, 58)), isEmpty);
-    // Tepat 23:59: pencairan otomatis berjalan, satu batch per vendor.
-    final batches = store.autoPayoutTick(DateTime(2026, 12, 16, 23, 59));
-    expect(batches.length, expectedPerVendor.length);
-    for (final b in batches) {
-      expect(b.amount, expectedPerVendor[b.umkmId]);
-      expect(c.read(appStoreProvider).walletBalance(b.umkmId), b.amount);
-    }
-    // Tidak dicairkan dua kali.
-    expect(store.autoPayoutTick(DateTime(2026, 12, 16, 23, 59, 40)), isEmpty);
-    expect(store.runDailyPayout(), isEmpty);
-    expect(c.read(appStoreProvider).payoutEligible(), isEmpty);
-
-    // Admin mentransfer manual lalu menandai.
-    final b = batches.first;
-    store.adminMarkPayoutTransferred(b.id, note: 'Ref BCA 7781');
-    final data = c.read(appStoreProvider);
-    expect(data.walletBalance(b.umkmId), 0);
-    expect(data.walletTransferred(b.umkmId), b.amount);
-
-    await goTo(tester, c, '/admin/payouts');
-    expect(find.text('Pencairan Vendor'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Pengaturan Pencairan'), 400, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Pengaturan Pencairan'), findsOneWidget);
-  });
-
-  testWidgets('Minimum cair: saldo kecil dibawa ke hari berikutnya', (tester) async {
-    final c = await loginAs(tester, AppRole.admin);
-    final store = c.read(appStoreProvider.notifier);
-    store.adminUpdatePayoutSettings(c.read(appStoreProvider).payoutSettings.copyWith(minPayout: 100000000));
-    expect(store.runDailyPayout(), isEmpty);
-    expect(c.read(appStoreProvider).payoutEligible(), isNotEmpty);
-  });
-
-  testWidgets('UMKM: Dompet Saya menampilkan saldo, rekening & riwayat', (tester) async {
+  testWidgets('Saldo UMKM otomatis terisi saat Lunas (Dual ACC) & UMKM konfirmasi pencairan dana', (tester) async {
     final c = await loginAs(tester, AppRole.umkm);
     final store = c.read(appStoreProvider.notifier);
     final myId = c.read(appStoreProvider).myUmkmId;
 
+    // DON-2026-084 awalnya menunggu ACC Admin & UMKM -> saldo umkm-01 masih 0.
+    expect(c.read(appStoreProvider).walletBalance(myId), 0);
+
+    // Dual ACC (UMKM + Admin) -> otomatis Lunas & saldo masuk ke Saldo Rekening Shareasa UMKM.
+    expect(store.umkmConfirmPayment('DON-2026-084', approved: true), isTrue);
+    expect(c.read(appStoreProvider).walletBalance(myId), 0);
+    store.adminConfirmPayment('DON-2026-084', approved: true);
+
+    final don = c.read(appStoreProvider).donationById('DON-2026-084')!;
+    final expectedShare = c.read(appStoreProvider).splitOf(don).vendorShare;
+    expect(don.isFullyPaymentConfirmed, isTrue);
+    expect(c.read(appStoreProvider).walletBalance(myId), expectedShare);
+
+    // Pencairan gagal bila rekening kosong atau nominal melebihi saldo.
+    store.setBankAccount(myId, const VendorBankAccount());
+    expect((await store.umkmWithdrawFunds(myId)).ok, isFalse);
+
+    store.setBankAccount(
+      myId,
+      const VendorBankAccount(bankName: 'BCA', accountNumber: '1234567890', accountHolder: 'Warung Ibu Sari'),
+    );
+    expect((await store.umkmWithdrawFunds(myId, amount: expectedShare + 1000)).ok, isFalse);
+
+    // Pencairan sebagian lalu pencairan sisa saldo.
+    final partial = await store.umkmWithdrawFunds(myId, amount: 50000, note: 'Tarik sebagian');
+    expect(partial.ok, isTrue);
+    expect(c.read(appStoreProvider).walletBalance(myId), expectedShare - 50000);
+    expect(c.read(appStoreProvider).walletTransferred(myId), 50000);
+    expect(partial.batch!.isTransferred, isTrue);
+    expect(partial.batch!.bankName, 'BCA');
+
+    final rest = await store.umkmWithdrawFunds(myId);
+    expect(rest.ok, isTrue);
+    expect(c.read(appStoreProvider).walletBalance(myId), 0);
+    expect(c.read(appStoreProvider).walletTransferred(myId), expectedShare);
+  });
+
+  testWidgets('Minimum cair: nominal di bawah minimum ditolak saat pencairan', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    final store = c.read(appStoreProvider.notifier);
+    final myId = c.read(appStoreProvider).myUmkmId;
+    store.umkmConfirmPayment('DON-2026-084', approved: true);
+    store.adminConfirmPayment('DON-2026-084', approved: true);
+    store.adminUpdatePayoutSettings(c.read(appStoreProvider).payoutSettings.copyWith(minPayout: 100000000));
+    final res = await store.umkmWithdrawFunds(myId);
+    expect(res.ok, isFalse);
+    expect(c.read(appStoreProvider).walletBalance(myId), greaterThan(0));
+  });
+
+  testWidgets('UMKM: Dompet & Pencairan Dana menampilkan saldo, tombol cairkan, rekening & riwayat', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    final store = c.read(appStoreProvider.notifier);
+    final myId = c.read(appStoreProvider).myUmkmId;
+    store.umkmConfirmPayment('DON-2026-084', approved: true);
+    store.adminConfirmPayment('DON-2026-084', approved: true);
+
     await goTo(tester, c, '/umkm/wallet', push: true);
-    expect(find.text('Dompet Saya'), findsOneWidget);
-    expect(find.text('Aturan Pencairan'), findsOneWidget);
+    expect(find.text('Dompet & Pencairan Dana'), findsOneWidget);
+    expect(find.text('Saldo Rekening Shareasa'), findsOneWidget);
+    expect(find.textContaining('Cairkan Dana'), findsOneWidget);
+    expect(find.text('Aturan Bagi Hasil & Pencairan'), findsOneWidget);
 
     store.setBankAccount(
       myId,
@@ -237,39 +248,5 @@ void main() {
     );
     await settle(tester);
     expect(find.text('BCA · 1234567890 · a.n. Warung Uji'), findsOneWidget);
-  });
-
-  testWidgets('Mode uji: timer 1 menit lalu vendor klaim dana sendiri ke dompet', (tester) async {
-    final c = await loginAs(tester, AppRole.umkm);
-    final store = c.read(appStoreProvider.notifier);
-    // Toko yang punya pesanan siap cair di data demo.
-    final myId = c.read(appStoreProvider).payoutEligible().first.umkmId;
-    final amount = c.read(appStoreProvider).walletUpcoming(myId);
-    expect(amount, greaterThan(0));
-    final t0 = DateTime(2026, 12, 16, 10);
-
-    // Mode uji mati (default produksi): vendor tidak bisa klaim.
-    expect((await store.claimPayout(myId, now: t0)).ok, isFalse);
-
-    store.adminSetPayoutTestMode(true);
-    expect(store.claimReadyAt(myId, now: t0), t0.add(const Duration(minutes: 1)));
-    // Timer belum habis.
-    expect((await store.claimPayout(myId, now: t0.add(const Duration(seconds: 59)))).ok, isFalse);
-    expect(c.read(appStoreProvider).walletBalance(myId), 0);
-    // Timer habis → dana masuk dompet, tidak bisa diklaim dua kali.
-    final res = await store.claimPayout(myId, now: t0.add(const Duration(minutes: 1)));
-    expect(res.ok, isTrue, reason: res.message);
-    final data = c.read(appStoreProvider);
-    // Langsung cair ke rekening percobaan (tidak menunggu transfer Admin).
-    expect(data.walletBalance(myId), 0);
-    expect(data.walletTransferred(myId), amount);
-    expect(data.bankAccountOf(myId).accountNumber, '0000-1234-5678');
-    expect(data.walletUpcoming(myId), 0);
-    expect(store.claimReadyAt(myId), isNull);
-    expect((await store.claimPayout(myId, now: t0.add(const Duration(minutes: 5)))).ok, isFalse);
-
-    await goTo(tester, c, '/umkm/wallet', push: true);
-    expect(find.text('MODE UJI · Klaim Dana'), findsOneWidget);
-    expect(find.textContaining('Belum ada dana yang siap cair'), findsOneWidget);
   });
 }

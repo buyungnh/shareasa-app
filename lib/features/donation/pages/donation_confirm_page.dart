@@ -31,7 +31,7 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     if (!isDirect && ref.read(syncEnabledProvider) && draft.paymentProofPath.isEmpty) {
       showShToast(
         context,
-        'Unggah screenshot bukti pembayaran QRIS terlebih dahulu agar Admin dapat memverifikasi.',
+        'Unggah screenshot bukti pembayaran QRIS terlebih dahulu agar Admin & Pemilik UMKM dapat memverifikasi.',
         ToastType.warning,
       );
       return;
@@ -43,10 +43,10 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
     showShToast(
       context,
       donation.hasPaymentProof
-          ? 'Donasi & bukti pembayaran QRIS dikirim ke Panel Admin untuk verifikasi!'
+          ? 'Donasi & bukti pembayaran QRIS dikirim untuk verifikasi Admin & Pemilik UMKM!'
           : (isDirect
               ? 'Alhamdulillah, donasi langsung berhasil dikirim!'
-              : 'Donasi tercatat. Unggah bukti pembayaran QRIS untuk verifikasi Admin.'),
+              : 'Donasi tercatat. Unggah bukti pembayaran QRIS untuk verifikasi Admin & UMKM.'),
       ToastType.success,
     );
     // Ganti tumpukan alur donasi dengan layar status.

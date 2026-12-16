@@ -27,9 +27,12 @@ class RemoteSnapshot {
     this.wishlistIds = const {},
     this.adminUsers = const [],
     this.adminAnalytics,
+    this.umkmAnalytics,
     this.payoutSettings,
     this.payoutBatches = const [],
     this.bankAccounts = const {},
+    this.walletBalances = const {},
+    this.walletTransferredTotals = const {},
   });
 
   final List<Umkm> umkms;
@@ -53,11 +56,14 @@ class RemoteSnapshot {
   final Set<String> wishlistIds;
   final List<AdminUserSummary> adminUsers;
   final AdminAnalyticsSummary? adminAnalytics;
+  final UmkmAnalyticsSummary? umkmAnalytics;
 
   /// `null` bila tabel pencairan belum dipasang di server.
   final PayoutSettings? payoutSettings;
   final List<PayoutBatch> payoutBatches;
   final Map<String, VendorBankAccount> bankAccounts;
+  final Map<String, int> walletBalances;
+  final Map<String, int> walletTransferredTotals;
 }
 
 /// Semua akses data Supabase (selain Auth). UI tidak memanggil kelas ini langsung —
@@ -175,6 +181,7 @@ class SupabaseRepository {
     Set<String> wishlistIds = const {};
     List<AdminUserSummary> adminUsers = const [];
     AdminAnalyticsSummary? adminAnalytics;
+    UmkmAnalyticsSummary? umkmAnalytics;
 
     try {
       final vRows = await _c.from('vouchers').select().order('created_at', ascending: false);
@@ -208,12 +215,21 @@ class SupabaseRepository {
       } catch (_) {}
     }
 
+    if (role == AppRole.umkm && myUmkmId != null) {
+      try {
+        final sum = await _c.rpc('get_umkm_analytics_summary', params: {'p_umkm_id': myUmkmId});
+        if (sum is Map) umkmAnalytics = DbMap.umkmAnalytics(Map<String, dynamic>.from(sum));
+      } catch (_) {}
+    }
+
     // Dompet & pencairan (tabel boleh belum dipasang → dilewati tanpa galat).
     // Bila pengaturan belum ada di server, server juga belum memungut pajak →
     // klien ikut 0% agar yang ditampilkan & ditagih sama dengan yang dicatat server.
     PayoutSettings? payoutSettings = const PayoutSettings(restaurantTaxPercent: 0, adminVatPercent: 0);
     List<PayoutBatch> payoutBatches = const [];
     Map<String, VendorBankAccount> bankAccounts = const {};
+    Map<String, int> walletBalances = const {};
+    Map<String, int> walletTransferredTotals = const {};
     try {
       final row = await _c.from('pengaturan_pencairan').select().eq('id', 1).maybeSingle();
       if (row != null) payoutSettings = DbMap.payoutSettings(row);
@@ -225,12 +241,20 @@ class SupabaseRepository {
     try {
       final wRows = await _c.from('dompet_umkm').select();
       bankAccounts = {for (final r in wRows) '${r['umkm_id']}': DbMap.bankAccount(r)};
+      walletBalances = {
+        for (final r in wRows) '${r['umkm_id']}': (r['saldo'] as num?)?.round() ?? 0,
+      };
+      walletTransferredTotals = {
+        for (final r in wRows) '${r['umkm_id']}': (r['total_ditransfer'] as num?)?.round() ?? 0,
+      };
     } catch (_) {}
 
     return RemoteSnapshot(
       payoutSettings: payoutSettings,
       payoutBatches: payoutBatches,
       bankAccounts: bankAccounts,
+      walletBalances: walletBalances,
+      walletTransferredTotals: walletTransferredTotals,
       umkms: umkms,
       products: [for (final r in productRows) DbMap.product(r)],
       donations: donations,
@@ -247,6 +271,7 @@ class SupabaseRepository {
       wishlistIds: wishlistIds,
       adminUsers: adminUsers,
       adminAnalytics: adminAnalytics,
+      umkmAnalytics: umkmAnalytics,
     );
   }
 
@@ -330,6 +355,8 @@ class SupabaseRepository {
 
   /// Pastikan akun UMKM punya baris toko (`umkm.owner_id = auth.uid()`).
   Future<String> ensureMyUmkm(UserProfile p) async {
+    final prof = await _c.from('profiles').select('role').eq('id', _uid).maybeSingle();
+    if (prof?['role'] != 'umkm') return '';
     final coords = (p.storeLat != null && p.storeLng != null)
         ? (lat: p.storeLat!, lng: p.storeLng!)
         : SurabayaDirectory.coordsForCity(p.city);
@@ -938,6 +965,18 @@ class SupabaseRepository {
 
   Future<void> updatePayoutSettings(PayoutSettings s) =>
       _c.rpc('admin_atur_pencairan', params: DbMap.payoutSettingsToDb(s));
+
+  /// Pencairan dana langsung dari Saldo Rekening Shareasa milik UMKM.
+  Future<PayoutBatch?> umkmWithdrawFunds({int? amount, String note = ''}) async {
+    final res = await _c.rpc('umkm_cairkan_dana', params: {
+      'p_jumlah': amount,
+      'p_catatan': note.trim().isEmpty ? null : note.trim(),
+    });
+    if (res is Map) {
+      return DbMap.payoutBatch(Map<String, dynamic>.from(res));
+    }
+    return null;
+  }
 
   Future<void> setBankAccount(String umkmId, VendorBankAccount a) =>
       _c.rpc('umkm_atur_rekening', params: {

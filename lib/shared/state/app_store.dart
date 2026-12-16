@@ -74,9 +74,12 @@ class AppData {
     this.communityPosts = const [],
     this.adminUsers = const [],
     this.adminAnalytics,
+    this.umkmAnalytics,
     this.payoutSettings = const PayoutSettings(),
     this.payoutBatches = const [],
     this.bankAccounts = const {},
+    this.walletBalances = const {},
+    this.walletTransferredTotals = const {},
     this.localEventCounts = const {
       'page_view': 120,
       'product_view': 68,
@@ -88,29 +91,45 @@ class AppData {
     },
   });
 
-  factory AppData.seed() => AppData(
-    profiles: MockSeed.profiles,
-    umkms: MockSeed.umkms,
-    products: MockSeed.products,
-    donations: MockSeed.donations,
-    requests: MockSeed.requests,
-    chats: MockSeed.chats,
-    notifications: MockSeed.notifications,
-    faqs: MockSeed.faqs,
-    vouchers: MockSeed.vouchers,
-    bankAccounts: MockSeed.bankAccounts,
-    reviews: MockSeed.reviews,
-    returnRequests: MockSeed.returnRequests,
-    communityPosts: MockSeed.communityPosts,
-    adminUsers: MockSeed.adminUsers,
-    wishlistIds: const {'food-01', 'food-06'},
-    donationDraft: DonationDraft(customPickupAddress: MockSeed.donorProfile.address),
-    fidyahDraft: FidyahDraft(
-      donorName: MockSeed.donorProfile.name,
-      donorPhone: MockSeed.donorProfile.phone,
-      niat: "Saya niat menunaikan fidyah untuk mengganti puasa Ramadhan karena Allah Ta'ala.",
-    ),
-  );
+  factory AppData.seed() {
+    const defaultPayout = PayoutSettings();
+    final seedBalances = <String, int>{};
+    for (final d in MockSeed.donations) {
+      if (d.paymentStatusDb == 'lunas' &&
+          d.status != DonationStatus.cancelled &&
+          d.payoutId.isEmpty &&
+          d.umkmId.isNotEmpty) {
+        final share = Payout.split(d, defaultPayout).vendorShare;
+        if (share > 0) {
+          seedBalances[d.umkmId] = (seedBalances[d.umkmId] ?? 0) + share;
+        }
+      }
+    }
+    return AppData(
+      profiles: MockSeed.profiles,
+      umkms: MockSeed.umkms,
+      products: MockSeed.products,
+      donations: MockSeed.donations,
+      requests: MockSeed.requests,
+      chats: MockSeed.chats,
+      notifications: MockSeed.notifications,
+      faqs: MockSeed.faqs,
+      vouchers: MockSeed.vouchers,
+      bankAccounts: MockSeed.bankAccounts,
+      walletBalances: seedBalances,
+      reviews: MockSeed.reviews,
+      returnRequests: MockSeed.returnRequests,
+      communityPosts: MockSeed.communityPosts,
+      adminUsers: MockSeed.adminUsers,
+      wishlistIds: const {'food-01', 'food-06'},
+      donationDraft: DonationDraft(customPickupAddress: MockSeed.donorProfile.address),
+      fidyahDraft: FidyahDraft(
+        donorName: MockSeed.donorProfile.name,
+        donorPhone: MockSeed.donorProfile.phone,
+        niat: "Saya niat menunaikan fidyah untuk mengganti puasa Ramadhan karena Allah Ta'ala.",
+      ),
+    );
+  }
 
   final Map<AppRole, UserProfile> profiles;
   final List<Umkm> umkms;
@@ -138,13 +157,16 @@ class AppData {
   final List<CommunityPost> communityPosts;
   final List<AdminUserSummary> adminUsers;
   final AdminAnalyticsSummary? adminAnalytics;
+  final UmkmAnalyticsSummary? umkmAnalytics;
 
-  // ---- pencairan dana harian ke dompet vendor
+  // ---- pencairan dana ke dompet vendor
   final PayoutSettings payoutSettings;
   final List<PayoutBatch> payoutBatches;
 
   /// Rekening tujuan transfer per UMKM (umkmId → rekening).
   final Map<String, VendorBankAccount> bankAccounts;
+  final Map<String, int> walletBalances;
+  final Map<String, int> walletTransferredTotals;
   final Map<String, int> localEventCounts;
 
   int get cartPortionsCount => cart.fold(0, (s, item) => s + item.portions);
@@ -440,13 +462,122 @@ class AppData {
 
   List<PayoutBatch> payoutBatchesOf(String umkmId) => payoutBatches.where((b) => b.umkmId == umkmId).toList();
 
-  /// Saldo dompet vendor yang sudah cair tapi belum ditransfer Admin.
-  int walletBalance(String umkmId) =>
-      payoutBatchesOf(umkmId).where((b) => !b.isTransferred).fold(0, (s, b) => s + b.amount);
+  /// Saldo rekening Shareasa vendor (otomatis terisi saat pembayaran Lunas).
+  int walletBalance(String umkmId) {
+    if (walletBalances.containsKey(umkmId)) return walletBalances[umkmId]!;
+    return payoutBatchesOf(umkmId).where((b) => !b.isTransferred).fold(0, (s, b) => s + b.amount);
+  }
 
-  /// Total yang sudah ditransfer ke rekening vendor.
-  int walletTransferred(String umkmId) =>
-      payoutBatchesOf(umkmId).where((b) => b.isTransferred).fold(0, (s, b) => s + b.amount);
+  /// Total yang sudah dicairkan ke rekening vendor.
+  int walletTransferred(String umkmId) {
+    if (walletTransferredTotals.containsKey(umkmId)) return walletTransferredTotals[umkmId]!;
+    return payoutBatchesOf(umkmId).where((b) => b.isTransferred).fold(0, (s, b) => s + b.amount);
+  }
+
+  /// Pesanan milik [umkmId] yang sudah Lunas dan dananya masuk ke saldo dompet.
+  List<Donation> walletCreditedOrders(String umkmId) => donations
+      .where(
+        (d) =>
+            d.umkmId == umkmId &&
+            d.status != DonationStatus.cancelled &&
+            (d.creditedToWallet || d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed),
+      )
+      .toList();
+
+  /// Pesanan milik [umkmId] yang masih menunggu ACC dari pemilik UMKM.
+  List<Donation> pendingPaymentAccFor(String umkmId) =>
+      donations.where((d) => d.umkmId == umkmId && d.needsUmkmPaymentAcc).toList();
+
+  /// Ringkasan analitik pembelian & penjualan khusus toko [umkmId].
+  UmkmAnalyticsSummary effectiveUmkmAnalytics(String umkmId) {
+    if (umkmAnalytics != null && umkmId == myUmkmId) return umkmAnalytics!;
+    final storeOrders = donations.where((d) => d.umkmId == umkmId && d.status != DonationStatus.cancelled).toList();
+    final paidOrders = storeOrders.where((d) => d.isFullyPaymentConfirmed).toList();
+    final completedOrders = storeOrders.where((d) => d.status == DonationStatus.completed).toList();
+    final pendingAcc = storeOrders.where((d) => d.needsUmkmPaymentAcc).length;
+    final totalGmv = storeOrders.fold<int>(0, (s, d) => s + d.totalAmount);
+    final netRevenue = paidOrders.fold<int>(0, (s, d) => s + (d.vendorShareAmount ?? splitOf(d).vendorShare));
+    final totalPortions = storeOrders.fold<int>(0, (s, d) => s + d.portions);
+    final aov = storeOrders.isEmpty ? 0 : (totalGmv / storeOrders.length).round();
+
+    final myProducts = productsOfUmkm(umkmId);
+    final myReviews = reviewsForUmkm(umkmId);
+    final avgRating = myReviews.isEmpty
+        ? (umkmById(umkmId)?.rating ?? 0)
+        : double.parse((myReviews.fold<int>(0, (s, r) => s + r.rating) / myReviews.length).toStringAsFixed(1));
+
+    final productViews = localEventCounts['product_view'] ?? 0;
+    final addToCart = localEventCounts['add_to_cart'] ?? 0;
+    final conv = productViews > 0 ? double.parse(((storeOrders.length / productViews) * 100).toStringAsFixed(2)) : 0.0;
+
+    final byProduct = <String, ({int portions, int revenue, int orders})>{};
+    final byStatus = <String, int>{};
+    final byCourier = <String, int>{};
+    for (final d in donations.where((x) => x.umkmId == umkmId)) {
+      byStatus[d.status.name] = (byStatus[d.status.name] ?? 0) + 1;
+      final courier = d.courier.trim().isEmpty ? 'Lainnya' : d.courier.trim();
+      byCourier[courier] = (byCourier[courier] ?? 0) + 1;
+    }
+    for (final d in storeOrders) {
+      final prev = byProduct[d.foodName];
+      byProduct[d.foodName] = (
+        portions: (prev?.portions ?? 0) + d.portions,
+        revenue: (prev?.revenue ?? 0) + d.totalAmount,
+        orders: (prev?.orders ?? 0) + 1,
+      );
+    }
+    final topProducts = [
+      for (final e in byProduct.entries)
+        TopProductStat(name: e.key, portions: e.value.portions, revenue: e.value.revenue, orders: e.value.orders),
+    ]..sort((a, b) => b.portions.compareTo(a.portions));
+
+    final nowRaw = DateTime.now();
+    final now = DateTime(nowRaw.year, nowRaw.month, nowRaw.day);
+    final dailyTrend = <DailySalesPoint>[];
+    for (var i = 6; i >= 0; i--) {
+      final day = now.subtract(Duration(days: i));
+      final dateStr =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+      final label = '${day.day.toString().padLeft(2, '0')}/${day.month.toString().padLeft(2, '0')}';
+      if (i == 0 && storeOrders.isNotEmpty) {
+        dailyTrend.add(
+          DailySalesPoint(
+            date: dateStr,
+            label: label,
+            revenue: totalGmv,
+            portions: totalPortions,
+            orders: storeOrders.length,
+          ),
+        );
+      } else {
+        dailyTrend.add(DailySalesPoint(date: dateStr, label: label, revenue: 0, portions: 0, orders: 0));
+      }
+    }
+
+    return UmkmAnalyticsSummary(
+      totalOrders: storeOrders.length,
+      paidOrders: paidOrders.length,
+      completedOrders: completedOrders.length,
+      pendingAccUmkm: pendingAcc,
+      totalGmv: totalGmv,
+      netRevenue: netRevenue,
+      walletBalance: walletBalance(umkmId),
+      totalWithdrawn: walletTransferred(umkmId),
+      totalPortions: totalPortions,
+      aov: aov,
+      productViews: productViews,
+      addToCartCount: addToCart,
+      conversionRate: conv,
+      totalProducts: myProducts.length,
+      lowStockProducts: myProducts.where((p) => p.stockAvailable <= 5).length,
+      averageRating: avgRating,
+      reviewCount: myReviews.length,
+      topProducts: topProducts.take(5).toList(),
+      dailyTrend: dailyTrend,
+      ordersByStatus: byStatus,
+      ordersByCourier: byCourier,
+    );
+  }
 
   /// Estimasi yang masuk dompet vendor pada pencairan berikutnya.
   int walletUpcoming(String umkmId) =>
@@ -484,9 +615,13 @@ class AppData {
     List<AdminUserSummary>? adminUsers,
     AdminAnalyticsSummary? adminAnalytics,
     bool clearAdminAnalytics = false,
+    UmkmAnalyticsSummary? umkmAnalytics,
+    bool clearUmkmAnalytics = false,
     PayoutSettings? payoutSettings,
     List<PayoutBatch>? payoutBatches,
     Map<String, VendorBankAccount>? bankAccounts,
+    Map<String, int>? walletBalances,
+    Map<String, int>? walletTransferredTotals,
     Map<String, int>? localEventCounts,
   }) {
     return AppData(
@@ -513,10 +648,13 @@ class AppData {
       communityPosts: communityPosts ?? this.communityPosts,
       adminUsers: adminUsers ?? this.adminUsers,
       adminAnalytics: clearAdminAnalytics ? null : (adminAnalytics ?? this.adminAnalytics),
+      umkmAnalytics: clearUmkmAnalytics ? null : (umkmAnalytics ?? this.umkmAnalytics),
       localEventCounts: localEventCounts ?? this.localEventCounts,
       payoutSettings: payoutSettings ?? this.payoutSettings,
       payoutBatches: payoutBatches ?? this.payoutBatches,
       bankAccounts: bankAccounts ?? this.bankAccounts,
+      walletBalances: walletBalances ?? this.walletBalances,
+      walletTransferredTotals: walletTransferredTotals ?? this.walletTransferredTotals,
     );
   }
 
@@ -654,9 +792,13 @@ class AppStore extends Notifier<AppData> {
       adminUsers: s.adminUsers,
       adminAnalytics: s.adminAnalytics,
       clearAdminAnalytics: s.adminAnalytics == null,
+      umkmAnalytics: s.umkmAnalytics,
+      clearUmkmAnalytics: s.umkmAnalytics == null,
       payoutSettings: s.payoutSettings,
       payoutBatches: s.payoutBatches,
       bankAccounts: s.bankAccounts,
+      walletBalances: s.walletBalances,
+      walletTransferredTotals: s.walletTransferredTotals,
       donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
           ? null
           : state.donationDraft.copyWith(foodId: firstFood.id),
@@ -888,6 +1030,110 @@ class AppStore extends Notifier<AppData> {
   void setBankAccount(String umkmId, VendorBankAccount account) {
     state = state.copyWith(bankAccounts: {...state.bankAccounts, umkmId: account});
     _sync('Rekening pencairan', (r) => r.setBankAccount(umkmId, account), refresh: false);
+  }
+
+  /// Pemilik UMKM mengonfirmasi pencairan dana dari Saldo Rekening Shareasa ke rekening banknya.
+  Future<({bool ok, String message, PayoutBatch? batch})> umkmWithdrawFunds(
+    String umkmId, {
+    int? amount,
+    String note = '',
+  }) async {
+    final balance = state.walletBalance(umkmId);
+    if (balance <= 0) {
+      return (ok: false, message: 'Saldo rekening Shareasa Anda masih Rp 0.', batch: null);
+    }
+    final withdrawAmount = amount ?? balance;
+    if (withdrawAmount <= 0) {
+      return (ok: false, message: 'Nominal pencairan harus lebih dari Rp 0.', batch: null);
+    }
+    if (withdrawAmount > balance) {
+      return (ok: false, message: 'Nominal pencairan melebihi saldo yang tersedia.', batch: null);
+    }
+    final minPayout = state.payoutSettings.minPayout;
+    if (withdrawAmount < minPayout) {
+      return (ok: false, message: 'Minimal pencairan adalah ${formatRupiah(minPayout)}.', batch: null);
+    }
+    final bank = state.bankAccountOf(umkmId);
+    if (!bank.isComplete) {
+      return (ok: false, message: 'Lengkapi rekening tujuan pencairan terlebih dahulu.', batch: null);
+    }
+
+    final repo = ref.read(supabaseRepositoryProvider);
+    if (_syncer.enabled && repo != null) {
+      try {
+        final batch = await repo.umkmWithdrawFunds(amount: withdrawAmount, note: note);
+        await _syncer.refresh();
+        return (
+          ok: true,
+          message: 'Pencairan ${formatRupiah(withdrawAmount)} berhasil dikonfirmasi!',
+          batch: batch,
+        );
+      } catch (e) {
+        final raw = '$e'.replaceFirst('PostgrestException(message: ', '').split(', code:').first.trim();
+        return (ok: false, message: 'Gagal mencairkan dana: $raw', batch: null);
+      }
+    }
+
+    final now = DateTime.now();
+    final date = _ymd(now);
+    final unbatched = state.donations
+        .where(
+          (d) =>
+              d.umkmId == umkmId &&
+              d.status != DonationStatus.cancelled &&
+              d.payoutId.isEmpty &&
+              (d.creditedToWallet || d.isFullyPaymentConfirmed),
+        )
+        .toList();
+    final splits = [for (final d in unbatched) state.splitOf(d)];
+    final umkm = state.umkmById(umkmId);
+    final batchId = 'PAY-${date.replaceAll('-', '')}-${_rand.nextInt(9000) + 1000}';
+    final batch = PayoutBatch(
+      id: batchId,
+      umkmId: umkmId,
+      umkmName: umkm?.name ?? 'UMKM',
+      date: date,
+      amount: withdrawAmount,
+      orderIds: [for (final d in unbatched) d.id],
+      commissionTotal: splits.fold(0, (t, x) => t + x.commission),
+      platformTotal: splits.fold(0, (t, x) => t + x.platformShare),
+      adminTaxTotal: splits.fold(0, (t, x) => t + x.adminTax),
+      foodTaxTotal: splits.fold(0, (t, x) => t + x.foodTax),
+      status: PayoutBatchStatus.transferred,
+      transferredAt: 'Baru saja',
+      note: note.trim().isEmpty ? 'Pencairan dikonfirmasi oleh pemilik UMKM' : note.trim(),
+      bankName: bank.bankName,
+      accountNumber: bank.accountNumber,
+      accountHolder: bank.accountHolder,
+    );
+    final batchedCodes = {for (final d in unbatched) d.id};
+    final nextBalance = max(0, balance - withdrawAmount);
+    final nextTransferred = state.walletTransferred(umkmId) + withdrawAmount;
+    state = state.copyWith(
+      walletBalances: {...state.walletBalances, umkmId: nextBalance},
+      walletTransferredTotals: {...state.walletTransferredTotals, umkmId: nextTransferred},
+      payoutBatches: [batch, ...state.payoutBatches],
+      donations: [
+        for (final d in state.donations)
+          if (batchedCodes.contains(d.id)) d.copyWith(payoutId: batchId, paidOutAt: date) else d,
+      ],
+      notifications: [
+        _notif(
+          role: AppRole.umkm,
+          title: 'Pencairan Dana Berhasil: ${formatRupiah(withdrawAmount)}',
+          preview: 'Dana dicairkan ke ${bank.bankName} (${bank.accountNumber}).',
+          body: 'Konfirmasi pencairan $batchId sebesar ${formatRupiah(withdrawAmount)} ke ${bank.label} telah tercatat.',
+          category: 'Pembayaran',
+          target: '/umkm/wallet',
+        ),
+        ...state.notifications,
+      ],
+    );
+    return (
+      ok: true,
+      message: 'Pencairan ${formatRupiah(withdrawAmount)} berhasil dikonfirmasi!',
+      batch: batch,
+    );
   }
 
   // ---------------------------------------------------------------- Profil
@@ -2312,7 +2558,7 @@ class AppStore extends Notifier<AppData> {
     );
   }
 
-  /// Donatur mengunggah / mengirim ulang bukti pembayaran ke Panel Admin.
+  /// Donatur mengunggah / mengirim ulang bukti pembayaran untuk ACC Admin & Pemilik UMKM.
   void submitPaymentProof(
     String orderCode, {
     required String proofPath,
@@ -2327,6 +2573,10 @@ class AppStore extends Notifier<AppData> {
         paymentStatusDb: 'menunggu_konfirmasi',
         paymentUploadedAt: 'Baru saja',
         paymentRejectionReason: '',
+        adminPaymentApproval: PaymentPartyApproval.pending,
+        umkmPaymentApproval: PaymentPartyApproval.pending,
+        adminPaymentRejectionReason: '',
+        umkmPaymentRejectionReason: '',
       ),
     );
     _sync(
@@ -2335,7 +2585,7 @@ class AppStore extends Notifier<AppData> {
     );
   }
 
-  /// Admin mengonfirmasi (`Lunas`) atau menolak (`Ditolak`) bukti pembayaran.
+  /// Admin mengonfirmasi atau menolak bukti pembayaran (independen dari UMKM).
   void adminConfirmPayment(
     String orderCode, {
     required bool approved,
@@ -2343,8 +2593,8 @@ class AppStore extends Notifier<AppData> {
   }) =>
       _confirmPayment(orderCode, approved: approved, reason: reason, byUmkm: false);
 
-  /// Warung makan (UMKM) penerima pesanan ikut memverifikasi apakah dana sudah masuk.
-  /// Hanya boleh untuk pesanan milik toko sendiri. Mengembalikan `false` bila ditolak.
+  /// Warung makan (UMKM) penerima pesanan ikut memverifikasi apakah dana sudah masuk
+  /// tanpa harus menunggu Admin terlebih dahulu. Mengembalikan `false` bila bukan pesanan tokonya.
   bool umkmConfirmPayment(
     String orderCode, {
     required bool approved,
@@ -2362,22 +2612,76 @@ class AppStore extends Notifier<AppData> {
     required String reason,
     required bool byUmkm,
   }) {
+    final existing = state.donationById(orderCode);
+    if (existing == null) return;
     final cleanReason = reason.trim().isEmpty
-        ? 'Bukti pembayaran tidak valid atau buram. Silakan unggah ulang.'
+        ? (byUmkm
+            ? 'Dana belum masuk ke warung. Silakan cek & unggah ulang bukti.'
+            : 'Bukti pembayaran tidak valid atau buram. Silakan unggah ulang.')
         : reason.trim();
+
     if (approved) {
-      final existing = state.donationById(orderCode);
-      if (existing != null && existing.status == DonationStatus.pending) {
-        setDonationStatus(orderCode, DonationStatus.accepted, sync: false);
+      final nextAdmin = byUmkm ? existing.adminPaymentApproval : PaymentPartyApproval.approved;
+      final nextUmkm = byUmkm ? PaymentPartyApproval.approved : existing.umkmPaymentApproval;
+      final bothApproved =
+          nextAdmin == PaymentPartyApproval.approved && nextUmkm == PaymentPartyApproval.approved;
+
+      if (bothApproved) {
+        if (existing.status == DonationStatus.pending) {
+          setDonationStatus(orderCode, DonationStatus.accepted, sync: false);
+        }
+        final share = existing.vendorShareAmount ?? state.splitOf(existing).vendorShare;
+        final shouldCredit = !existing.creditedToWallet && existing.umkmId.isNotEmpty && share > 0;
+        _updateDonation(
+          orderCode,
+          (d) => d.copyWith(
+            paymentStatusDb: 'lunas',
+            paymentConfirmedAt: 'Baru saja',
+            paymentRejectionReason: '',
+            adminPaymentApproval: nextAdmin,
+            umkmPaymentApproval: nextUmkm,
+            adminPaymentRejectionReason: byUmkm ? d.adminPaymentRejectionReason : '',
+            umkmPaymentRejectionReason: byUmkm ? '' : d.umkmPaymentRejectionReason,
+            creditedToWallet: true,
+            vendorShareAmount: d.vendorShareAmount ?? share,
+          ),
+        );
+        if (shouldCredit) {
+          final currentBal = state.walletBalance(existing.umkmId);
+          state = state.copyWith(
+            walletBalances: {...state.walletBalances, existing.umkmId: currentBal + share},
+            notifications: [
+              _notif(
+                role: AppRole.umkm,
+                title: 'Pembayaran Lunas & Saldo Masuk Dompet (${existing.id})',
+                preview: '${formatRupiah(share)} masuk ke Saldo Rekening Shareasa Anda.',
+                body: 'Transaksi ${existing.id} telah disetujui Admin & UMKM. '
+                    'Dana bagian Anda otomatis masuk dompet dan siap dicairkan.',
+                category: 'Pembayaran',
+                target: '/umkm/wallet',
+              ),
+              ...state.notifications,
+            ],
+          );
+        }
+      } else {
+        final otherRejected = byUmkm
+            ? nextAdmin == PaymentPartyApproval.rejected
+            : nextUmkm == PaymentPartyApproval.rejected;
+        final otherReason = byUmkm ? existing.adminPaymentRejectionReason : existing.umkmPaymentRejectionReason;
+        _updateDonation(
+          orderCode,
+          (d) => d.copyWith(
+            paymentStatusDb: otherRejected ? 'gagal' : 'menunggu_konfirmasi',
+            paymentConfirmedAt: 'Baru saja',
+            paymentRejectionReason: otherRejected ? otherReason : '',
+            adminPaymentApproval: nextAdmin,
+            umkmPaymentApproval: nextUmkm,
+            adminPaymentRejectionReason: byUmkm ? d.adminPaymentRejectionReason : '',
+            umkmPaymentRejectionReason: byUmkm ? '' : d.umkmPaymentRejectionReason,
+          ),
+        );
       }
-      _updateDonation(
-        orderCode,
-        (d) => d.copyWith(
-          paymentStatusDb: 'lunas',
-          paymentConfirmedAt: 'Baru saja',
-          paymentRejectionReason: '',
-        ),
-      );
     } else {
       _updateDonation(
         orderCode,
@@ -2385,6 +2689,10 @@ class AppStore extends Notifier<AppData> {
           paymentStatusDb: 'gagal',
           paymentConfirmedAt: 'Baru saja',
           paymentRejectionReason: cleanReason,
+          adminPaymentApproval: byUmkm ? d.adminPaymentApproval : PaymentPartyApproval.rejected,
+          umkmPaymentApproval: byUmkm ? PaymentPartyApproval.rejected : d.umkmPaymentApproval,
+          adminPaymentRejectionReason: byUmkm ? d.adminPaymentRejectionReason : cleanReason,
+          umkmPaymentRejectionReason: byUmkm ? cleanReason : d.umkmPaymentRejectionReason,
         ),
       );
     }

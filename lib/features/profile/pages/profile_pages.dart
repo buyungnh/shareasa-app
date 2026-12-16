@@ -210,6 +210,20 @@ class ProfilePage extends ConsumerWidget {
                   const SizedBox(height: 16),
                   MenuList(
                     children: [
+                      if (isUmkm) ...[
+                        MenuRow(
+                          icon: Icons.analytics_outlined,
+                          title: 'Dasbor Analitik UMKM',
+                          subtitle: 'Omzet, tren pembelian, dan produk terlaris toko',
+                          onTap: () => context.push('/umkm/analytics'),
+                        ),
+                        MenuRow(
+                          icon: Icons.account_balance_wallet_outlined,
+                          title: 'Dompet & Pencairan Dana',
+                          subtitle: 'Saldo rekening Shareasa & konfirmasi pencairan',
+                          onTap: () => context.push('/umkm/wallet'),
+                        ),
+                      ],
                       MenuRow(
                         icon: Icons.edit_outlined,
                         title: isUmkm ? 'Edit Informasi UMKM' : 'Edit Profil',

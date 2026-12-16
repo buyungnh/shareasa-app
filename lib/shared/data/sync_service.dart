@@ -55,10 +55,23 @@ class SyncService {
   bool get enabled => _ref.read(syncEnabledProvider);
   SupabaseRepository? get _repo => _ref.read(supabaseRepositoryProvider);
 
+  bool _isSessionAligned() {
+    final auth = _ref.read(authControllerProvider);
+    final client = _ref.read(supabaseClientProvider);
+    if (!auth.isLoggedIn || auth.isDemo || client == null) return false;
+    final currentUid = client.auth.currentUser?.id;
+    return currentUid != null && currentUid == auth.userId;
+  }
+
   void push(String label, Future<void> Function(SupabaseRepository repo) op, {bool refreshAfter = true}) {
     final repo = _repo;
     if (!enabled || repo == null) return;
     _queue = _queue.then((_) async {
+      if (!_isSessionAligned()) {
+        _ref.read(syncErrorProvider.notifier).report('Sesi akun berubah di tab lain. Memuat ulang akun aktif...');
+        await _ref.read(authControllerProvider.notifier).reconcileActiveSession();
+        return;
+      }
       try {
         await op(repo);
         if (refreshAfter) await _load(repo);
@@ -93,6 +106,10 @@ class SyncService {
   Future<void> refresh() async {
     final repo = _repo;
     if (!enabled || repo == null) return;
+    if (!_isSessionAligned()) {
+      await _ref.read(authControllerProvider.notifier).reconcileActiveSession();
+      return;
+    }
     try {
       final auth = _ref.read(authControllerProvider);
       if (auth.role == AppRole.umkm) {

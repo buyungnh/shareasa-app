@@ -49,12 +49,18 @@ class RoleShell extends ConsumerWidget {
     final pending = role == AppRole.umkm
         ? ref.watch(appStoreProvider.select((s) => s.pendingRequestsFor(s.myUmkmId)))
         : 0;
+    final pendingAcc = role == AppRole.umkm
+        ? ref.watch(appStoreProvider.select((s) => s.pendingPaymentAccFor(s.myUmkmId).length))
+        : 0;
     return Scaffold(
       body: shell,
       bottomNavigationBar: ShBottomNav(
         tabs: tabs,
         currentIndex: shell.currentIndex,
-        badges: {if (role == AppRole.umkm && pending > 0) 2: pending},
+        badges: {
+          if (role == AppRole.umkm && pending > 0) 2: pending,
+          if (role == AppRole.umkm && pendingAcc > 0) 3: pendingAcc,
+        },
         onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
       ),
     );

@@ -6,11 +6,29 @@ import 'package:shareasa_app/shared/state/app_store.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('UMKM: dasbor menampilkan KPI & permintaan yang perlu dikonfirmasi', (tester) async {
+  testWidgets('UMKM: dasbor menampilkan KPI, shortcut dompet & analitik, dan permintaan masuk', (tester) async {
     await loginAs(tester, AppRole.umkm);
     expect(find.text('Warung Nasi Ibu Sari'), findsOneWidget);
+    expect(find.text('Saldo Rekening Shareasa'), findsOneWidget);
+    expect(find.text('Dasbor Analitik Toko'), findsOneWidget);
     expect(find.text('Perlu Konfirmasi (1)'), findsOneWidget);
     expect(find.text('1 Baru'), findsOneWidget);
+  });
+
+  testWidgets('UMKM: halaman Dasbor Analitik UMKM menampilkan metrik pembelian & ekspor CSV', (tester) async {
+    final c = await loginAs(tester, AppRole.umkm);
+    await goTo(tester, c, '/umkm/analytics', push: true);
+    expect(find.text('Analitik UMKM'), findsOneWidget);
+    expect(find.text('Total Omzet'), findsOneWidget);
+    expect(find.text('Total Pembelian'), findsOneWidget);
+    expect(find.text('Porsi Terjual'), findsOneWidget);
+    expect(find.text('Saldo Dompet'), findsOneWidget);
+    expect(find.text('Tren Pembelian 7 Hari Terakhir'), findsOneWidget);
+    expect(find.text('Produk Terlaris'), findsOneWidget);
+
+    await tapText(tester, 'Ekspor CSV');
+    expect(find.text('Laporan Analitik Toko (CSV)'), findsOneWidget);
+    await tapText(tester, 'Tutup');
   });
 
   testWidgets('UMKM: tambah produk baru dengan validasi harga minimal', (tester) async {

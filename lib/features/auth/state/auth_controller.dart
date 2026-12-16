@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,11 +123,21 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthC
 
 class AuthController extends Notifier<AuthState> {
   static const _onboardingKey = 'shareasa_onboarding_seen';
+  StreamSubscription<dynamic>? _authSub;
 
   @override
   AuthState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final seen = prefs.getBool(_onboardingKey) ?? false;
+    final client = ref.watch(supabaseClientProvider);
+    if (client != null) {
+      _authSub?.cancel();
+      _authSub = client.auth.onAuthStateChange.listen(_handleAuthChange);
+      ref.onDispose(() {
+        _authSub?.cancel();
+        _authSub = null;
+      });
+    }
     final session = ref.read(authServiceProvider).currentSession;
     if (session != null) {
       // Sesi Supabase lama: tentukan peran awal secara sinkron dari metadata agar refresh tidak mental ke /donor/home.
@@ -144,6 +155,41 @@ class AuthController extends Notifier<AuthState> {
       );
     }
     return AuthState(onboardingSeen: seen);
+  }
+
+  void _handleAuthChange(dynamic data) {
+    if (state.isDemo || state.pendingSignup != null) return;
+    final event = data.event as AuthChangeEvent?;
+    final session = data.session as Session?;
+    if (event == AuthChangeEvent.signedOut) {
+      if (state.isLoggedIn && !state.isDemo) {
+        state = AuthState(onboardingSeen: state.onboardingSeen);
+      }
+      return;
+    }
+    if (session != null &&
+        (event == AuthChangeEvent.signedIn ||
+            event == AuthChangeEvent.tokenRefreshed ||
+            event == AuthChangeEvent.userUpdated)) {
+      if (session.user.id != state.userId) {
+        Future.microtask(() => _restore(session.user));
+      }
+    }
+  }
+
+  /// Sinkronkan ulang state tab saat sesi Supabase berubah (mis. login akun lain di tab lain).
+  Future<void> reconcileActiveSession() async {
+    if (state.isDemo) return;
+    final session = ref.read(authServiceProvider).currentSession;
+    if (session == null) {
+      if (state.isLoggedIn) {
+        state = AuthState(onboardingSeen: state.onboardingSeen);
+      }
+      return;
+    }
+    if (session.user.id != state.userId) {
+      await _restore(session.user);
+    }
   }
 
   Future<void> _restore(User user) async {

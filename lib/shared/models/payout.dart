@@ -32,6 +32,9 @@ class PayoutBatch {
     this.status = PayoutBatchStatus.pendingTransfer,
     this.transferredAt = '',
     this.note = '',
+    this.bankName = '',
+    this.accountNumber = '',
+    this.accountHolder = '',
   });
 
   final String id;
@@ -59,11 +62,25 @@ class PayoutBatch {
   final PayoutBatchStatus status;
   final String transferredAt;
   final String note;
+  final String bankName;
+  final String accountNumber;
+  final String accountHolder;
 
   int get orderCount => orderIds.length;
   bool get isTransferred => status == PayoutBatchStatus.transferred;
+  String get bankLabel => bankName.trim().isNotEmpty && accountNumber.trim().isNotEmpty
+      ? '$bankName · $accountNumber${accountHolder.trim().isNotEmpty ? ' · a.n. $accountHolder' : ''}'
+      : '';
 
-  PayoutBatch copyWith({PayoutBatchStatus? status, String? transferredAt, String? note}) => PayoutBatch(
+  PayoutBatch copyWith({
+    PayoutBatchStatus? status,
+    String? transferredAt,
+    String? note,
+    String? bankName,
+    String? accountNumber,
+    String? accountHolder,
+  }) =>
+      PayoutBatch(
         id: id,
         umkmId: umkmId,
         umkmName: umkmName,
@@ -77,6 +94,9 @@ class PayoutBatch {
         status: status ?? this.status,
         transferredAt: transferredAt ?? this.transferredAt,
         note: note ?? this.note,
+        bankName: bankName ?? this.bankName,
+        accountNumber: accountNumber ?? this.accountNumber,
+        accountHolder: accountHolder ?? this.accountHolder,
       );
 }
 

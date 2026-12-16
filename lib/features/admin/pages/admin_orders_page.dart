@@ -107,9 +107,7 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
             };
         return rank(a.paymentConfirmationStatus).compareTo(rank(b.paymentConfirmationStatus));
       });
-    final pendingPayCount = paymentQueue
-        .where((d) => d.paymentConfirmationStatus == PaymentConfirmationStatus.awaitingConfirmation)
-        .length;
+    final pendingPayCount = paymentQueue.where((d) => d.needsAdminPaymentAcc).length;
     final requests = data.requests;
     final returns = data.returnRequests;
 
@@ -145,7 +143,12 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                       itemBuilder: (ctx, i) {
                         final d = paymentQueue[i];
                         final payStatus = d.paymentConfirmationStatus;
-                        final confirmed = payStatus == PaymentConfirmationStatus.confirmed;
+                        final canAdminDecide = d.needsAdminPaymentAcc;
+                        BadgeTone partyTone(PaymentPartyApproval p) => switch (p) {
+                              PaymentPartyApproval.approved => BadgeTone.success,
+                              PaymentPartyApproval.rejected => BadgeTone.error,
+                              PaymentPartyApproval.pending => BadgeTone.warning,
+                            };
                         return ShCard(
                           padding: const EdgeInsets.all(14),
                           child: Column(
@@ -218,6 +221,21 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                                   style: AppText.micro.withColor(AppColors.error),
                                 ),
                               ],
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  StatusBadge(
+                                    'Admin: ${d.adminPaymentApproval.label}',
+                                    tone: partyTone(d.adminPaymentApproval),
+                                  ),
+                                  StatusBadge(
+                                    'UMKM: ${d.umkmPaymentApproval.label}',
+                                    tone: partyTone(d.umkmPaymentApproval),
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 10),
                               Wrap(
                                 spacing: 8,
@@ -231,16 +249,19 @@ class _AdminOrdersPageState extends ConsumerState<AdminOrdersPage> {
                                       small: true,
                                       onPressed: () => showPaymentProofPreview(context, d),
                                     ),
-                                  if (!confirmed) ...[
+                                  if (canAdminDecide) ...[
                                     ShButton(
-                                      label: 'Konfirmasi Lunas',
+                                      label: 'ACC Pembayaran',
                                       icon: Icons.check_circle_outline_rounded,
                                       small: true,
                                       onPressed: () {
+                                        final umkmOk = d.umkmPaymentApproval == PaymentPartyApproval.approved;
                                         ref.read(appStoreProvider.notifier).adminConfirmPayment(d.id, approved: true);
                                         showShToast(
                                           context,
-                                          'Pembayaran ${d.id} dikonfirmasi Lunas & diteruskan ke UMKM!',
+                                          umkmOk
+                                              ? 'Pembayaran ${d.id} Lunas! Disetujui Admin & UMKM, saldo masuk dompet UMKM.'
+                                              : 'ACC Admin tersimpan untuk ${d.id} · Menunggu ACC Pemilik UMKM.',
                                           ToastType.success,
                                         );
                                       },

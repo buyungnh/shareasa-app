@@ -136,10 +136,11 @@ void main() {
     expect(find.text('Traffic Kunjungan'), findsOneWidget);
     expect(find.text('Funnel Konversi E-Commerce'), findsOneWidget);
 
-    for (final route in ['/admin/products', '/admin/orders', '/admin/marketing', '/admin/payouts', '/admin/users']) {
+    for (final route in ['/admin/products', '/admin/orders', '/admin/marketing', '/admin/users']) {
       await goTo(tester, c, route);
       expect(tester.takeException(), isNull, reason: route);
     }
+    expect(find.text('Pencairan'), findsNothing);
 
     // Uji CRUD produk & stok admin + voucher
     final prodBefore = c.read(appStoreProvider).products.length;
@@ -160,7 +161,7 @@ void main() {
     expect(find.text('Portal Admin Shareasa'), findsOneWidget);
   });
 
-  testWidgets('Pengguna biasa dapat membuka /admin/login untuk ganti akun, dan alur bukti pembayaran ke Admin bekerja',
+  testWidgets('Pengguna biasa dapat membuka /admin/login untuk ganti akun, dan alur Dual ACC (Admin + UMKM) bekerja',
       (tester) async {
     final c = await loginAs(tester, AppRole.donor);
     // Pengguna biasa tetap boleh membuka /admin/login untuk berpindah ke sesi Admin.
@@ -183,29 +184,44 @@ void main() {
     expect(created.hasPaymentProof, isTrue);
     expect(created.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingConfirmation);
 
-    // Admin menolak bukti terlebih dahulu, lalu donatur kirim ulang, lalu Admin konfirmasi Lunas.
+    // Admin menolak bukti terlebih dahulu, lalu donatur kirim ulang.
     store.adminConfirmPayment(created.id, approved: false, reason: 'Nominal kurang Rp 1.000');
     final rejected = c.read(appStoreProvider).donationById(created.id)!;
     expect(rejected.paymentConfirmationStatus, PaymentConfirmationStatus.rejected);
     expect(rejected.paymentRejectionReason, 'Nominal kurang Rp 1.000');
+    expect(rejected.adminPaymentApproval, PaymentPartyApproval.rejected);
 
     store.submitPaymentProof(
       created.id,
       proofPath: 'assets/images/food/proof_fidyah.svg',
       note: 'QRIS Ulang Lengkap',
     );
-    expect(
-      c.read(appStoreProvider).donationById(created.id)!.paymentConfirmationStatus,
-      PaymentConfirmationStatus.awaitingConfirmation,
-    );
+    final resubmitted = c.read(appStoreProvider).donationById(created.id)!;
+    expect(resubmitted.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingConfirmation);
+    expect(resubmitted.adminPaymentApproval, PaymentPartyApproval.pending);
+    expect(resubmitted.umkmPaymentApproval, PaymentPartyApproval.pending);
 
+    // Order 1: Admin ACC dulu → masih menunggu ACC UMKM → UMKM ACC → Lunas & saldo masuk dompet.
+    final balBefore = c.read(appStoreProvider).walletBalance(created.umkmId);
     store.adminConfirmPayment(created.id, approved: true);
+    final afterAdmin = c.read(appStoreProvider).donationById(created.id)!;
+    expect(afterAdmin.adminPaymentApproval, PaymentPartyApproval.approved);
+    expect(afterAdmin.umkmPaymentApproval, PaymentPartyApproval.pending);
+    expect(afterAdmin.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingConfirmation);
+
+    expect(store.umkmConfirmPayment(created.id, approved: true), isTrue);
     final confirmed = c.read(appStoreProvider).donationById(created.id)!;
     expect(confirmed.paymentConfirmationStatus, PaymentConfirmationStatus.confirmed);
     expect(confirmed.status, DonationStatus.accepted);
+    expect(confirmed.creditedToWallet, isTrue);
+    expect(
+      c.read(appStoreProvider).walletBalance(created.umkmId),
+      balBefore + c.read(appStoreProvider).splitOf(confirmed).vendorShare,
+    );
   });
 
-  testWidgets('Warung makan (UMKM) ikut mengonfirmasi dana masuk, hanya untuk pesanan tokonya', (tester) async {
+  testWidgets('Warung makan (UMKM) dapat ACC lebih dulu tanpa menunggu Admin, dan hanya untuk pesanan tokonya',
+      (tester) async {
     final c = await loginAs(tester, AppRole.umkm);
     final store = c.read(appStoreProvider.notifier);
     final myUmkm = c.read(appStoreProvider).myUmkmId;
@@ -232,7 +248,7 @@ void main() {
       PaymentConfirmationStatus.awaitingConfirmation,
     );
 
-    // Pesanan toko sendiri: tampil kartu "Cek Dana Masuk" & bisa ditolak lalu dikonfirmasi.
+    // Pesanan toko sendiri: tampil kartu "Cek Dana Masuk" & bisa ditolak lalu UMKM ACC dulu sebelum Admin.
     final mine = order(myFood.id);
     await goTo(tester, c, '/umkm/distributions/${mine.id}/status', push: true);
     expect(find.text('Cek Dana Masuk'), findsOneWidget);
@@ -241,9 +257,24 @@ void main() {
     expect(c.read(appStoreProvider).donationById(mine.id)!.paymentRejectionReason, 'Dana belum masuk');
 
     store.submitPaymentProof(mine.id, proofPath: 'assets/images/food/proof_fidyah.svg', note: 'ulang');
-    await tapText(tester, 'Dana Masuk');
-    await tapText(tester, 'Ya, Dana Masuk');
+    await settle(tester);
+    await tapText(tester, 'ACC Pembayaran');
+    await tapText(tester, 'Ya, ACC Pembayaran');
+
+    // Setelah UMKM ACC, belum Lunas sampai Admin juga ACC.
+    final afterUmkm = c.read(appStoreProvider).donationById(mine.id)!;
+    expect(afterUmkm.umkmPaymentApproval, PaymentPartyApproval.approved);
+    expect(afterUmkm.adminPaymentApproval, PaymentPartyApproval.pending);
+    expect(afterUmkm.paymentConfirmationStatus, PaymentConfirmationStatus.awaitingConfirmation);
+
+    // Admin ACC kedua → menjadi Lunas & masuk saldo UMKM.
+    final balBefore = c.read(appStoreProvider).walletBalance(myUmkm);
+    store.adminConfirmPayment(mine.id, approved: true);
     final paid = c.read(appStoreProvider).donationById(mine.id)!;
     expect(paid.paymentConfirmationStatus, PaymentConfirmationStatus.confirmed);
+    expect(
+      c.read(appStoreProvider).walletBalance(myUmkm),
+      balBefore + c.read(appStoreProvider).splitOf(paid).vendorShare,
+    );
   });
 }

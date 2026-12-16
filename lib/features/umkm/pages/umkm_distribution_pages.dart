@@ -35,10 +35,12 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
     final data = ref.watch(appStoreProvider);
     final myId = data.myUmkmId;
     final dons = data.donations.where((d) => d.umkmId == myId).toList();
+    final pendingAcc = data.pendingPaymentAccFor(myId);
+    final pendingAccIds = {for (final d in pendingAcc) d.id};
     final reqs = data.requests
         .where((r) => r.umkmId == myId && r.status != RequestStatus.submitted && r.status != RequestStatus.rejected)
         .toList();
-    final activeDons = dons.where((d) => d.isActive).toList();
+    final activeDons = dons.where((d) => d.isActive && !pendingAccIds.contains(d.id)).toList();
     final activeReqs = reqs.where((r) => r.status != RequestStatus.received).toList();
     final doneDons = dons.where((d) => d.status == DonationStatus.completed).toList();
     final doneReqs = reqs.where((r) => r.status == RequestStatus.received).toList();
@@ -63,7 +65,7 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
         children: [
           ShUnderlineTabs(
             labels: [
-              'Aktif (${activeDons.length + activeReqs.length})',
+              'Aktif (${pendingAcc.length + activeDons.length + activeReqs.length})',
               'Selesai (${doneDons.length + doneReqs.length})',
             ],
             index: _tab,
@@ -73,7 +75,8 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
-                if (showDons.isEmpty && showReqs.isEmpty)
+                if ((_tab == 0 && pendingAcc.isEmpty && showDons.isEmpty && showReqs.isEmpty) ||
+                    (_tab != 0 && showDons.isEmpty && showReqs.isEmpty))
                   _tab == 0
                       ? const StateBox(
                           icon: Icons.local_shipping_outlined,
@@ -85,6 +88,45 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
                           title: 'Belum Ada yang Selesai',
                           message: 'Distribusi selesai akan tampil di sini.',
                         ),
+                if (_tab == 0 && pendingAcc.isNotEmpty) ...[
+                  _groupLabel('PERLU ACC PEMBAYARAN (${pendingAcc.length})'),
+                  for (final d in pendingAcc) ...[
+                    ShCard(
+                      padding: const EdgeInsets.all(14),
+                      onTap: () => context.push('/umkm/distributions/${d.id}/status'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${d.id} · ${d.donorName}',
+                                  style: AppText.caption.w700.forest.num,
+                                ),
+                              ),
+                              const StatusBadge('Menunggu ACC Anda', tone: BadgeTone.warning),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text('${d.foodName} (${d.portions} porsi)', style: AppText.bodySm.w700),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Total ${formatRupiah(d.totalAmount)} · Bagian toko ${formatRupiah(d.vendorShareAmount ?? data.splitOf(d).vendorShare)}',
+                            style: AppText.caption,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Admin: ${d.adminPaymentApproval.label} · Ketuk untuk lihat bukti & ACC →',
+                            style: AppText.micro.forest,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 6),
+                ],
                 if (showDons.isNotEmpty && _tab == 0) _groupLabel('PESANAN SPONSOR DONATUR'),
                 for (final d in showDons) ...[
                   DonationRow(
@@ -904,24 +946,42 @@ class _UmkmPaymentCheckCard extends ConsumerWidget {
   Future<void> _approve(BuildContext context, WidgetRef ref) async {
     final yes = await showShConfirm(
       context,
-      title: 'Dana Sudah Masuk?',
-      message: 'Pastikan nominal ${formatRupiah(donation.totalAmount)} benar-benar sudah diterima '
-          'di rekening / QRIS warung sebelum mengonfirmasi.',
-      confirmLabel: 'Ya, Dana Masuk',
+      title: 'ACC Bukti Pembayaran?',
+      message: 'Pastikan nominal ${formatRupiah(donation.totalAmount)} sudah sesuai dengan bukti transfer '
+          'sebelum mengonfirmasi.',
+      confirmLabel: 'Ya, ACC Pembayaran',
     );
     if (!yes || !context.mounted) return;
+    final wasAdminApproved = donation.adminPaymentApproval == PaymentPartyApproval.approved;
     final ok = ref.read(appStoreProvider.notifier).umkmConfirmPayment(donation.id, approved: true);
     showShToast(
       context,
-      ok ? 'Pembayaran ${donation.id} dikonfirmasi Lunas oleh warung.' : 'Pesanan ini bukan milik toko Anda.',
+      !ok
+          ? 'Pesanan ini bukan milik toko Anda.'
+          : (wasAdminApproved
+              ? 'Pembayaran ${donation.id} Lunas! Disetujui Admin & UMKM, saldo masuk dompet.'
+              : 'ACC UMKM tersimpan! Menunggu ACC Admin agar status Lunas & masuk saldo.'),
       ok ? ToastType.success : ToastType.error,
     );
   }
 
+  static BadgeTone _partyTone(PaymentPartyApproval p) => switch (p) {
+        PaymentPartyApproval.approved => BadgeTone.success,
+        PaymentPartyApproval.rejected => BadgeTone.error,
+        PaymentPartyApproval.pending => BadgeTone.warning,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(appStoreProvider);
     final status = donation.paymentConfirmationStatus;
-    final canDecide = status == PaymentConfirmationStatus.awaitingConfirmation;
+    final canDecide = donation.needsUmkmPaymentAcc;
+    final vendorShare = donation.vendorShareAmount ?? data.splitOf(donation).vendorShare;
+    final umkmApprovedWaitingAdmin =
+        donation.umkmPaymentApproval == PaymentPartyApproval.approved &&
+        donation.adminPaymentApproval != PaymentPartyApproval.approved &&
+        !donation.isFullyPaymentConfirmed;
+
     return ShCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -939,16 +999,76 @@ class _UmkmPaymentCheckCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          KvRow(label: 'Total Dibayar Donatur', value: formatRupiah(donation.totalAmount), last: true),
-          const SizedBox(height: 4),
-          Text(
-            canDecide
-                ? 'Warung juga bisa memverifikasi pembayaran, tidak hanya Admin.'
-                : donation.hasPaymentProof
-                    ? 'Status pembayaran sudah diputuskan.'
-                    : 'Donatur belum mengunggah bukti pembayaran.',
-            style: AppText.caption,
+          KvRow(label: 'Total Dibayar Donatur', value: formatRupiah(donation.totalAmount)),
+          KvRow(
+            label: 'Bagian Masuk Dompet',
+            value: formatRupiah(vendorShare),
+            valueStyle: AppText.label.forest,
           ),
+          const Divider(height: 16),
+          Row(
+            children: [
+              Expanded(child: Text('Admin Shareasa', style: AppText.caption)),
+              StatusBadge(
+                donation.adminPaymentApproval.label,
+                tone: _partyTone(donation.adminPaymentApproval),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: Text('Pemilik UMKM (Anda)', style: AppText.caption.w700)),
+              StatusBadge(
+                donation.umkmPaymentApproval.label,
+                tone: _partyTone(donation.umkmPaymentApproval),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (donation.isFullyPaymentConfirmed)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.successBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.account_balance_wallet_outlined, size: 18, color: AppColors.success),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Lunas · Disetujui Admin & UMKM. Dana bagian warung sudah masuk ke Saldo Rekening Shareasa Anda.',
+                      style: AppText.caption.withColor(AppColors.success),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/umkm/wallet'),
+                    child: const Text('Lihat Dompet'),
+                  ),
+                ],
+              ),
+            )
+          else if (umkmApprovedWaitingAdmin)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.infoBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Anda sudah ACC pembayaran ini. Menunggu ACC Admin Shareasa agar status menjadi Lunas & dana masuk ke Saldo Dompet Anda.',
+                style: AppText.caption,
+              ),
+            )
+          else
+            Text(
+              canDecide
+                  ? 'Anda dapat langsung ACC atau menolak bukti bayar ini tanpa menunggu Admin. Pembayaran Lunas setelah Admin & UMKM sama-sama ACC.'
+                  : 'Donatur belum mengunggah bukti pembayaran.',
+              style: AppText.caption,
+            ),
           if (donation.hasPaymentProof) ...[
             const SizedBox(height: 10),
             ShButton(
@@ -976,7 +1096,7 @@ class _UmkmPaymentCheckCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: ShButton(
-                    label: 'Dana Masuk',
+                    label: 'ACC Pembayaran',
                     icon: Icons.verified_rounded,
                     small: true,
                     block: true,

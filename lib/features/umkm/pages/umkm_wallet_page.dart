@@ -1,7 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
@@ -9,8 +9,9 @@ import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
 import '../../../shared/widgets/payout_widgets.dart';
 
-/// UMKM — Dompet Saya: saldo hasil pencairan harian, pesanan yang akan cair,
-/// riwayat transfer Admin, dan rekening tujuan.
+/// UMKM — Dompet & Pencairan Dana:
+/// Setiap transaksi berstatus Lunas (ACC Admin & UMKM) otomatis masuk ke Saldo Rekening Shareasa,
+/// lalu pemilik UMKM mengonfirmasi Pencairan Dana langsung ke rekening tujuan.
 class UmkmWalletPage extends ConsumerWidget {
   const UmkmWalletPage({super.key});
 
@@ -19,15 +20,16 @@ class UmkmWalletPage extends ConsumerWidget {
     final data = ref.watch(appStoreProvider);
     final s = data.payoutSettings;
     final umkmId = data.myUmkmId;
-    final upcoming = data.payoutEligible(umkmId: umkmId);
-    final waiting = data.payoutWaiting(umkmId);
+    final balance = data.walletBalance(umkmId);
+    final transferred = data.walletTransferred(umkmId);
+    final pendingAcc = data.pendingPaymentAccFor(umkmId);
+    final creditedOrders = data.walletCreditedOrders(umkmId);
     final batches = data.payoutBatchesOf(umkmId);
     final bank = data.bankAccountOf(umkmId);
-    final next = s.nextRunAfter(DateTime.now());
 
     return Scaffold(
       backgroundColor: AppColors.bgApp,
-      appBar: const ShTopBar(title: 'Dompet Saya'),
+      appBar: const ShTopBar(title: 'Dompet & Pencairan Dana'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
@@ -35,24 +37,54 @@ class UmkmWalletPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Saldo di Dompet', style: AppText.caption),
-                const SizedBox(height: 2),
-                Text(formatRupiah(data.walletBalance(umkmId)), style: AppText.title.forest.num),
-                Text('Menunggu ditransfer Admin ke rekening Anda', style: AppText.caption),
-                const Divider(height: 24),
-                KvRow(
-                  label: 'Cair ${formatDate(next)} pukul ${s.timeLabel}',
-                  value: formatRupiah(data.walletUpcoming(umkmId)),
-                  valueStyle: AppText.label.forest,
+                Row(
+                  children: [
+                    const IconBox(icon: Icons.account_balance_wallet_outlined, size: 36, iconSize: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Saldo Rekening Shareasa', style: AppText.caption),
+                          Text(formatRupiah(balance), style: AppText.title.forest.num),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                KvRow(label: 'Total Sudah Ditransfer', value: formatRupiah(data.walletTransferred(umkmId)), last: true),
+                const SizedBox(height: 6),
+                Text(
+                  'Otomatis masuk dari setiap transaksi Lunas (ACC Admin & UMKM).',
+                  style: AppText.caption,
+                ),
+                const Divider(height: 22),
+                KvRow(label: 'Total Sudah Dicairkan', value: formatRupiah(transferred)),
+                KvRow(
+                  label: 'Menunggu ACC Lunas',
+                  value: '${pendingAcc.length} transaksi',
+                  valueStyle: pendingAcc.isEmpty ? AppText.label : AppText.label.withColor(AppColors.orange600),
+                  last: true,
+                ),
+                const SizedBox(height: 14),
+                ShButton(
+                  label: balance > 0 ? 'Cairkan Dana (${formatRupiah(balance)})' : 'Saldo Belum Tersedia',
+                  icon: Icons.outbox_rounded,
+                  block: true,
+                  onPressed: balance > 0
+                      ? () => _openWithdraw(context, ref, umkmId, balance, bank, s)
+                      : null,
+                ),
+                if (balance <= 0) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Saldo bertambah otomatis setelah transaksi berstatus Lunas (ACC Admin & UMKM).',
+                    style: AppText.micro.muted,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
           ),
-          if (s.testMode) ...[
-            const SizedBox(height: 16),
-            _TestClaimCard(umkmId: umkmId),
-          ],
           const SizedBox(height: 16),
           ShCard(
             child: Row(
@@ -63,7 +95,10 @@ class UmkmWalletPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.testMode ? 'Rekening Percobaan (Mode Uji)' : 'Rekening Tujuan Transfer', style: AppText.caption),
+                      Text(
+                        s.testMode ? 'Rekening Tujuan (Mode Uji)' : 'Rekening Tujuan Pencairan',
+                        style: AppText.caption,
+                      ),
                       const SizedBox(height: 2),
                       Text(bank.label, style: AppText.label),
                     ],
@@ -84,32 +119,35 @@ class UmkmWalletPage extends ConsumerWidget {
           if (!bank.isComplete) ...[
             const SizedBox(height: 8),
             Text(
-              'Isi rekening / e-wallet agar Admin bisa mentransfer saldo Anda.',
+              'Isi rekening / e-wallet terlebih dahulu agar Anda bisa mencairkan saldo.',
               style: AppText.caption.copyWith(color: AppColors.warning),
             ),
           ],
           const SizedBox(height: 16),
           PayoutRulesCard(settings: s),
           const SizedBox(height: 20),
-          Text('Akan Cair Berikutnya (${upcoming.length})', style: AppText.cardTitle),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Riwayat Dana Masuk (${creditedOrders.length})', style: AppText.cardTitle),
+              ),
+              if (pendingAcc.isNotEmpty)
+                TextButton(
+                  onPressed: () => context.go('/umkm/distributions'),
+                  child: Text('${pendingAcc.length} Perlu ACC →', style: AppText.caption.w700.forest),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
-          if (upcoming.isEmpty)
-            Text('Belum ada pesanan yang memenuhi syarat cair.', style: AppText.caption)
+          if (creditedOrders.isEmpty)
+            Text('Belum ada transaksi Lunas yang masuk ke saldo Anda.', style: AppText.caption)
           else
-            for (final d in upcoming) _OrderShareRow(donation: d, split: data.splitOf(d), settings: s),
-          if (waiting.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Text('Lunas, Menunggu Selesai Disalurkan (${waiting.length})', style: AppText.cardTitle),
-            const SizedBox(height: 4),
-            Text('Cair setelah status pesanan "Selesai Tersalurkan".', style: AppText.caption),
-            const SizedBox(height: 8),
-            for (final d in waiting) _OrderShareRow(donation: d, split: data.splitOf(d), settings: s),
-          ],
+            for (final d in creditedOrders) _OrderShareRow(donation: d, split: data.splitOf(d), settings: s),
           const SizedBox(height: 20),
-          Text('Riwayat Pencairan', style: AppText.cardTitle),
+          Text('Riwayat Pencairan Dana (${batches.length})', style: AppText.cardTitle),
           const SizedBox(height: 8),
           if (batches.isEmpty)
-            Text('Belum ada pencairan.', style: AppText.caption)
+            Text('Belum ada riwayat pencairan.', style: AppText.caption)
           else
             for (final b in batches) ...[
               PayoutBatchTile(batch: b),
@@ -120,15 +158,182 @@ class UmkmWalletPage extends ConsumerWidget {
     );
   }
 
+  Future<void> _openWithdraw(
+    BuildContext context,
+    WidgetRef ref,
+    String umkmId,
+    int balance,
+    VendorBankAccount bank,
+    PayoutSettings settings,
+  ) async {
+    var activeBank = bank;
+    if (!activeBank.isComplete && !settings.testMode) {
+      final saved = await showShSheet<VendorBankAccount>(
+        context,
+        title: 'Isi Rekening Tujuan Dulu',
+        builder: (ctx) => _BankForm(initial: activeBank),
+      );
+      if (saved == null || !context.mounted) return;
+      ref.read(appStoreProvider.notifier).setBankAccount(umkmId, saved);
+      activeBank = saved;
+    }
+    if (!context.mounted) return;
+    await showShSheet<void>(
+      context,
+      title: 'Konfirmasi Pencairan Dana',
+      builder: (ctx) => _WithdrawConfirmSheet(
+        umkmId: umkmId,
+        balance: balance,
+        bank: activeBank,
+        minPayout: settings.minPayout,
+        onEditBank: settings.testMode
+            ? null
+            : () async {
+                Navigator.of(ctx).pop();
+                await _editBank(context, ref, umkmId, activeBank);
+              },
+      ),
+    );
+  }
+
   Future<void> _editBank(BuildContext context, WidgetRef ref, String umkmId, VendorBankAccount current) async {
     final result = await showShSheet<VendorBankAccount>(
       context,
-      title: 'Rekening Tujuan Transfer',
+      title: 'Rekening Tujuan Pencairan',
       builder: (ctx) => _BankForm(initial: current),
     );
     if (result == null || !context.mounted) return;
     ref.read(appStoreProvider.notifier).setBankAccount(umkmId, result);
     showShToast(context, 'Rekening pencairan disimpan.', ToastType.success);
+  }
+}
+
+class _WithdrawConfirmSheet extends ConsumerStatefulWidget {
+  const _WithdrawConfirmSheet({
+    required this.umkmId,
+    required this.balance,
+    required this.bank,
+    required this.minPayout,
+    this.onEditBank,
+  });
+
+  final String umkmId;
+  final int balance;
+  final VendorBankAccount bank;
+  final int minPayout;
+  final VoidCallback? onEditBank;
+
+  @override
+  ConsumerState<_WithdrawConfirmSheet> createState() => _WithdrawConfirmSheetState();
+}
+
+class _WithdrawConfirmSheetState extends ConsumerState<_WithdrawConfirmSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final _amountCtrl = TextEditingController(text: '${widget.balance}');
+  final _noteCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final amount = int.tryParse(_amountCtrl.text.trim()) ?? 0;
+    setState(() => _submitting = true);
+    final res = await ref.read(appStoreProvider.notifier).umkmWithdrawFunds(
+          widget.umkmId,
+          amount: amount,
+          note: _noteCtrl.text.trim(),
+        );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    if (res.ok) {
+      Navigator.of(context).pop();
+      showShToast(context, res.message, ToastType.success);
+    } else {
+      showShToast(context, res.message, ToastType.warning);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShCard(
+            soft: true,
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                KvRow(label: 'Saldo Tersedia', value: formatRupiah(widget.balance), valueStyle: AppText.label.forest),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Rekening Tujuan', style: AppText.micro.muted),
+                          Text(widget.bank.label, style: AppText.caption.w700),
+                        ],
+                      ),
+                    ),
+                    if (widget.onEditBank != null)
+                      TextButton(onPressed: widget.onEditBank, child: const Text('Ubah')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          ShTextField(
+            label: 'Nominal Pencairan (Rp)',
+            controller: _amountCtrl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: (v) {
+              final n = int.tryParse((v ?? '').trim());
+              if (n == null || n <= 0) return 'Masukkan nominal lebih dari Rp 0.';
+              if (n > widget.balance) return 'Nominal melebihi saldo (${formatRupiah(widget.balance)}).';
+              if (widget.minPayout > 0 && n < widget.minPayout) {
+                return 'Minimal pencairan ${formatRupiah(widget.minPayout)}.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ShChip(
+              label: 'Tarik Semua (${formatRupiah(widget.balance)})',
+              active: _amountCtrl.text.trim() == '${widget.balance}',
+              onTap: () => setState(() => _amountCtrl.text = '${widget.balance}'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ShTextField(
+            label: 'Catatan Pencairan (Opsional)',
+            controller: _noteCtrl,
+            hint: 'Misal: Pencairan omzet harian',
+          ),
+          const SizedBox(height: 16),
+          ShButton(
+            label: 'Konfirmasi Pencairan Dana',
+            icon: Icons.verified_rounded,
+            block: true,
+            loading: _submitting,
+            onPressed: _submitting ? null : _submit,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -140,6 +345,7 @@ class _OrderShareRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final share = donation.vendorShareAmount ?? split.vendorShare;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: ShCard(
@@ -155,7 +361,8 @@ class _OrderShareRow extends StatelessWidget {
                     Text(donation.foodName, style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
                     Text(
-                      '${donation.id} · dibayar ${formatRupiah(split.total)}',
+                      '${donation.id} · dibayar ${formatRupiah(donation.totalAmount)}'
+                      '${donation.isPaidOut ? ' · Sudah dicairkan' : ' · Masuk saldo'}',
                       style: AppText.caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -168,7 +375,7 @@ class _OrderShareRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text('Bagian Anda', style: AppText.micro.muted),
-                  Text(formatRupiah(split.vendorShare), style: AppText.label.forest),
+                  Text('+${formatRupiah(share)}', style: AppText.label.forest),
                 ],
               ),
             ],
@@ -241,112 +448,6 @@ class _BankFormState extends State<_BankForm> {
               );
             },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// MODE UJI: timer mundur 1 menit sejak dana siap cair, lalu vendor bisa mengeklaim
-/// sendiri dananya ke dompet (tanpa menunggu pencairan harian).
-class _TestClaimCard extends ConsumerStatefulWidget {
-  const _TestClaimCard({required this.umkmId});
-  final String umkmId;
-
-  @override
-  ConsumerState<_TestClaimCard> createState() => _TestClaimCardState();
-}
-
-class _TestClaimCardState extends ConsumerState<_TestClaimCard> {
-  Timer? _ticker;
-  bool _claiming = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _claim() async {
-    setState(() => _claiming = true);
-    final res = await ref.read(appStoreProvider.notifier).claimPayout(widget.umkmId);
-    if (!mounted) return;
-    setState(() => _claiming = false);
-    showShToast(context, res.message, res.ok ? ToastType.success : ToastType.warning);
-  }
-
-  static String _mmss(Duration d) =>
-      '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-  @override
-  Widget build(BuildContext context) {
-    final data = ref.watch(appStoreProvider);
-    final amount = data.walletUpcoming(widget.umkmId);
-    final readyAt = ref.read(appStoreProvider.notifier).claimReadyAt(widget.umkmId);
-    // Dibulatkan ke atas agar tampilan "00:00" baru muncul saat benar-benar bisa diklaim.
-    final left = readyAt == null
-        ? Duration.zero
-        : Duration(seconds: (readyAt.difference(DateTime.now()).inMilliseconds / 1000).ceil());
-    final ready = readyAt != null && left <= Duration.zero;
-    final syarat = data.payoutSettings.requireCompleted ? 'Lunas & selesai disalurkan' : 'Lunas';
-
-    return ShCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const IconBox(icon: Icons.timer_outlined, size: 36, iconSize: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('MODE UJI · Klaim Dana', style: AppText.micro.muted),
-                    Text('Cair 1 menit ke rekening percobaan', style: AppText.label),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (readyAt == null)
-            Text(
-              'Belum ada dana yang siap cair. Pesanan harus berstatus $syarat dulu, '
-              'lalu timer 1 menit akan berjalan.',
-              style: AppText.caption,
-            )
-          else ...[
-            Text(
-              ready ? 'Siap diklaim' : _mmss(left),
-              key: const ValueKey('test-claim-countdown'),
-              style: AppText.title.forest.num,
-              textAlign: TextAlign.center,
-            ),
-            Text(
-              ready
-                  ? 'Dana ${formatRupiah(amount)} siap langsung cair ke rekening percobaan.'
-                  : 'Dana ${formatRupiah(amount)} bisa diklaim setelah timer habis.',
-              style: AppText.caption,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            ShButton(
-              label: ready ? 'Cairkan Sekarang (${formatRupiah(amount)})' : 'Tunggu ${_mmss(left)}',
-              icon: Icons.account_balance_wallet_outlined,
-              block: true,
-              loading: _claiming,
-              onPressed: ready && !_claiming ? _claim : null,
-            ),
-          ],
         ],
       ),
     );

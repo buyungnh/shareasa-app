@@ -143,7 +143,7 @@ class _PaymentProofPickerState extends State<PaymentProofPicker> {
                     Text(widget.title, style: AppText.bodySm.w700),
                     const SizedBox(height: 2),
                     Text(
-                      'Unggah screenshot bukti transfer QRIS agar Admin dapat memverifikasi pembayaran Anda.',
+                      'Unggah screenshot bukti transfer QRIS agar Admin & Pemilik UMKM dapat memverifikasi pembayaran Anda.',
                       style: AppText.micro.secondary,
                     ),
                   ],
@@ -235,6 +235,12 @@ class PaymentProofStatusBanner extends StatelessWidget {
   final VoidCallback onUpload;
   final VoidCallback onPreview;
 
+  static BadgeTone _partyTone(PaymentPartyApproval p) => switch (p) {
+        PaymentPartyApproval.approved => BadgeTone.success,
+        PaymentPartyApproval.rejected => BadgeTone.error,
+        PaymentPartyApproval.pending => BadgeTone.warning,
+      };
+
   @override
   Widget build(BuildContext context) {
     if (donation.isDirect) return const SizedBox.shrink();
@@ -265,6 +271,25 @@ class PaymentProofStatusBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          if (payStatus != PaymentConfirmationStatus.simulated &&
+              payStatus != PaymentConfirmationStatus.awaitingUpload &&
+              payStatus != PaymentConfirmationStatus.notRequired) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                StatusBadge(
+                  'Admin: ${donation.adminPaymentApproval.label}',
+                  tone: _partyTone(donation.adminPaymentApproval),
+                ),
+                StatusBadge(
+                  'UMKM: ${donation.umkmPaymentApproval.label}',
+                  tone: _partyTone(donation.umkmPaymentApproval),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           if (payStatus == PaymentConfirmationStatus.rejected) ...[
             Container(
               width: double.infinity,
@@ -282,19 +307,23 @@ class PaymentProofStatusBanner extends StatelessWidget {
             const SizedBox(height: 10),
           ] else if (payStatus == PaymentConfirmationStatus.awaitingConfirmation) ...[
             Text(
-              'Bukti pembayaran Anda sudah diterima sistem dan sedang menunggu konfirmasi dari Admin Shareasa atau warung makan penerima.',
+              donation.adminPaymentApproval == PaymentPartyApproval.approved
+                  ? 'Admin Shareasa sudah ACC. Menunggu ACC dari ${donation.umkmName} agar status menjadi Lunas.'
+                  : donation.umkmPaymentApproval == PaymentPartyApproval.approved
+                      ? '${donation.umkmName} sudah ACC. Menunggu ACC dari Admin Shareasa agar status menjadi Lunas.'
+                      : 'Bukti pembayaran Anda sedang menunggu ACC dari Admin Shareasa & ${donation.umkmName}.',
               style: AppText.caption,
             ),
             const SizedBox(height: 10),
           ] else if (payStatus == PaymentConfirmationStatus.confirmed) ...[
             Text(
-              'Pembayaran telah dikonfirmasi lunas oleh Admin / warung makan${donation.paymentConfirmedAt.isNotEmpty ? ' (${donation.paymentConfirmedAt})' : ''}.',
+              'Pembayaran telah dikonfirmasi lunas oleh Admin & ${donation.umkmName}${donation.paymentConfirmedAt.isNotEmpty ? ' (${donation.paymentConfirmedAt})' : ''}.',
               style: AppText.caption.withColor(AppColors.success),
             ),
             const SizedBox(height: 10),
           ] else ...[
             Text(
-              'Belum ada bukti pembayaran yang diunggah untuk transaksi ini. Unggah struk agar Admin dapat mengonfirmasi status Lunas.',
+              'Belum ada bukti pembayaran yang diunggah untuk transaksi ini. Unggah struk agar Admin & UMKM dapat mengonfirmasi status Lunas.',
               style: AppText.caption,
             ),
             const SizedBox(height: 10),
@@ -335,7 +364,7 @@ class PaymentProofStatusBanner extends StatelessWidget {
           ],
           if (donation.needsPaymentUpload)
             ShButton(
-              label: donation.hasPaymentProof ? 'Kirim Ulang Bukti Pembayaran' : 'Unggah & Kirim Bukti ke Admin',
+              label: donation.hasPaymentProof ? 'Kirim Ulang Bukti Pembayaran' : 'Unggah & Kirim Bukti Bayar',
               icon: Icons.upload_file_rounded,
               variant: payStatus == PaymentConfirmationStatus.rejected
                   ? ShButtonVariant.primary
@@ -438,7 +467,7 @@ class _UploadPaymentProofSheetBodyState extends State<_UploadPaymentProofSheetBo
         ),
         const SizedBox(height: 16),
         ShButton(
-          label: 'Kirim Bukti ke Panel Admin',
+          label: 'Kirim Bukti Pembayaran',
           icon: Icons.send_rounded,
           block: true,
           onPressed: () {
@@ -454,7 +483,7 @@ class _UploadPaymentProofSheetBodyState extends State<_UploadPaymentProofSheetBo
             Navigator.of(context).pop();
             showShToast(
               context,
-              'Bukti pembayaran ${widget.donation.id} dikirim ke Panel Admin!',
+              'Bukti pembayaran ${widget.donation.id} dikirim ke Admin & UMKM!',
               ToastType.success,
             );
           },

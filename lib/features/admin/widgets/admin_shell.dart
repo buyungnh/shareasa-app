@@ -12,7 +12,6 @@ const adminNavTabs = [
   NavTab('Produk', Icons.inventory_2_outlined),
   NavTab('Pesanan', Icons.local_shipping_outlined),
   NavTab('Promo', Icons.local_offer_outlined),
-  NavTab('Pencairan', Icons.account_balance_wallet_outlined),
   NavTab('Pengguna', Icons.manage_accounts_outlined),
 ];
 

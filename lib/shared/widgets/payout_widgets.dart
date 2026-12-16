@@ -68,7 +68,7 @@ class RevenueSplitDetail extends StatelessWidget {
   }
 }
 
-/// Penjelasan singkat aturan pencairan yang sedang berlaku.
+/// Penjelasan singkat aturan bagi hasil & pencairan saldo di akun UMKM.
 class PayoutRulesCard extends StatelessWidget {
   const PayoutRulesCard({super.key, required this.settings});
   final PayoutSettings settings;
@@ -77,32 +77,28 @@ class PayoutRulesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = settings;
     final lines = [
-      'Pembayaran QRIS donatur masuk ke rekening Admin Shareasa.',
-      'Setiap hari pukul ${s.timeLabel} WIB, bagian vendor otomatis masuk dompet${s.enabled ? '' : ' (sedang dinonaktifkan Admin)'}.',
-      s.requireCompleted
-          ? 'Pesanan ikut cair bila sudah Lunas dan selesai disalurkan.'
-          : 'Pesanan ikut cair begitu pembayarannya Lunas.',
+      'Setiap transaksi yang berstatus Lunas (ACC Admin & UMKM) otomatis menambah Saldo Rekening Shareasa Anda.',
+      'Pemilik UMKM dapat langsung mengajukan & mengonfirmasi Pencairan Dana ke rekening tujuan kapan saja dari halaman ini.',
       'Komisi Shareasa ${_pct(s.commissionPercent)} dari nilai makanan'
           '${s.fidyahCommissionPercent == s.commissionPercent ? '' : ' (fidyah ${_pct(s.fidyahCommissionPercent)})'}.',
       if (s.restaurantTaxPercent > 0)
-        'Pajak restoran ${_pct(s.restaurantTaxPercent)} dari harga makanan ikut masuk dompet vendor untuk disetor vendor.',
+        'Pajak restoran ${_pct(s.restaurantTaxPercent)} dari harga makanan ikut masuk saldo UMKM untuk disetor vendor.',
       if (s.adminVatPercent > 0)
-        'PPN ${_pct(s.adminVatPercent)} atas biaya admin ditahan Admin untuk disetor (bukan keuntungan).',
+        'PPN ${_pct(s.adminVatPercent)} atas biaya admin ditahan Shareasa untuk disetor (bukan keuntungan).',
       s.vendorShippingToVendor
           ? 'Ongkir "Diantar Vendor" 100% untuk vendor.'
           : 'Ongkir "Diantar Vendor" tetap di Admin.',
       s.gosendShippingToVendor
           ? 'Ongkir GoSend diteruskan ke vendor.'
           : 'Ongkir GoSend tetap di Admin untuk membayar driver.',
-      if (s.minPayout > 0) 'Saldo di bawah ${formatRupiah(s.minPayout)} dibawa ke hari berikutnya.',
-      'Admin mentransfer saldo ke rekening vendor lalu menandai "Sudah Ditransfer".',
+      if (s.minPayout > 0) 'Minimal pencairan per penarikan adalah ${formatRupiah(s.minPayout)}.',
     ];
     return ShCard(
       soft: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Aturan Pencairan', style: AppText.cardTitle),
+          Text('Aturan Bagi Hasil & Pencairan', style: AppText.cardTitle),
           const SizedBox(height: 8),
           for (final l in lines)
             Padding(
@@ -173,10 +169,14 @@ class PayoutBatchTile extends StatelessWidget {
               ?trailing,
             ],
           ),
+          if (b.bankLabel.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Tujuan: ${b.bankLabel}', style: AppText.caption),
+          ],
           if (b.isTransferred && (b.transferredAt.isNotEmpty || b.note.isNotEmpty)) ...[
             const SizedBox(height: 4),
             Text(
-              [if (b.transferredAt.isNotEmpty) 'Ditransfer ${b.transferredAt}', if (b.note.isNotEmpty) b.note].join(' · '),
+              [if (b.transferredAt.isNotEmpty) 'Dicairkan ${b.transferredAt}', if (b.note.isNotEmpty) b.note].join(' · '),
               style: AppText.caption,
             ),
           ],

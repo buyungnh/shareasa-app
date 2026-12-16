@@ -230,6 +230,23 @@ abstract final class DbMap {
       paymentUploadedAt: _when(r['waktu_unggah_bayar']),
       paymentConfirmedAt: _when(r['waktu_konfirmasi_bayar']),
       paymentRejectionReason: _s(r['alasan_tolak_bayar']),
+      adminPaymentApproval: () {
+        final raw = r['acc_admin'] as String?;
+        if (raw != null && raw.isNotEmpty) return PaymentPartyApproval.fromDb(raw);
+        if (r['status_bayar'] == 'lunas') return PaymentPartyApproval.approved;
+        if (r['status_bayar'] == 'gagal') return PaymentPartyApproval.rejected;
+        return PaymentPartyApproval.pending;
+      }(),
+      umkmPaymentApproval: () {
+        final raw = r['acc_umkm'] as String?;
+        if (raw != null && raw.isNotEmpty) return PaymentPartyApproval.fromDb(raw);
+        if (r['status_bayar'] == 'lunas') return PaymentPartyApproval.approved;
+        return PaymentPartyApproval.pending;
+      }(),
+      adminPaymentRejectionReason: _s(r['alasan_tolak_admin']),
+      umkmPaymentRejectionReason: _s(r['alasan_tolak_umkm']),
+      creditedToWallet: r['masuk_saldo_at'] != null,
+      vendorShareAmount: (r['bagian_vendor'] as num?)?.round(),
       payoutId: _s(r['pencairan_id']),
       paidOutAt: r['dicairkan_at'] == null ? '' : _s(r['dicairkan_at']).split('T').first,
       foodTax: _i(r['pajak_resto']),
@@ -555,6 +572,57 @@ abstract final class DbMap {
     );
   }
 
+  static UmkmAnalyticsSummary umkmAnalytics(Map<String, dynamic> r) {
+    Map<String, int> intMap(Object? raw) {
+      if (raw is! Map) return const {};
+      return {for (final e in raw.entries) '${e.key}': _i(e.value)};
+    }
+
+    final rawTop = (r['top_products'] as List?) ?? const [];
+    final rawDaily = (r['daily_trend'] as List?) ?? const [];
+
+    return UmkmAnalyticsSummary(
+      totalOrders: _i(r['total_orders']),
+      paidOrders: _i(r['paid_orders']),
+      completedOrders: _i(r['completed_orders']),
+      pendingAccUmkm: _i(r['pending_acc_umkm']),
+      totalGmv: _i(r['total_gmv']),
+      netRevenue: _i(r['net_revenue']),
+      walletBalance: _i(r['wallet_balance']),
+      totalWithdrawn: _i(r['total_withdrawn']),
+      totalPortions: _i(r['total_portions']),
+      aov: _i(r['aov']),
+      productViews: _i(r['product_views']),
+      addToCartCount: _i(r['add_to_cart']),
+      conversionRate: _d(r['conversion_rate']),
+      totalProducts: _i(r['total_products']),
+      lowStockProducts: _i(r['low_stock_products']),
+      averageRating: _d(r['average_rating']),
+      reviewCount: _i(r['review_count']),
+      topProducts: [
+        for (final item in rawTop.whereType<Map>())
+          TopProductStat(
+            name: _s(item['name'], '-'),
+            portions: _i(item['portions']),
+            revenue: _i(item['revenue']),
+            orders: _i(item['orders']),
+          ),
+      ],
+      dailyTrend: [
+        for (final item in rawDaily.whereType<Map>())
+          DailySalesPoint(
+            date: _s(item['date']),
+            label: _s(item['label']),
+            revenue: _i(item['revenue']),
+            portions: _i(item['portions']),
+            orders: _i(item['orders']),
+          ),
+      ],
+      ordersByStatus: intMap(r['orders_by_status']),
+      ordersByCourier: intMap(r['orders_by_courier']),
+    );
+  }
+
   // ------------------------------------------------------------ pencairan dana vendor
   static PayoutSettings payoutSettings(Map<String, dynamic> r) {
     final jam = _s(r['jam_cair'], '23:59').split(':');
@@ -606,6 +674,9 @@ abstract final class DbMap {
       status: PayoutBatchStatus.fromDb(_s(r['status'])),
       transferredAt: transferredAt == null ? '' : formatDateTime(transferredAt.toLocal()),
       note: _s(r['catatan']),
+      bankName: _s(r['nama_bank']),
+      accountNumber: _s(r['nomor_rekening']),
+      accountHolder: _s(r['atas_nama']),
     );
   }
 

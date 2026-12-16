@@ -31,6 +31,7 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
     final mine = data.productsOfUmkm(myId);
     final totalStock = mine.fold<int>(0, (s, p) => s + (p.isAvailable ? p.stockAvailable : 0));
     final incoming = data.requests.where((r) => r.umkmId == myId && r.status == RequestStatus.submitted).toList();
+    final pendingAcc = data.pendingPaymentAccFor(myId);
     final activeDist = data.donations.where((d) => d.umkmId == myId && d.status != DonationStatus.completed).firstOrNull;
     final today = DateUtils.dateOnly(DateTime.now());
     final monday = today.subtract(Duration(days: today.weekday - 1));
@@ -73,8 +74,47 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const StoreOnlineSwitch(),
+                  if (pendingAcc.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ShCard(
+                      padding: const EdgeInsets.all(14),
+                      onTap: () => pendingAcc.length == 1
+                          ? context.push('/umkm/distributions/${pendingAcc.first.id}/status')
+                          : context.go('/umkm/distributions'),
+                      child: Row(
+                        children: [
+                          const IconBox(
+                            icon: Icons.receipt_long_rounded,
+                            bg: AppColors.warningBg,
+                            fg: AppColors.warning,
+                            size: 40,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${pendingAcc.length} Bukti Bayar Perlu ACC Anda',
+                                  style: AppText.bodySm.w700,
+                                ),
+                                Text(
+                                  'Segera cek bukti bayar & ACC tanpa menunggu Admin.',
+                                  style: AppText.micro.secondary,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text('ACC →', style: AppText.caption.w700.forest),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   _WalletShortcut(data: data, umkmId: myId),
+                  const SizedBox(height: 10),
+                  _AnalyticsShortcut(data: data, umkmId: myId),
                   const SizedBox(height: 16),
                   WeekStrip(
                     start: monday,
@@ -129,14 +169,28 @@ class _UmkmHomePageState extends ConsumerState<UmkmHomePage> {
                           onTap: () => context.push('/umkm/availability'),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: QuickTile(
+                          icon: Icons.analytics_outlined,
+                          iconColor: AppColors.forest700,
+                          label: 'Analitik Toko',
+                          bg: AppColors.tileMint,
+                          onTap: () => context.push('/umkm/analytics'),
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: QuickTile(
-                          icon: Icons.schedule_rounded,
+                          icon: Icons.account_balance_wallet_outlined,
                           iconColor: const Color(0xFFC24155),
-                          label: 'Riwayat Donasi',
+                          label: 'Pencairan Dana',
                           bg: AppColors.tileRose,
-                          onTap: () => context.push('/umkm/history'),
+                          onTap: () => context.push('/umkm/wallet'),
                         ),
                       ),
                     ],
@@ -276,7 +330,7 @@ class WeekStrip extends StatelessWidget {
   }
 }
 
-/// Ringkasan dompet di beranda UMKM → halaman Dompet Saya.
+/// Ringkasan dompet & pencairan di beranda UMKM → halaman Dompet & Pencairan Dana.
 class _WalletShortcut extends StatelessWidget {
   const _WalletShortcut({required this.data, required this.umkmId});
   final AppData data;
@@ -284,7 +338,8 @@ class _WalletShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = data.payoutSettings;
+    final balance = data.walletBalance(umkmId);
+    final withdrawn = data.walletTransferred(umkmId);
     return ShCard(
       padding: const EdgeInsets.all(12),
       child: InkWell(
@@ -297,11 +352,10 @@ class _WalletShortcut extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Dompet Saya', style: AppText.label),
+                  Text('Saldo Rekening Shareasa', style: AppText.label),
                   const SizedBox(height: 2),
                   Text(
-                    'Saldo ${formatRupiah(data.walletBalance(umkmId))} · '
-                    'cair ${s.timeLabel}: ${formatRupiah(data.walletUpcoming(umkmId))}',
+                    '${formatRupiah(balance)} · sudah dicairkan ${formatRupiah(withdrawn)}',
                     style: AppText.caption,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -309,7 +363,60 @@ class _WalletShortcut extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+            const SizedBox(width: 8),
+            ShButton(
+              label: 'Cairkan',
+              variant: ShButtonVariant.sage,
+              small: true,
+              onPressed: () => context.push('/umkm/wallet'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ringkasan analitik pembelian di beranda UMKM → halaman Analitik UMKM.
+class _AnalyticsShortcut extends StatelessWidget {
+  const _AnalyticsShortcut({required this.data, required this.umkmId});
+  final AppData data;
+  final String umkmId;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = data.effectiveUmkmAnalytics(umkmId);
+    return ShCard(
+      padding: const EdgeInsets.all(12),
+      child: InkWell(
+        onTap: () => context.push('/umkm/analytics'),
+        child: Row(
+          children: [
+            const IconBox(
+              icon: Icons.analytics_outlined,
+              bg: AppColors.tileAmber,
+              fg: AppColors.orange600,
+              size: 36,
+              iconSize: 18,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Dasbor Analitik Toko', style: AppText.label),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Omzet ${formatRupiah(s.totalGmv)} · ${s.totalOrders} pembelian · ${s.totalPortions} porsi',
+                    style: AppText.caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text('Lihat →', style: AppText.caption.w700.forest),
           ],
         ),
       ),
