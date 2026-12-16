@@ -91,7 +91,10 @@ class WishlistPage extends ConsumerWidget {
                                   variant: ShButtonVariant.secondary,
                                   small: true,
                                   onPressed: () {
-                                    store.addToCart(food.id, portions: 2);
+                                    if (!store.addToCart(food.id, portions: 2)) {
+                                      showShToast(context, AppData.notConnectedMessage, ToastType.warning);
+                                      return;
+                                    }
                                     showShToast(context, '2 porsi ditambahkan ke keranjang.', ToastType.success);
                                   },
                                 ),

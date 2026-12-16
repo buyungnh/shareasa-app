@@ -239,6 +239,23 @@ class AppData {
     return c;
   }
 
+  /// Data server: warung hanya bisa menerima pesanan bila sudah tertaut ke akun UMKM
+  /// (`umkm.owner_id`). Tanpa akun, pesanan & notifikasinya tidak sampai ke siapa pun.
+  /// Data demo (tanpa pemilik sama sekali) tetap bisa dipesan semua.
+  bool get usesStoreAccounts => umkms.any((u) => u.hasOwner);
+
+  /// Warung ini bisa menerima pesanan (punya akun UMKM yang akan menerima & memprosesnya).
+  bool acceptsOrders(Umkm? u) => u != null && (!usesStoreAccounts || u.hasOwner);
+
+  /// Makanan ini bisa dipesan (warungnya terhubung ke akun UMKM).
+  bool foodAcceptsOrders(String? foodId) {
+    final f = foodById(foodId);
+    return f != null && acceptsOrders(umkmById(f.umkmId));
+  }
+
+  static const notConnectedMessage =
+      'Warung ini belum terhubung ke akun UMKM di Shareasa, jadi pesanan belum bisa diterima. Pilih warung lain.';
+
   /// UMKM di kota yang sama dengan [location] (mis. kota profil pengguna).
   /// Lokasi kosong → semua UMKM (tanpa filter).
   List<Umkm> umkmsIn(String location) {
@@ -318,7 +335,10 @@ class AppData {
           }
           ShippingQuote? quote;
           String? problem;
-          if (umkm == null || !umkm.hasLocation) {
+          if (!acceptsOrders(umkm)) {
+            problem = '${umkm?.name ?? 'Warung ini'} belum terhubung ke akun UMKM, jadi pesanan tidak akan '
+                'sampai ke warung. Hapus dari keranjang lalu pilih warung lain.';
+          } else if (umkm == null || !umkm.hasLocation) {
             problem = 'Lokasi toko ${umkm?.name ?? ''} belum diatur, ongkir belum bisa dihitung.';
           } else if (dest == null) {
             problem = 'Pilih lembaga tujuan atau aktifkan lokasi untuk menghitung ongkir.';
@@ -637,9 +657,13 @@ class AppStore extends Notifier<AppData> {
       donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
           ? null
           : state.donationDraft.copyWith(foodId: firstFood.id),
-      fidyahDraft: s.umkms.any((u) => u.id == state.fidyahDraft.umkmId) || s.umkms.isEmpty
-          ? null
-          : state.fidyahDraft.copyWith(umkmId: s.umkms.first.id),
+      fidyahDraft: () {
+        // Warung fidyah default harus yang terhubung ke akun UMKM (lihat [AppData.acceptsOrders]).
+        final owned = s.umkms.any((u) => u.hasOwner);
+        bool ok(Umkm u) => !owned || u.hasOwner;
+        if (s.umkms.isEmpty || s.umkms.any((u) => u.id == state.fidyahDraft.umkmId && ok(u))) return null;
+        return state.fidyahDraft.copyWith(umkmId: (s.umkms.where(ok).firstOrNull ?? s.umkms.first).id);
+      }(),
     );
   }
 
@@ -862,6 +886,7 @@ class AppStore extends Notifier<AppData> {
     final isDirect = d.mode == DonationMode.directFood;
     final food = isDirect ? null : state.foodById(d.foodId);
     final umkm = food == null ? null : state.umkmById(food.umkmId);
+    if (!isDirect && !state.acceptsOrders(umkm)) throw StateError(AppData.notConnectedMessage);
     final donor = state.profileOf(AppRole.donor);
     final id = _txCode('DON');
     final subtotal = isDirect ? 0 : d.portions * (food?.pricePerPortion ?? 0);
@@ -1011,11 +1036,16 @@ class AppStore extends Notifier<AppData> {
       updateDonationDraft((d) => d.copyWith(mode: DonationMode.umkmSponsor, foodId: foodId, portions: portions));
 
   // ---------------------------------------------------------------- Fidyah (DON-15)
-  /// Warung makan yang boleh menerima amanah fidyah: UMKM di kota donatur
-  /// (bila belum ada, semua UMKM agar fidyah tetap bisa disalurkan).
+  /// Warung makan yang boleh menerima amanah fidyah: hanya yang terhubung ke akun UMKM
+  /// (agar pesanan & notifikasinya sampai), utamakan yang di kota donatur, lalu yang
+  /// sedang online. Bila di kota donatur belum ada, semua warung yang terhubung.
   List<Umkm> fidyahUmkmCandidates() {
-    final local = state.umkmsIn(state.profileOf(AppRole.donor).city);
-    return local.isEmpty ? state.umkms : local;
+    final connected = state.umkms.where(state.acceptsOrders).toList();
+    final city = AppData.cityKey(state.profileOf(AppRole.donor).city);
+    final local = [for (final u in state.umkmsIn(state.profileOf(AppRole.donor).city)) if (state.acceptsOrders(u)) u];
+    final pool = city.isEmpty || local.isEmpty ? connected : local;
+    final online = pool.where((u) => u.isActiveNow).toList();
+    return online.isEmpty ? pool : online;
   }
 
   /// Donatur memilih lembaga (panti/rusunawa) tujuan fidyah; warung makan
@@ -1030,7 +1060,13 @@ class AppStore extends Notifier<AppData> {
 
   Donation confirmFidyah() {
     final f = state.fidyahDraft;
-    final umkm = state.umkmById(f.umkmId) ?? state.umkms.first;
+    // Warung harus terhubung ke akun UMKM agar amanah & notifikasinya sampai.
+    var umkm = state.umkmById(f.umkmId);
+    if (!state.acceptsOrders(umkm)) {
+      final c = fidyahUmkmCandidates();
+      if (c.isNotEmpty) umkm = c[_rand.nextInt(c.length)];
+    }
+    umkm ??= state.umkms.first;
     final total = fidyahTotal(f);
     final portions = fidyahPortions(total);
     final id = _txCode('FID');
@@ -1909,7 +1945,9 @@ class AppStore extends Notifier<AppData> {
   }
 
   // ---------------------------------------------------------------- Keranjang, Wishlist, Ulasan, Retur, Komunitas
-  void addToCart(String productId, {int portions = 1}) {
+  /// Menambah ke keranjang. `false` bila warungnya belum bisa menerima pesanan.
+  bool addToCart(String productId, {int portions = 1}) {
+    if (!state.foodAcceptsOrders(productId)) return false;
     final existing = state.cart.where((c) => c.productId == productId).firstOrNull;
     final updated = existing == null
         ? [...state.cart, CartItem(productId: productId, portions: portions.clamp(1, 100))]
@@ -1919,6 +1957,7 @@ class AppStore extends Notifier<AppData> {
           ];
     state = state.copyWith(cart: updated);
     trackEvent('add_to_cart', pagePath: '/donor/cart', productId: productId);
+    return true;
   }
 
   void updateCartQty(String productId, int portions) {

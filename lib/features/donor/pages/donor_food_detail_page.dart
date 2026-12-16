@@ -120,6 +120,7 @@ class _DonorFoodDetailPageState extends ConsumerState<DonorFoodDetailPage> {
     final data = ref.watch(appStoreProvider);
     final store = ref.read(appStoreProvider.notifier);
     final food = data.foodById(widget.foodId);
+    final connected = data.foodAcceptsOrders(widget.foodId);
     if (food == null) {
       return const NotFoundScaffold(
         title: 'Detail Makanan',
@@ -417,6 +418,8 @@ class _DonorFoodDetailPageState extends ConsumerState<DonorFoodDetailPage> {
                 children: [
                   Text('Mulai dari', style: AppText.caption),
                   Text('${formatCurrency(food.pricePerPortion, currency)}/porsi', style: AppText.cardTitle.forest.num),
+                  if (!connected)
+                    Text('Warung belum terhubung · belum bisa dipesan', style: AppText.micro.muted),
                 ],
               ),
             ),
@@ -424,9 +427,12 @@ class _DonorFoodDetailPageState extends ConsumerState<DonorFoodDetailPage> {
               label: '+ Keranjang',
               variant: ShButtonVariant.secondary,
               small: true,
-              onPressed: food.isAvailable
+              onPressed: food.isAvailable && connected
                   ? () {
-                      store.addToCart(food.id, portions: 2);
+                      if (!store.addToCart(food.id, portions: 2)) {
+                        showShToast(context, AppData.notConnectedMessage, ToastType.warning);
+                        return;
+                      }
                       showShToast(context, '2 porsi ditambahkan ke keranjang.', ToastType.success);
                     }
                   : null,
@@ -436,7 +442,7 @@ class _DonorFoodDetailPageState extends ConsumerState<DonorFoodDetailPage> {
               // Label ringkas agar harga + 2 tombol muat di layar HP (sebelumnya meluber).
               label: 'Donasikan',
               small: true,
-              onPressed: food.isAvailable
+              onPressed: food.isAvailable && connected
                   ? () {
                       store.startSponsorDraft(food.id);
                       context.push('/donor/donate/new');

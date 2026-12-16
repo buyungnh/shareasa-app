@@ -89,6 +89,7 @@ class Umkm {
     bool clearDistance = false,
     bool? isOnline,
     DateTime? lastActiveAt,
+    String? ownerId,
   }) {
     return Umkm(
       id: id,
@@ -110,7 +111,7 @@ class Umkm {
       image: image ?? this.image,
       isOnline: isOnline ?? this.isOnline,
       lastActiveAt: lastActiveAt ?? this.lastActiveAt,
-      ownerId: ownerId,
+      ownerId: ownerId ?? this.ownerId,
     );
   }
 }

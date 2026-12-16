@@ -184,7 +184,7 @@ class UmkmDetailPage extends ConsumerWidget {
                           _DirectUmkmChatButton(umkm: umkm, viewer: viewer)
                         else
                           Text(
-                            'Toko katalog ini belum memiliki akun pengelola aktif untuk chat.',
+                            'Warung katalog ini belum terhubung ke akun UMKM, jadi belum bisa menerima pesanan maupun chat.',
                             style: AppText.micro.muted,
                           ),
                       ],

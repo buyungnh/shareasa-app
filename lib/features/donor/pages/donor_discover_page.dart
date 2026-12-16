@@ -48,7 +48,11 @@ List<FoodProduct> filterDonorFoods(AppData data, DonorFilters f) {
     default:
       list.sort((a, b) => b.fundedPortions.compareTo(a.fundedPortions));
   }
-  return list;
+  // Menu dari warung yang terhubung ke akun UMKM (bisa menerima pesanan) tampil lebih dulu.
+  return [
+    for (final p in list) if (data.foodAcceptsOrders(p.id)) p,
+    for (final p in list) if (!data.foodAcceptsOrders(p.id)) p,
+  ];
 }
 
 /// DON-02 — Jelajahi Donasi Makanan (Katalog >= 15 Produk, Filter, Sort, Mode Tampilan, Responsif).
@@ -308,7 +312,10 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
                       onTap: () => context.push('/donor/food/${food.id}'),
                       onToggleWishlist: () => store.toggleWishlist(food.id),
                       onAddCart: () {
-                        store.addToCart(food.id, portions: 2);
+                        if (!store.addToCart(food.id, portions: 2)) {
+                          showShToast(context, AppData.notConnectedMessage, ToastType.warning);
+                          return;
+                        }
                         showShToast(context, '2 porsi ${food.name} masuk keranjang.', ToastType.success);
                       },
                     ),

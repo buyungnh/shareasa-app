@@ -24,6 +24,10 @@ class _DonationConfirmPageState extends ConsumerState<DonationConfirmPage> {
   Future<void> _submit() async {
     final draft = ref.read(appStoreProvider).donationDraft;
     final isDirect = draft.mode == DonationMode.directFood;
+    if (!isDirect && !ref.read(appStoreProvider).foodAcceptsOrders(draft.foodId)) {
+      showShToast(context, AppData.notConnectedMessage, ToastType.warning);
+      return;
+    }
     if (!isDirect && ref.read(syncEnabledProvider) && draft.paymentProofPath.isEmpty) {
       showShToast(
         context,
