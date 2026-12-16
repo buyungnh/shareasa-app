@@ -8,6 +8,8 @@ import 'shared/data/chat_realtime.dart';
 import 'shared/data/notification_realtime.dart';
 import 'shared/data/presence_realtime.dart';
 import 'shared/data/sync_service.dart';
+import 'shared/state/in_app_alerts.dart';
+import 'shared/widgets/in_app_alert_banner.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -21,6 +23,8 @@ class ShareasaApp extends ConsumerWidget {
     // Notifikasi & chat baru dari Supabase (Realtime) → perbarui data & tampilan langsung.
     ref.watch(notificationRealtimeProvider);
     ref.watch(chatRealtimeProvider);
+    // Pop-up order baru (UMKM) & pesan chat baru pada mode demo (data lokal).
+    ref.watch(localAlertsProvider);
     // Status Online/Offline vendor (Realtime) & tanda aktif dari aplikasi penjual.
     ref.watch(presenceRealtimeProvider);
     ref.watch(storeHeartbeatProvider);
@@ -45,6 +49,10 @@ class ShareasaApp extends ConsumerWidget {
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: AppTheme.lightTheme,
       routerConfig: ref.watch(routerProvider),
+      builder: (context, child) => InAppAlertHost(
+        onOpenRoute: (route) => ref.read(routerProvider).push(route),
+        child: child ?? const SizedBox.shrink(),
+      ),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

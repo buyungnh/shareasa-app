@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/services/providers.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../state/app_store.dart';
+import '../state/in_app_alerts.dart';
 import 'sync_service.dart';
 
 /// Menyimpan `remoteChatId` dari ruang chat yang sedang dibuka pengguna agar
@@ -43,14 +44,18 @@ final chatRealtimeProvider = Provider<void>((ref) {
                 currentRole: role,
                 activeRemoteChatId: activeId,
               );
+          final cid = row['chat_id'] as String?;
+          final senderId = row['pengirim_id'] as String?;
+          final fromOther = senderId != null && senderId != uid;
           if (!handled) {
-            ref.read(syncServiceProvider).refreshChatsOnly();
+            ref.read(syncServiceProvider).refreshChatsOnly().then((_) {
+              if (fromOther) _alertIncoming(ref, row, activeId);
+            });
           } else {
-            final cid = row['chat_id'] as String?;
-            final senderId = row['pengirim_id'] as String?;
-            if (cid != null && activeId == cid && senderId != null && senderId != uid) {
+            if (cid != null && activeId == cid && fromOther) {
               ref.read(supabaseRepositoryProvider)?.markChatReadById(cid);
             }
+            if (fromOther) _alertIncoming(ref, row, activeId);
           }
         },
       )
@@ -74,3 +79,42 @@ final chatRealtimeProvider = Provider<void>((ref) {
 
   ref.onDispose(() => client.removeChannel(channel));
 });
+
+/// Munculkan notifikasi pesan baru, kecuali pengguna sedang membuka ruang chat tersebut.
+void _alertIncoming(Ref ref, Map<String, dynamic> row, String? activeRemoteId) {
+  final cid = row['chat_id'] as String?;
+  final thread = ref.read(appStoreProvider).chatByRemoteId(cid);
+  final viewing = (cid != null && cid == ref.read(activeRemoteChatIdProvider)) ||
+      (cid != null && cid == activeRemoteId) ||
+      (thread != null && thread.id == ref.read(activeChatThreadIdProvider));
+  if (viewing) return;
+  final text = ((row['isi'] as String?) ?? '').trim();
+  final msgId = '${row['id'] ?? DateTime.now().microsecondsSinceEpoch}';
+  if (thread == null) {
+    deliverAlert(
+      ref,
+      InAppAlert(
+        id: 'chat-$msgId',
+        kind: InAppAlertKind.chat,
+        title: 'Pesan Baru',
+        body: text.isEmpty ? 'Anda menerima pesan baru.' : text,
+        route: '/chat',
+        label: 'PESAN BARU',
+      ),
+    );
+    return;
+  }
+  final msg = thread.messages.where((m) => m.id == msgId).firstOrNull;
+  final sender = msg?.senderName ?? 'Pengguna Shareasa';
+  deliverAlert(
+    ref,
+    InAppAlert(
+      id: 'chat-$msgId',
+      kind: InAppAlertKind.chat,
+      title: 'Pesan Baru dari $sender',
+      body: text.isEmpty ? (msg?.text ?? '') : text,
+      route: '/chat/${thread.txId}?channel=${thread.channelType.dbValue}',
+      label: 'PESAN BARU',
+    ),
+  );
+}

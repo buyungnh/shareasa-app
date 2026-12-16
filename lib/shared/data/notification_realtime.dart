@@ -2,15 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/providers.dart';
-import '../../core/services/system_notifications.dart';
 import '../../features/auth/state/auth_controller.dart';
-import '../state/app_store.dart';
+import '../state/in_app_alerts.dart';
 import 'sync_service.dart';
 
 /// Langganan Realtime ke baris baru di `notifications` milik akun yang login (RLS
 /// membatasi ke `user_id` sendiri). Setiap notifikasi baru:
 /// 1) memuat ulang data dari server (daftar notifikasi & status ikut terbaru);
-/// 2) menampilkan notifikasi sistem bila "Notifikasi Push" di Pengaturan menyala.
+/// 2) memunculkan pop-up di dalam aplikasi (mis. "PESANAN BARU" untuk UMKM), atau
+///    notifikasi sistem bila aplikasi sedang di latar belakang.
+///
+/// Notifikasi kategori `Chat` tidak dimunculkan di sini: pesan chat ditangani
+/// [chatRealtimeProvider] yang tahu ruang chat mana yang sedang dibuka.
 ///
 /// Aktif hanya untuk akun asli dengan data server (`syncEnabledProvider`).
 /// Cukup di-`watch` dari akar aplikasi.
@@ -30,13 +33,20 @@ final notificationRealtimeProvider = Provider<void>((ref) {
         callback: (payload) {
           final row = payload.newRecord;
           ref.read(syncServiceProvider).refresh();
-          if (!ref.read(appStoreProvider).settings.pushNotifications) return;
+          final category = (row['kategori'] as String?) ?? '';
+          if (category == 'Chat') return;
           final title = (row['judul'] as String?)?.trim();
-          final body = (row['ringkasan'] as String?) ?? (row['isi'] as String?) ?? '';
-          ref.read(systemNotificationsProvider).show(
-                title == null || title.isEmpty ? 'Shareasa' : title,
-                body,
-              );
+          deliverAlert(
+            ref,
+            alertFromNotification(
+              id: '${row['id'] ?? DateTime.now().microsecondsSinceEpoch}',
+              category: category,
+              title: title == null || title.isEmpty ? 'Shareasa' : title,
+              body: (row['ringkasan'] as String?) ?? (row['isi'] as String?) ?? '',
+              route: row['rute_tujuan'] as String?,
+              role: ref.read(authControllerProvider).role,
+            ),
+          );
         },
       )
       .subscribe();

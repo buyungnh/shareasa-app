@@ -10,6 +10,7 @@ import '../../../shared/data/chat_realtime.dart';
 import '../../../shared/data/sync_service.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../../shared/state/in_app_alerts.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/online_badge.dart';
 import '../../../shared/widgets/profile_avatar.dart';
@@ -387,6 +388,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   bool _loading = false;
   String? _loadError;
   ActiveRemoteChatIdNotifier? _activeChatNotifier;
+  ActiveChatThreadIdNotifier? _activeThreadNotifier;
 
   ChatChannelType _resolvedChannel(AppRole role, [List<ChatThread>? chats]) {
     if (widget.channelParam != null && widget.channelParam!.isNotEmpty) {
@@ -403,6 +405,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   void initState() {
     super.initState();
     _activeChatNotifier = ref.read(activeRemoteChatIdProvider.notifier);
+    _activeThreadNotifier = ref.read(activeChatThreadIdProvider.notifier);
     Future.microtask(_initRoom);
   }
 
@@ -415,6 +418,9 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     if (local != null) {
       store.markChatRead(widget.txId, auth.role, channel: channel);
       _activeChatNotifier?.setActive(local.remoteChatId);
+      _activeThreadNotifier?.setActive(local.id);
+      // Tutup pop-up pesan baru bila pengguna sudah membuka ruang chat-nya.
+      ref.read(inAppAlertProvider.notifier).dismiss();
     }
     _scrollToEnd();
 
@@ -457,6 +463,10 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     final notifier = _activeChatNotifier;
     if (notifier != null) {
       Future.microtask(() => notifier.setActive(null));
+    }
+    final threadNotifier = _activeThreadNotifier;
+    if (threadNotifier != null) {
+      Future.microtask(() => threadNotifier.setActive(null));
     }
     _input.dispose();
     _scroll.dispose();
