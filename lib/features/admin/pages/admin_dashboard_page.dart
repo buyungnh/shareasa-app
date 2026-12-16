@@ -153,6 +153,31 @@ class AdminDashboardPage extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              ShCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () => context.push('/admin/reports'),
+                child: Row(
+                  children: [
+                    const IconBox(icon: Icons.flag_outlined, bg: AppColors.warningBg, fg: AppColors.warning),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Laporan Pengguna', style: AppText.bodySm.w700),
+                          Text(
+                            '${data.reports.where((r) => r.status.isOpen).length} laporan perlu ditindak · '
+                            'Dana ditahan (escrow) ${formatRupiah(data.escrowHeldAmount())}',
+                            style: AppText.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                  ],
+                ),
+              ),
               if (pendingPayments > 0) ...[
                 const SizedBox(height: 12),
                 ShCard(

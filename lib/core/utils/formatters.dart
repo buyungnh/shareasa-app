@@ -27,6 +27,20 @@ String formatDateTime(DateTime d) => '${_dateTime.format(d)} WIB';
 String formatDate(DateTime d) => _date.format(d);
 String formatTime(DateTime d) => '${_time.format(d)} WIB';
 
+/// Kebalikan [formatDateTime]/[formatDate]: `"29 Nov 2026, 08:45 WIB"` → DateTime.
+/// Label relatif ("Baru saja", "5 mnt lalu", dsb.) dianggap waktu [now].
+DateTime? parseDisplayDate(String text, {DateTime? now}) {
+  final t = text.replaceAll('WIB', '').trim();
+  if (t.isEmpty || t == '-') return null;
+  for (final f in [_dateTime, _date]) {
+    try {
+      return f.parseLoose(t);
+    } catch (_) {}
+  }
+  if (t.contains('lalu') || t.toLowerCase() == 'baru saja') return now ?? DateTime.now();
+  return DateTime.tryParse(t);
+}
+
 /// Label waktu relatif singkat ("Baru saja", "12 mnt lalu", "5 hari lalu").
 String formatRelative(DateTime d, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).difference(d);

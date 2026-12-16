@@ -181,6 +181,15 @@ class _DonorDiscoverPageState extends ConsumerState<DonorDiscoverPage> {
         back: false,
         actions: [
           ShIconButton(
+            key: const ValueKey('open-umkm-search'),
+            icon: Icons.storefront_outlined,
+            style: ShIconButtonStyle.soft,
+            iconSize: 18,
+            tooltip: 'Cari Warung UMKM',
+            onTap: () => context.push('/donor/umkms'),
+          ),
+          const SizedBox(width: 6),
+          ShIconButton(
             icon: Icons.favorite_outline_rounded,
             style: ShIconButtonStyle.soft,
             iconSize: 18,

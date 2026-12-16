@@ -17,10 +17,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('PESANAN BARU'), findsOneWidget);
-    expect(find.text('Permintaan Makanan Baru Masuk'), findsOneWidget);
+    // Judulnya tampil di pop-up dan juga di kotak "Pesanan Masuk" dasbor.
+    expect(find.text('Permintaan Makanan Baru Masuk'), findsNWidgets(2));
     expect(find.text('Ketuk untuk lihat pesanan'), findsOneWidget);
 
-    await tester.tap(find.text('Permintaan Makanan Baru Masuk'));
+    await tester.tap(find.text('Ketuk untuk lihat pesanan'));
     await settle(tester);
     expect(c.read(inAppAlertProvider), isNull);
     expect(c.read(routerProvider).state.matchedLocation, '/umkm/requests/${req.id}');

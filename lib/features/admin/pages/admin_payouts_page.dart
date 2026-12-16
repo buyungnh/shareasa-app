@@ -98,6 +98,7 @@ class AdminPayoutsPage extends ConsumerWidget {
             runSpacing: 12,
             children: [
               for (final k in [
+                ('Dana Ditahan (Escrow)', formatRupiah(data.escrowHeldAmount()), Icons.lock_outline_rounded),
                 ('Perlu Ditransfer', formatRupiah(toTransfer), Icons.outbox_outlined),
                 ('Cair ${s.timeLabel} (Vendor)', formatRupiah(upcomingVendor), Icons.schedule_outlined),
                 ('Untung Shareasa (Cair)', formatRupiah(earned), Icons.savings_outlined),
@@ -249,7 +250,6 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
   late final _vat = TextEditingController(text: _num(widget.settings.adminVatPercent));
   late final _time = TextEditingController(text: widget.settings.timeLabel);
   late final _min = TextEditingController(text: '${widget.settings.minPayout}');
-  late bool _requireCompleted = widget.settings.requireCompleted;
   late bool _gosendToVendor = widget.settings.gosendShippingToVendor;
   late bool _vendorToVendor = widget.settings.vendorShippingToVendor;
   late bool _enabled = widget.settings.enabled;
@@ -283,7 +283,7 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
       adminVatPercent: double.parse(_vat.text.replaceAll(',', '.').trim()),
       payoutHour: int.parse(hm[0]),
       payoutMinute: int.parse(hm[1]),
-      requireCompleted: _requireCompleted,
+      requireCompleted: true, // escrow: selalu tunggu selesai disalurkan
       minPayout: int.tryParse(_min.text.trim()) ?? 0,
       gosendShippingToVendor: _gosendToVendor,
       vendorShippingToVendor: _vendorToVendor,
@@ -403,11 +403,26 @@ class _PayoutSettingsFormState extends ConsumerState<_PayoutSettingsForm> {
             ),
             const SizedBox(height: 14),
             _toggle('Pencairan Otomatis', 'Jalan setiap hari pada jam cair.', _enabled, (v) => setState(() => _enabled = v)),
-            _toggle(
-              'Wajib Selesai Disalurkan',
-              'Nonaktif = cukup Lunas langsung ikut cair.',
-              _requireCompleted,
-              (v) => setState(() => _requireCompleted = v),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.forest700),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Escrow: Wajib Selesai Disalurkan', style: AppText.label),
+                        Text(
+                          'Selalu aktif. Dana ditahan Shareasa sampai pesanan sampai ke penerima.',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
             _toggle(
               'Ongkir "Diantar Vendor" ke Vendor',

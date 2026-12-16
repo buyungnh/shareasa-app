@@ -256,9 +256,16 @@ class ProfilePage extends ConsumerWidget {
                         onTap: () => context.push('/directory'),
                       ),
                       MenuRow(
+                        icon: Icons.star_outline_rounded,
+                        title: 'Rating & Laporan Saya',
+                        subtitle: 'Ulasan yang Anda terima & status laporan',
+                        onTap: () => context.push('/feedback'),
+                      ),
+                      MenuRow(
                         icon: Icons.help_outline_rounded,
                         title: 'Bantuan & FAQ',
-                        onTap: () => context.push('/help'),
+                        subtitle: 'FAQ ${roleNoun(role)}',
+                        onTap: () => context.push('/help?role=${role.path}'),
                       ),
                       MenuRow(
                         icon: Icons.assignment_return_outlined,

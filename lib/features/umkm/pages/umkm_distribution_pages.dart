@@ -11,6 +11,7 @@ import '../../../shared/widgets/cards.dart';
 import '../../../shared/widgets/not_found.dart';
 import '../../../shared/widgets/payment_proof_picker.dart';
 import '../../../shared/widgets/status.dart';
+import '../../../shared/widgets/transaction_feedback.dart';
 import '../../donor/widgets/delivery_proof.dart';
 import '../widgets/proof_photo_picker.dart';
 
@@ -29,16 +30,36 @@ class UmkmDistributionsPage extends ConsumerStatefulWidget {
 
 class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
   int _tab = 0;
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// Cocokkan kata kunci ke kode pesanan, makanan, nama donatur/penerima, resi, atau alamat.
+  bool _matches(List<String> fields) {
+    final q = _query.trim().toLowerCase();
+    return q.isEmpty || fields.any((f) => f.toLowerCase().contains(q));
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(appStoreProvider);
     final myId = data.myUmkmId;
-    final dons = data.donations.where((d) => d.umkmId == myId).toList();
-    final pendingAcc = data.pendingPaymentAccFor(myId);
+    final dons = data.donations
+        .where((d) => d.umkmId == myId)
+        .where((d) => _matches([d.id, d.foodName, d.donorName, d.trackingNumber, d.deliveryAddress]))
+        .toList();
+    final pendingAcc = data.pendingPaymentAccFor(myId)
+        .where((d) => _matches([d.id, d.foodName, d.donorName, d.trackingNumber, d.deliveryAddress]))
+        .toList();
     final pendingAccIds = {for (final d in pendingAcc) d.id};
     final reqs = data.requests
         .where((r) => r.umkmId == myId && r.status != RequestStatus.submitted && r.status != RequestStatus.rejected)
+        .where((r) => _matches([r.id, r.foodName, r.beneficiaryName, r.pickupCode]))
         .toList();
     final activeDons = dons.where((d) => d.isActive && !pendingAccIds.contains(d.id)).toList();
     final activeReqs = reqs.where((r) => r.status != RequestStatus.received).toList();
@@ -71,11 +92,30 @@ class _UmkmDistributionsPageState extends ConsumerState<UmkmDistributionsPage> {
             index: _tab,
             onChanged: (i) => setState(() => _tab = i),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: ShSearchBar(
+              key: const ValueKey('umkm-distribution-search'),
+              controller: _search,
+              hint: 'Cari kode pesanan, makanan, donatur, atau resi...',
+              onChanged: (v) => setState(() => _query = v),
+              onClear: () {
+                _search.clear();
+                setState(() => _query = '');
+              },
+            ),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
-                if ((_tab == 0 && pendingAcc.isEmpty && showDons.isEmpty && showReqs.isEmpty) ||
+                if (pendingAcc.isEmpty && showDons.isEmpty && showReqs.isEmpty && _query.trim().isNotEmpty)
+                  StateBox(
+                    icon: Icons.search_off_rounded,
+                    title: 'Tidak Ditemukan',
+                    message: 'Tidak ada pesanan yang cocok dengan "${_query.trim()}".',
+                  )
+                else if ((_tab == 0 && pendingAcc.isEmpty && showDons.isEmpty && showReqs.isEmpty) ||
                     (_tab != 0 && showDons.isEmpty && showReqs.isEmpty))
                   _tab == 0
                       ? const StateBox(
@@ -338,6 +378,10 @@ class UmkmRequestDetailPage extends ConsumerWidget {
               block: true,
               onPressed: () => context.push('/umkm/distributions/${r.id}/status'),
             ),
+          if (r.status != RequestStatus.submitted) ...[
+            const SizedBox(height: 16),
+            TransactionFeedbackCard(txId: r.id, viewer: AppRole.umkm),
+          ],
         ],
       ),
     );
@@ -588,6 +632,8 @@ class UmkmStatusPage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          TransactionFeedbackCard(txId: itemId, viewer: AppRole.umkm),
           if (isDon) ...[
             const SizedBox(height: 16),
             ShCard(

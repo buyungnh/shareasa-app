@@ -4,12 +4,21 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/models/models.dart';
 import '../../../shared/state/app_store.dart';
+import '../../auth/state/auth_controller.dart';
 import '../../../shared/widgets/return_request_sheet.dart';
 
-/// GEN-05 — Bantuan & FAQ (pencarian + akordeon).
+/// GEN-05 — Bantuan & FAQ (pencarian + akordeon), dikelompokkan per peran.
 class HelpPage extends ConsumerStatefulWidget {
-  const HelpPage({super.key});
+  const HelpPage({super.key, this.initialRole});
+
+  /// Peran awal filter FAQ. `null` = ikuti peran akun yang sedang masuk.
+  final AppRole? initialRole;
+
+  /// `?role=donor|umkm|beneficiary` → peran.
+  static AppRole? roleFromQuery(String? q) =>
+      AppRole.publicRoles.where((r) => r.path == q).firstOrNull;
 
   @override
   ConsumerState<HelpPage> createState() => _HelpPageState();
@@ -19,15 +28,30 @@ class _HelpPageState extends ConsumerState<HelpPage> {
   final _search = TextEditingController();
   final _open = <int>{0};
 
+  /// `null` = semua pertanyaan.
+  late AppRole? _role = () {
+    if (widget.initialRole != null) return widget.initialRole;
+    final auth = ref.read(authControllerProvider);
+    return auth.isLoggedIn && AppRole.publicRoles.contains(auth.role) ? auth.role : null;
+  }();
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
+  void _pick(AppRole? r) => setState(() {
+        _role = r;
+        _open
+          ..clear()
+          ..add(0);
+      });
+
   @override
   Widget build(BuildContext context) {
-    final faqs = ref.watch(appStoreProvider.select((s) => s.faqs));
+    final all = ref.watch(appStoreProvider.select((s) => s.faqs));
+    final faqs = [for (final f in all) if (_role == null || f.isFor(_role!)) f];
     final q = _search.text.trim().toLowerCase();
     final visible = [
       for (var i = 0; i < faqs.length; i++)
@@ -45,6 +69,23 @@ class _HelpPageState extends ConsumerState<HelpPage> {
             hint: 'Cari pertanyaan (mis. Fidyah, UMKM)...',
             onChanged: (_) => setState(() {}),
             onClear: () => setState(_search.clear),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (label, r) in [
+                  ('Semua', null),
+                  ('FAQ Donatur', AppRole.donor),
+                  ('FAQ UMKM', AppRole.umkm),
+                  ('FAQ Penerima', AppRole.beneficiary),
+                ]) ...[
+                  ShChip(label: label, active: _role == r, onTap: () => _pick(r)),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           if (visible.isEmpty)

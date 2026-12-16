@@ -18,7 +18,7 @@ void main() {
   testWidgets('UMKM: halaman Dasbor Analitik UMKM menampilkan metrik pembelian & ekspor CSV', (tester) async {
     final c = await loginAs(tester, AppRole.umkm);
     await goTo(tester, c, '/umkm/analytics', push: true);
-    expect(find.text('Analitik UMKM'), findsOneWidget);
+    expect(find.text('Analitik Penjualan'), findsOneWidget);
     expect(find.text('Total Omzet'), findsOneWidget);
     expect(find.text('Total Pembelian'), findsOneWidget);
     expect(find.text('Porsi Terjual'), findsOneWidget);

@@ -80,6 +80,8 @@ class AppData {
     this.bankAccounts = const {},
     this.walletBalances = const {},
     this.walletTransferredTotals = const {},
+    this.ratings = const [],
+    this.reports = const [],
     this.localEventCounts = const {
       'page_view': 120,
       'product_view': 68,
@@ -117,6 +119,8 @@ class AppData {
       vouchers: MockSeed.vouchers,
       bankAccounts: MockSeed.bankAccounts,
       walletBalances: seedBalances,
+      ratings: MockSeed.ratings,
+      reports: MockSeed.reports,
       reviews: MockSeed.reviews,
       returnRequests: MockSeed.returnRequests,
       communityPosts: MockSeed.communityPosts,
@@ -167,6 +171,10 @@ class AppData {
   final Map<String, VendorBankAccount> bankAccounts;
   final Map<String, int> walletBalances;
   final Map<String, int> walletTransferredTotals;
+
+  // ---- rating dua arah & laporan pengguna
+  final List<TransactionRating> ratings;
+  final List<UserReport> reports;
   final Map<String, int> localEventCounts;
 
   int get cartPortionsCount => cart.fold(0, (s, item) => s + item.portions);
@@ -588,6 +596,87 @@ class AppData {
       ? VendorBankAccount.testAccount(umkmById(umkmId)?.name ?? '')
       : bankAccounts[umkmId] ?? const VendorBankAccount();
 
+  /// Dana Lunas yang masih DITAHAN Shareasa (escrow) — pesanan belum selesai sampai
+  /// ke penerima sehingga belum boleh cair ke UMKM. `umkmId == null` = semua vendor.
+  List<Donation> escrowHeldOrders({String? umkmId}) => donations
+      .where((d) =>
+          (umkmId == null || d.umkmId == umkmId) &&
+          d.umkmId.isNotEmpty &&
+          !d.isPaidOut &&
+          d.status != DonationStatus.cancelled &&
+          d.status != DonationStatus.completed &&
+          d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed)
+      .toList();
+
+  /// Total bagian vendor yang sedang ditahan Shareasa.
+  int escrowHeldAmount({String? umkmId}) =>
+      escrowHeldOrders(umkmId: umkmId).fold(0, (s, d) => s + splitOf(d).vendorShare);
+
+  // ---------------------------------------------------------------- rating & laporan
+  /// Pihak lain dalam transaksi [txId] yang bisa dinilai / dilaporkan oleh [viewer],
+  /// serta apakah transaksi sudah selesai (rating hanya setelah selesai).
+  ({List<FeedbackParty> parties, bool completed})? feedbackContext(String txId, AppRole viewer) {
+    final d = donationById(txId);
+    if (d != null) {
+      return (
+        parties: [
+          if (viewer != AppRole.donor) FeedbackParty(role: AppRole.donor, name: d.donorName),
+          if (viewer != AppRole.umkm && d.umkmId.isNotEmpty)
+            FeedbackParty(role: AppRole.umkm, name: d.umkmName, id: d.umkmId),
+          if (viewer != AppRole.beneficiary && d.hasBeneficiary)
+            FeedbackParty(role: AppRole.beneficiary, name: d.beneficiaryName),
+        ],
+        completed: d.status == DonationStatus.completed,
+      );
+    }
+    final r = requestById(txId);
+    if (r != null) {
+      return (
+        parties: [
+          if (viewer != AppRole.umkm) FeedbackParty(role: AppRole.umkm, name: r.umkmName, id: r.umkmId),
+          if (viewer != AppRole.beneficiary) FeedbackParty(role: AppRole.beneficiary, name: r.beneficiaryName),
+          if (viewer != AppRole.donor && r.hasLinkedDonor) FeedbackParty(role: AppRole.donor, name: r.donorName),
+        ],
+        completed: r.status == RequestStatus.received,
+      );
+    }
+    return null;
+  }
+
+  TransactionRating? ratingFor(String txId, AppRole from, AppRole to) =>
+      _firstWhere(ratings, (r) => r.txId == txId && r.fromRole == from && r.toRole == to);
+
+  /// Rating yang diterima akun dengan peran [role].
+  List<TransactionRating> ratingsReceived(AppRole role) => ratings
+      .where((r) => r.toRole == role && (role != AppRole.umkm || r.toId.isEmpty || r.toId == myUmkmId))
+      .toList();
+
+  List<TransactionRating> ratingsGiven(AppRole role) => ratings.where((r) => r.fromRole == role).toList();
+
+  /// Rata-rata bintang (0 bila belum ada).
+  static double averageStars(List<TransactionRating> list) =>
+      list.isEmpty ? 0 : list.fold<int>(0, (s, r) => s + r.stars) / list.length;
+
+  List<UserReport> reportsBy(AppRole role) => reports.where((r) => r.reporterRole == role).toList();
+
+  /// Laporan yang sudah dibuat [from] terhadap [to] pada transaksi [txId] dan masih diproses.
+  UserReport? openReportFor(String txId, AppRole from, AppRole to) => _firstWhere(
+        reports,
+        (r) => r.txId == txId && r.reporterRole == from && r.reportedRole == to && r.status.isOpen,
+      );
+
+  // ---------------------------------------------------------------- analitik penjualan UMKM
+  /// Pesanan yang dihitung sebagai penjualan: tidak batal & pembayarannya sah
+  /// (Lunas, atau simulasi pada data contoh).
+  List<Donation> salesOf(String umkmId) => donations
+      .where((d) =>
+          d.umkmId == umkmId &&
+          d.status != DonationStatus.cancelled &&
+          (d.paymentConfirmationStatus == PaymentConfirmationStatus.confirmed ||
+              d.paymentConfirmationStatus == PaymentConfirmationStatus.simulated ||
+              d.paymentConfirmationStatus == PaymentConfirmationStatus.notRequired))
+      .toList();
+
   int pendingRequestsFor(String umkmId) =>
       requests.where((r) => r.umkmId == umkmId && r.status == RequestStatus.submitted).length;
 
@@ -622,6 +711,8 @@ class AppData {
     Map<String, VendorBankAccount>? bankAccounts,
     Map<String, int>? walletBalances,
     Map<String, int>? walletTransferredTotals,
+    List<TransactionRating>? ratings,
+    List<UserReport>? reports,
     Map<String, int>? localEventCounts,
   }) {
     return AppData(
@@ -655,6 +746,8 @@ class AppData {
       bankAccounts: bankAccounts ?? this.bankAccounts,
       walletBalances: walletBalances ?? this.walletBalances,
       walletTransferredTotals: walletTransferredTotals ?? this.walletTransferredTotals,
+      ratings: ratings ?? this.ratings,
+      reports: reports ?? this.reports,
     );
   }
 
@@ -799,6 +892,8 @@ class AppStore extends Notifier<AppData> {
       bankAccounts: s.bankAccounts,
       walletBalances: s.walletBalances,
       walletTransferredTotals: s.walletTransferredTotals,
+      ratings: s.ratings,
+      reports: s.reports,
       donationDraft: s.products.any((p) => p.id == state.donationDraft.foodId) || firstFood == null
           ? null
           : state.donationDraft.copyWith(foodId: firstFood.id),
@@ -1650,14 +1745,149 @@ class AppStore extends Notifier<AppData> {
 
   /// DON-20: rating & ulasan donatur untuk UMKM.
   void rateDonation(String id, int rating, String review) {
-    _sync('Penilaian', (r) => r.rateOrder(id, rating, review), refresh: false);
-    _updateDonation(
-      id,
-      (d) => d.proof == null
-          ? d
-          : d.copyWith(
-              proof: d.proof!.copyWith(rating: rating, review: review),
-            ),
+    final d = state.donationById(id);
+    if (d == null) return;
+    submitRating(
+      txId: id,
+      from: AppRole.donor,
+      to: FeedbackParty(role: AppRole.umkm, name: d.umkmName, id: d.umkmId),
+      stars: rating,
+      review: review,
+    );
+  }
+
+  // ---------------------------------------------------------------- Rating dua arah & laporan
+  /// Nama tampilan akun peran [role] (nama toko untuk UMKM).
+  String _displayName(AppRole role) {
+    final p = state.profileOf(role);
+    return role == AppRole.umkm && p.storeName.isNotEmpty ? p.storeName : p.name;
+  }
+
+  /// Beri / perbarui rating untuk pihak lain dalam transaksi yang sudah selesai.
+  /// Berlaku dua arah: Donatur ↔ UMKM, UMKM ↔ Penerima, Penerima ↔ Donatur.
+  TransactionRating submitRating({
+    required String txId,
+    required AppRole from,
+    required FeedbackParty to,
+    required int stars,
+    String review = '',
+    List<String> tags = const [],
+  }) {
+    final value = stars.clamp(1, 5);
+    final text = review.trim();
+    final existing = state.ratingFor(txId, from, to.role);
+    final fromName = _displayName(from);
+    final rating = TransactionRating(
+      id: existing?.id ?? 'rat-${DateTime.now().microsecondsSinceEpoch}',
+      txId: txId,
+      fromRole: from,
+      fromName: fromName,
+      toRole: to.role,
+      toName: to.name,
+      toId: to.id,
+      stars: value,
+      review: text,
+      tags: tags,
+    );
+    _sync('Penilaian', (r) => r.giveRating(txId, from, to.role, value, text, tags), refresh: false);
+
+    final donorRatesUmkm = from == AppRole.donor && to.role == AppRole.umkm;
+    state = state.copyWith(
+      ratings: [rating, for (final r in state.ratings) if (r.id != rating.id) r],
+      donations: donorRatesUmkm
+          ? [
+              for (final d in state.donations)
+                if (d.id == txId && d.proof != null)
+                  d.copyWith(proof: d.proof!.copyWith(rating: value, review: text))
+                else
+                  d,
+            ]
+          : null,
+      notifications: existing != null
+          ? null
+          : [
+              _notif(
+                role: to.role,
+                title: 'Anda Mendapat Rating $value★',
+                preview: '${roleNoun(from)} $fromName menilai transaksi $txId.',
+                body: '${roleNoun(from)} $fromName memberi Anda $value bintang untuk transaksi $txId.'
+                    '${text.isEmpty ? '' : ' Ulasan: "$text"'}',
+                category: 'Rating',
+                target: '/feedback',
+              ),
+              ...state.notifications,
+            ],
+    );
+    return rating;
+  }
+
+  /// Laporkan pihak lain dalam transaksi kepada Admin.
+  UserReport submitReport({
+    required String txId,
+    required AppRole from,
+    required FeedbackParty against,
+    required String category,
+    required String description,
+  }) {
+    final report = UserReport(
+      id: _txCode('LAP'),
+      txId: txId,
+      reporterRole: from,
+      reporterName: _displayName(from),
+      reportedRole: against.role,
+      reportedName: against.name,
+      reportedId: against.id,
+      category: category,
+      description: description.trim(),
+    );
+    _sync('Laporan', (r) => r.submitReport(report));
+    state = state.copyWith(
+      reports: [report, ...state.reports],
+      notifications: [
+        _notif(
+          role: from,
+          title: 'Laporan Terkirim',
+          preview: 'Laporan ${report.id} terhadap ${against.name} menunggu tinjauan Admin.',
+          body: 'Terima kasih. Laporan ${report.id} ($category) terhadap ${roleNoun(against.role)} '
+              '${against.name} pada transaksi $txId sudah diterima dan akan ditinjau Admin Shareasa. '
+              'Identitas Anda tidak ditampilkan kepada pihak yang dilaporkan.',
+          category: 'Laporan',
+          target: '/feedback',
+        ),
+        _notif(
+          role: AppRole.admin,
+          title: 'Laporan Pengguna Baru',
+          preview: '${roleNoun(from)} melaporkan ${roleNoun(against.role)} ${against.name}: $category',
+          body: '${report.reporterName} (${roleNoun(from)}) melaporkan ${against.name} '
+              '(${roleNoun(against.role)}) pada transaksi $txId.\n\nKategori: $category\n\n${report.description}',
+          category: 'Laporan',
+          target: '/admin/reports',
+        ),
+        ...state.notifications,
+      ],
+    );
+    return report;
+  }
+
+  /// Admin menindaklanjuti laporan pengguna.
+  void adminUpdateReport(String id, ReportStatus status, {String note = ''}) {
+    final rep = AppData._firstWhere(state.reports, (r) => r.id == id);
+    if (rep == null) return;
+    _sync('Tindak laporan', (r) => r.adminUpdateReport(rep, status, note));
+    state = state.copyWith(
+      reports: [for (final r in state.reports) r.id == id ? r.copyWith(status: status, adminNote: note) : r],
+      notifications: [
+        _notif(
+          role: rep.reporterRole,
+          title: 'Laporan ${rep.id}: ${status.label}',
+          preview: 'Laporan Anda terhadap ${rep.reportedName} ${status.label.toLowerCase()}.',
+          body: 'Status laporan ${rep.id} terhadap ${rep.reportedName} kini "${status.label}".'
+              '${note.isEmpty ? '' : '\n\nCatatan Admin: $note'}',
+          category: 'Laporan',
+          target: '/feedback',
+        ),
+        ...state.notifications,
+      ],
     );
   }
 

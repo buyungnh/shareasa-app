@@ -3,6 +3,7 @@ export 'catalog.dart';
 export 'commerce.dart';
 export 'donation.dart';
 export 'drafts.dart';
+export 'feedback.dart';
 export 'food_request.dart';
 export 'messaging.dart';
 export 'profile.dart';

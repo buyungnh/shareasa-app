@@ -334,7 +334,12 @@ class AppNotification {
 }
 
 class Faq {
-  const Faq(this.question, this.answer);
+  const Faq(this.question, this.answer, [this.roles = const {}]);
   final String question;
   final String answer;
+
+  /// Peran yang relevan. Kosong = pertanyaan umum (tampil untuk semua peran).
+  final Set<AppRole> roles;
+
+  bool isFor(AppRole role) => roles.isEmpty || roles.contains(role);
 }
