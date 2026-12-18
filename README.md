@@ -10,7 +10,7 @@ Aplikasi Flutter untuk berbagi makanan, donasi pangan, dan penyaluran Fidyah yan
 | 2 | Bima Saputra | 5051241006 | [@sapirebahan](https://github.com/sapirebahan) |
 | 3 | Achlano Affan Rasyad | 5051241031 | [@achffan](https://github.com/achffan) |
 | 4 | Kania Putri Baihakim | 5051241032 | [@buyungnh](https://github.com/buyungnh) |
-| 5 | Muhkamad Ervan Diantoro | 5051241018 | - |
+| 5 | Muhkamad Ervan Diantoro | 5051241018 | [@ervan10](https://github.com/buyungnh) |
 | 6 | Hayyu Izza M Shidqi | 5051241024 | - |
 
 
