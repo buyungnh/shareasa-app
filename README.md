@@ -3,10 +3,10 @@
 Aplikasi Flutter untuk berbagi makanan, donasi pangan, dan penyaluran Fidyah yang menghubungkan **Donatur**, **Mitra UMKM**, dan **Penerima Manfaat**. Tampilan dan alur mengikuti prototipe HTML `shareasa-prototype-new` (64 layar).
 
 # Anggota Kelompok dan username github
-Safira Dewi Azzahra - 5051241005
+Safira Dewi Azzahra - 5051241005 - safiiiraadewii
 Bima Saputra - 5051241006 - sapirebahan
-Achlano Affan Rasyad - 5051241031
-Kania Putri Baihakim - 5051241032 - buyungh
+Achlano Affan Rasyad - 5051241031 - achffan
+Kania Putri Baihakim - 5051241032 - buyungnh
 Muhkamad Ervan Diantoro - 5051241018
 Hayyu Izza M Shidqi - 5051241024
 
