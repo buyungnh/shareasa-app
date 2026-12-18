@@ -6,7 +6,7 @@ Aplikasi Flutter untuk berbagi makanan, donasi pangan, dan penyaluran Fidyah yan
 
 | No | Nama | NIM | Username GitHub |
 | :---: | :--- | :---: | :--- |
-| 1 | Safira Dewi Azzahra | 5051241005 | [@safiiiraadewii](https://github.com/safiiiraadewii) |
+| 1 | Safira Dewi Azzahra | 5051241005 | [@safiiiraadewii](https://github.com/safiiraadewii) |
 | 2 | Bima Saputra | 5051241006 | [@sapirebahan](https://github.com/sapirebahan) |
 | 3 | Achlano Affan Rasyad | 5051241031 | [@achffan](https://github.com/achffan) |
 | 4 | Kania Putri Baihakim | 5051241032 | [@buyungnh](https://github.com/buyungnh) |
