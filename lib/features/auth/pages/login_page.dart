@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../shared/models/models.dart';
 import '../state/auth_controller.dart';
 
 /// AUTH-03 — Login (gaya hijau tua): email + kata sandi → Supabase Auth.
@@ -44,6 +45,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _demo(AppRole role) {
+    ref.read(authControllerProvider.notifier).loginDemo(role);
+    final label = role == AppRole.umkm ? 'UMKM' : 'Pendonasi';
+    showShToast(context, 'Masuk sebagai demo $label', ToastType.success);
+    context.go(role.homeRoute);
   }
 
   @override
@@ -127,6 +135,50 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         block: true,
                         loading: _loading,
                         onPressed: _submit,
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0x14FFFFFF),
+                          border: Border.all(color: const Color(0x24FFFFFF)),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Masuk Akun Demo', style: AppText.caption.w700.white),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ShButton(
+                                    label: 'Pendonasi',
+                                    variant: ShButtonVariant.glass,
+                                    small: true,
+                                    block: true,
+                                    onPressed: () => _demo(AppRole.donor),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: ShButton(
+                                    label: 'UMKM',
+                                    variant: ShButtonVariant.glass,
+                                    small: true,
+                                    block: true,
+                                    onPressed: () => _demo(AppRole.umkm),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Mode demo memakai data contoh dan tidak tersimpan ke server.',
+                              style: AppText.micro.copyWith(color: const Color(0x99FFFFFF), fontWeight: FontWeight.w400),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 20),
                       Wrap(

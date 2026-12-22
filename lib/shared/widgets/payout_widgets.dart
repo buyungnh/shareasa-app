@@ -78,7 +78,7 @@ class PayoutRulesCard extends StatelessWidget {
     final s = settings;
     final lines = [
       'Setiap transaksi yang berstatus Lunas (ACC Admin & UMKM) otomatis menambah Saldo Rekening Shareasa Anda.',
-      'Pemilik UMKM dapat langsung mengajukan & mengonfirmasi Pencairan Dana ke rekening tujuan kapan saja dari halaman ini.',
+      'Pemilik UMKM dapat mengajukan Pencairan Dana ke rekening tujuan; Admin Shareasa akan memverifikasi dan mentransfer lalu menandai "Sudah Ditransfer".',
       'Komisi Shareasa ${_pct(s.commissionPercent)} dari nilai makanan'
           '${s.fidyahCommissionPercent == s.commissionPercent ? '' : ' (fidyah ${_pct(s.fidyahCommissionPercent)})'}.',
       if (s.restaurantTaxPercent > 0)
@@ -127,6 +127,9 @@ class PayoutBatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = batch;
+    final badgeLabel = b.isTransferred
+        ? 'Sudah Ditransfer'
+        : (showVendor ? 'Perlu Ditransfer' : 'Menunggu Transfer Admin');
     return ShCard(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -148,7 +151,7 @@ class PayoutBatchTile extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: StatusBadge(
-                    b.status.label,
+                    badgeLabel,
                     tone: b.isTransferred ? BadgeTone.success : BadgeTone.warning,
                   ),
                 ),
@@ -176,9 +179,12 @@ class PayoutBatchTile extends StatelessWidget {
           if (b.isTransferred && (b.transferredAt.isNotEmpty || b.note.isNotEmpty)) ...[
             const SizedBox(height: 4),
             Text(
-              [if (b.transferredAt.isNotEmpty) 'Dicairkan ${b.transferredAt}', if (b.note.isNotEmpty) b.note].join(' · '),
+              [if (b.transferredAt.isNotEmpty) 'Ditransfer ${b.transferredAt}', if (b.note.isNotEmpty) b.note].join(' · '),
               style: AppText.caption,
             ),
+          ] else if (!b.isTransferred && b.note.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(b.note, style: AppText.caption),
           ],
         ],
       ),

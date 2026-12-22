@@ -164,18 +164,37 @@ class AdminPayoutsPage extends ConsumerWidget {
             Text('Tidak ada saldo vendor yang menunggu transfer.', style: AppText.caption)
           else
             for (final b in pending) ...[
-              PayoutBatchTile(
-                batch: b,
-                showVendor: true,
-                trailing: ShButton(
-                  label: 'Sudah Transfer',
-                  small: true,
-                  onPressed: () => _markTransferred(context, ref, b, data.bankAccountOf(b.umkmId)),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 10, left: 4),
-                child: Text('Rekening: ${data.bankAccountOf(b.umkmId).label}', style: AppText.caption),
+              Builder(
+                builder: (_) {
+                  final effectiveBank = (b.bankName.isNotEmpty && b.accountNumber.isNotEmpty)
+                      ? VendorBankAccount(
+                          bankName: b.bankName,
+                          accountNumber: b.accountNumber,
+                          accountHolder: b.accountHolder,
+                        )
+                      : data.bankAccountOf(b.umkmId);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PayoutBatchTile(
+                        batch: b,
+                        showVendor: true,
+                        trailing: ShButton(
+                          label: 'Sudah Ditransfer',
+                          small: true,
+                          onPressed: () => _markTransferred(context, ref, b, effectiveBank),
+                        ),
+                      ),
+                      if (b.bankLabel.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 10, left: 4),
+                          child: Text('Rekening: ${effectiveBank.label}', style: AppText.caption),
+                        )
+                      else
+                        const SizedBox(height: 10),
+                    ],
+                  );
+                },
               ),
             ],
           const SizedBox(height: 12),

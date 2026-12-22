@@ -35,6 +35,7 @@ class PayoutBatch {
     this.bankName = '',
     this.accountNumber = '',
     this.accountHolder = '',
+    this.balanceAlreadyDeducted = false,
   });
 
   final String id;
@@ -65,6 +66,7 @@ class PayoutBatch {
   final String bankName;
   final String accountNumber;
   final String accountHolder;
+  final bool balanceAlreadyDeducted;
 
   int get orderCount => orderIds.length;
   bool get isTransferred => status == PayoutBatchStatus.transferred;
@@ -79,6 +81,7 @@ class PayoutBatch {
     String? bankName,
     String? accountNumber,
     String? accountHolder,
+    bool? balanceAlreadyDeducted,
   }) =>
       PayoutBatch(
         id: id,
@@ -97,6 +100,7 @@ class PayoutBatch {
         bankName: bankName ?? this.bankName,
         accountNumber: accountNumber ?? this.accountNumber,
         accountHolder: accountHolder ?? this.accountHolder,
+        balanceAlreadyDeducted: balanceAlreadyDeducted ?? this.balanceAlreadyDeducted,
       );
 }
 

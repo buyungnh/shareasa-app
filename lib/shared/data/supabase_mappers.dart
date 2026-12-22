@@ -709,6 +709,7 @@ abstract final class DbMap {
       bankName: _s(r['nama_bank']),
       accountNumber: _s(r['nomor_rekening']),
       accountHolder: _s(r['atas_nama']),
+      balanceAlreadyDeducted: _b(r['saldo_sudah_dipotong']),
     );
   }
 

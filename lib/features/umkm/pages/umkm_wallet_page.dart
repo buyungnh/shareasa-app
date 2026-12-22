@@ -25,6 +25,8 @@ class UmkmWalletPage extends ConsumerWidget {
     final pendingAcc = data.pendingPaymentAccFor(umkmId);
     final creditedOrders = data.walletCreditedOrders(umkmId);
     final batches = data.payoutBatchesOf(umkmId);
+    final pendingTransferTotal =
+        batches.where((b) => !b.isTransferred).fold<int>(0, (sum, b) => sum + b.amount);
     final bank = data.bankAccountOf(umkmId);
 
     return Scaffold(
@@ -59,6 +61,12 @@ class UmkmWalletPage extends ConsumerWidget {
                 ),
                 const Divider(height: 22),
                 KvRow(label: 'Total Sudah Dicairkan', value: formatRupiah(transferred)),
+                if (pendingTransferTotal > 0)
+                  KvRow(
+                    label: 'Menunggu Transfer Admin',
+                    value: formatRupiah(pendingTransferTotal),
+                    valueStyle: AppText.label.withColor(AppColors.orange600),
+                  ),
                 KvRow(
                   label: 'Menunggu ACC Lunas',
                   value: '${pendingAcc.length} transaksi',
@@ -323,9 +331,14 @@ class _WithdrawConfirmSheetState extends ConsumerState<_WithdrawConfirmSheet> {
             controller: _noteCtrl,
             hint: 'Misal: Pencairan omzet harian',
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Text(
+            'Saldo akan ditahan dan pengajuan masuk antrean transfer Admin Shareasa.',
+            style: AppText.micro.muted,
+          ),
+          const SizedBox(height: 14),
           ShButton(
-            label: 'Konfirmasi Pencairan Dana',
+            label: 'Ajukan Pencairan Dana',
             icon: Icons.verified_rounded,
             block: true,
             loading: _submitting,

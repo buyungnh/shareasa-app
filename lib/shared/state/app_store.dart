@@ -1092,11 +1092,25 @@ class AppStore extends Notifier<AppData> {
   void adminMarkPayoutTransferred(String batchId, {String note = ''}) {
     final b = state.payoutBatches.where((x) => x.id == batchId).firstOrNull;
     if (b == null || b.isTransferred) return;
+    final trimmedNote = note.trim();
+    final nextBalances = Map<String, int>.from(state.walletBalances);
+    if (!b.balanceAlreadyDeducted && nextBalances.containsKey(b.umkmId)) {
+      nextBalances[b.umkmId] = max(0, nextBalances[b.umkmId]! - b.amount);
+    }
+    final nextTransferred = Map<String, int>.from(state.walletTransferredTotals);
+    nextTransferred[b.umkmId] = state.walletTransferred(b.umkmId) + b.amount;
+    final targetBankLabel = b.bankLabel.isNotEmpty ? b.bankLabel : state.bankAccountOf(b.umkmId).label;
     state = state.copyWith(
+      walletBalances: nextBalances,
+      walletTransferredTotals: nextTransferred,
       payoutBatches: [
         for (final x in state.payoutBatches)
           if (x.id == batchId)
-            x.copyWith(status: PayoutBatchStatus.transferred, transferredAt: 'Baru saja', note: note.trim())
+            x.copyWith(
+              status: PayoutBatchStatus.transferred,
+              transferredAt: 'Baru saja',
+              note: trimmedNote.isEmpty ? x.note : trimmedNote,
+            )
           else
             x,
       ],
@@ -1107,14 +1121,14 @@ class AppStore extends Notifier<AppData> {
             title: 'Dana Ditransfer: ${formatRupiah(b.amount)}',
             preview: 'Pencairan ${b.id} sudah ditransfer ke rekening Anda.',
             body: 'Admin Shareasa telah mentransfer ${formatRupiah(b.amount)} ke rekening '
-                '${state.bankAccountOf(b.umkmId).label}.${note.trim().isEmpty ? '' : ' Catatan: ${note.trim()}'}',
+                '$targetBankLabel.${trimmedNote.isEmpty ? '' : ' Catatan: $trimmedNote'}',
             category: 'Pembayaran',
             target: '/umkm/wallet',
           ),
         ...state.notifications,
       ],
     );
-    _sync('Tandai sudah ditransfer', (r) => r.markPayoutTransferred(batchId, note: note.trim()));
+    _sync('Tandai sudah ditransfer', (r) => r.markPayoutTransferred(batchId, note: trimmedNote));
   }
 
   void adminUpdatePayoutSettings(PayoutSettings s) {
@@ -1160,7 +1174,7 @@ class AppStore extends Notifier<AppData> {
         await _syncer.refresh();
         return (
           ok: true,
-          message: 'Pencairan ${formatRupiah(withdrawAmount)} berhasil dikonfirmasi!',
+          message: 'Pengajuan pencairan ${formatRupiah(withdrawAmount)} diterima! Menunggu transfer Admin.',
           batch: batch,
         );
       } catch (e) {
@@ -1194,19 +1208,18 @@ class AppStore extends Notifier<AppData> {
       platformTotal: splits.fold(0, (t, x) => t + x.platformShare),
       adminTaxTotal: splits.fold(0, (t, x) => t + x.adminTax),
       foodTaxTotal: splits.fold(0, (t, x) => t + x.foodTax),
-      status: PayoutBatchStatus.transferred,
-      transferredAt: 'Baru saja',
-      note: note.trim().isEmpty ? 'Pencairan dikonfirmasi oleh pemilik UMKM' : note.trim(),
+      status: PayoutBatchStatus.pendingTransfer,
+      transferredAt: '',
+      note: note.trim().isEmpty ? 'Pengajuan pencairan dana oleh pemilik UMKM' : note.trim(),
       bankName: bank.bankName,
       accountNumber: bank.accountNumber,
       accountHolder: bank.accountHolder,
+      balanceAlreadyDeducted: true,
     );
     final batchedCodes = {for (final d in unbatched) d.id};
     final nextBalance = max(0, balance - withdrawAmount);
-    final nextTransferred = state.walletTransferred(umkmId) + withdrawAmount;
     state = state.copyWith(
       walletBalances: {...state.walletBalances, umkmId: nextBalance},
-      walletTransferredTotals: {...state.walletTransferredTotals, umkmId: nextTransferred},
       payoutBatches: [batch, ...state.payoutBatches],
       donations: [
         for (final d in state.donations)
@@ -1215,18 +1228,26 @@ class AppStore extends Notifier<AppData> {
       notifications: [
         _notif(
           role: AppRole.umkm,
-          title: 'Pencairan Dana Berhasil: ${formatRupiah(withdrawAmount)}',
-          preview: 'Dana dicairkan ke ${bank.bankName} (${bank.accountNumber}).',
-          body: 'Konfirmasi pencairan $batchId sebesar ${formatRupiah(withdrawAmount)} ke ${bank.label} telah tercatat.',
+          title: 'Pengajuan Pencairan Diterima (Menunggu Transfer Admin)',
+          preview: 'Pengajuan ${formatRupiah(withdrawAmount)} ke ${bank.bankName} (${bank.accountNumber}) menunggu transfer Admin.',
+          body: 'Pengajuan pencairan $batchId sebesar ${formatRupiah(withdrawAmount)} ke ${bank.label} telah diterima dan menunggu transfer oleh Admin Shareasa.',
           category: 'Pembayaran',
           target: '/umkm/wallet',
+        ),
+        _notif(
+          role: AppRole.admin,
+          title: 'Pengajuan Pencairan UMKM ($batchId)',
+          preview: '${umkm?.name ?? 'UMKM'} mengajukan pencairan ${formatRupiah(withdrawAmount)}.',
+          body: '${umkm?.name ?? 'UMKM'} mengajukan pencairan $batchId sebesar ${formatRupiah(withdrawAmount)} ke ${bank.label}. Silakan transfer lalu tandai Sudah Ditransfer.',
+          category: 'Pembayaran',
+          target: '/admin/payouts',
         ),
         ...state.notifications,
       ],
     );
     return (
       ok: true,
-      message: 'Pencairan ${formatRupiah(withdrawAmount)} berhasil dikonfirmasi!',
+      message: 'Pengajuan pencairan ${formatRupiah(withdrawAmount)} diterima! Menunggu transfer Admin.',
       batch: batch,
     );
   }

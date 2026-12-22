@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shareasa_app/features/auth/state/auth_controller.dart';
 import 'package:shareasa_app/shared/models/models.dart';
 import 'package:shareasa_app/shared/state/app_store.dart';
 
@@ -203,16 +205,32 @@ void main() {
     );
     expect((await store.umkmWithdrawFunds(myId, amount: expectedShare + 1000)).ok, isFalse);
 
-    // Pencairan sebagian lalu pencairan sisa saldo.
+    // Pengajuan pencairan sebagian -> menunggu transfer Admin, saldo ditahan, total_ditransfer belum bertambah.
     final partial = await store.umkmWithdrawFunds(myId, amount: 50000, note: 'Tarik sebagian');
     expect(partial.ok, isTrue);
     expect(c.read(appStoreProvider).walletBalance(myId), expectedShare - 50000);
-    expect(c.read(appStoreProvider).walletTransferred(myId), 50000);
-    expect(partial.batch!.isTransferred, isTrue);
+    expect(c.read(appStoreProvider).walletTransferred(myId), 0);
+    expect(partial.batch!.isTransferred, isFalse);
+    expect(partial.batch!.status, PayoutBatchStatus.pendingTransfer);
+    expect(partial.batch!.balanceAlreadyDeducted, isTrue);
     expect(partial.batch!.bankName, 'BCA');
 
+    // Admin menandai transfer -> saldo TIDAK terpotong ganda, total ditransfer bertambah.
+    store.adminMarkPayoutTransferred(partial.batch!.id, note: 'Ref BCA 7781');
+    expect(c.read(appStoreProvider).walletBalance(myId), expectedShare - 50000);
+    expect(c.read(appStoreProvider).walletTransferred(myId), 50000);
+    final updatedPartial = c.read(appStoreProvider).payoutBatches.firstWhere((b) => b.id == partial.batch!.id);
+    expect(updatedPartial.status, PayoutBatchStatus.transferred);
+    expect(updatedPartial.note, 'Ref BCA 7781');
+
+    // Pengajuan sisa saldo lalu ditransfer Admin.
     final rest = await store.umkmWithdrawFunds(myId);
     expect(rest.ok, isTrue);
+    expect(c.read(appStoreProvider).walletBalance(myId), 0);
+    expect(c.read(appStoreProvider).walletTransferred(myId), 50000);
+    expect(rest.batch!.isTransferred, isFalse);
+
+    store.adminMarkPayoutTransferred(rest.batch!.id);
     expect(c.read(appStoreProvider).walletBalance(myId), 0);
     expect(c.read(appStoreProvider).walletTransferred(myId), expectedShare);
   });
@@ -248,5 +266,36 @@ void main() {
     );
     await settle(tester);
     expect(find.text('BCA · 1234567890 · a.n. Warung Uji'), findsOneWidget);
+
+    final don = c.read(appStoreProvider).donationById('DON-2026-084')!;
+    final expectedShare = c.read(appStoreProvider).splitOf(don).vendorShare;
+    final res = await store.umkmWithdrawFunds(myId, amount: 50000, note: 'Pengajuan uji');
+    expect(res.ok, isTrue);
+    await settle(tester);
+    expect(find.text('Menunggu Transfer Admin'), findsWidgets);
+
+    // Notifikasi Admin mengarah ke /admin/payouts.
+    final adminNotif = c.read(appStoreProvider).notifications.firstWhere((n) => n.role == AppRole.admin);
+    expect(adminNotif.targetRoute, '/admin/payouts');
+
+    // Berpindah ke Admin dan konfirmasi transfer di halaman Pencairan Vendor.
+    c.read(authControllerProvider.notifier).loginDemoAdmin();
+    await goTo(tester, c, '/admin/payouts');
+    expect(find.text('Perlu Ditransfer (1)'), findsOneWidget);
+    expect(find.text('Sudah Ditransfer'), findsOneWidget);
+
+    await tapText(tester, 'Sudah Ditransfer');
+    await tester.tap(find.text('Sudah Ditransfer').last);
+    await settle(tester);
+
+    expect(find.text('Perlu Ditransfer (0)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Riwayat Transfer (1)'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Riwayat Transfer (1)'), findsOneWidget);
+    expect(c.read(appStoreProvider).walletBalance(myId), expectedShare - 50000);
+    expect(c.read(appStoreProvider).walletTransferred(myId), 50000);
   });
 }
